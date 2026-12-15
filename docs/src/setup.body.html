@@ -36,10 +36,10 @@ description: Install MPC Cloud Sync on your Akai MPC in about five minutes.
 <summary>Install from a computer, if the MPC isn't connected to the internet</summary>
 <ol class="steps">
   <li>On the MPC's command line, enter <code>uname -m</code>. If the result is <code>armv7l</code>, the MPC is first generation and needs the <b>armv7</b> download. If it's <code>aarch64</code>, the MPC is second generation and needs the <b>aarch64</b> download.</li>
-  <li>From the <a href="{REPO}/releases/latest">latest release</a>, download <code>MPCCloudSync-1.2.17-mpc-armv7.zip</code> or <code>MPCCloudSync-1.2.17-mpc-aarch64.zip</code>, and unzip it. On Windows, right-click the file and select <b>Extract All</b>.</li>
-  <li>In PowerShell on Windows or Terminal on a Mac, go to the folder you unzipped to, and enter this command with your MPC's IP address:
-<pre><code>scp -O -r MPCCloudSync-1.2.17 root@YOUR-MPC-IP:/tmp/</code></pre></li>
-  <li>On the MPC's command line, enter <code>sh /tmp/MPCCloudSync-1.2.17/install.sh</code>.</li>
+  <li>From the <a href="{REPO}/releases/latest">latest release</a>, download <code>MPCCloudSync-1.2.18-mpc-armv7.zip</code> or <code>MPCCloudSync-1.2.18-mpc-aarch64.zip</code>, and unzip it. On Windows, select the file in File Explorer, and then select <b>Extract all</b>.</li>
+  <li>In PowerShell on Windows or Terminal on a Mac, go to the folder you unzipped to. Then enter this command with your MPC's IP address:
+<pre><code>scp -O -r MPCCloudSync-1.2.18 root@YOUR-MPC-IP:/tmp/</code></pre></li>
+  <li>On the MPC's command line, enter <code>sh /tmp/MPCCloudSync-1.2.18/install.sh</code>.</li>
 </ol>
 </details>
 
@@ -51,7 +51,7 @@ description: Install MPC Cloud Sync on your Akai MPC in about five minutes.
   <li>Scan the QR code with your phone, sign in and approve access. A few seconds later, the account appears on the MPC.</li>
   <li>Tap <b>+ Add folder</b>, then tap where the files are now:
     <ul>
-      <li><b>A folder on the MPC</b>, with OneDrive or Google Drive: choose a folder on your SD card or USB drive, such as Projects. Then tap the account and <b>Cloud Sync Folder</b> (both ways) or <b>Backup Folder</b> (one way). The <a href="manual.html#folder-types">manual</a> explains the difference.</li>
+      <li><b>A folder on the MPC</b>, with OneDrive or Google Drive: choose a folder on your SD card or USB drive, such as Projects. Then tap the account and the folder type: <b>Cloud Sync Folder</b>, which syncs both ways, or <b>Backup Folder</b>, which copies one way. The <a href="manual.html#folder-types">manual</a> explains the difference.</li>
       <li><b>A folder in the cloud</b>, OneDrive only: choose a folder that's already in OneDrive. It appears in the MPC's Browser as a Cloud Sync Folder, in the drive's Cloud folder.</li>
     </ul>
   </li>
@@ -61,7 +61,7 @@ description: Install MPC Cloud Sync on your Akai MPC in about five minutes.
 <h2>Update MPC Cloud Sync</h2>
 <p>When a new version is available, Cloud Sync tells you on its home screen and in <b>Settings</b>. Tap <b>Update now</b>. Cloud Sync downloads the new version, checks it against its SHA-256 checksum and asks before it installs anything. Cloud Sync then restarts. The MPC restarts only when the update changes the <b>Menu</b> tile, and Cloud Sync tells you before that happens.</p>
 <p>You can also update by entering the install command again. Either way, your settings and accounts are kept.</p>
-<h2>Remove MPC Cloud Sync</h2>
+<h2 id="remove">Remove MPC Cloud Sync</h2>
 <p>On the MPC, go to <b>Menu</b> &gt; <b>Cloud Sync</b> &gt; <b>Settings</b>, and then tap <b>Uninstall Cloud Sync</b>. The screen shows what each folder becomes:</p>
 <ul>
   <li><b>Cloud Sync Folders</b> become plain folders in the same place in the Browser, with every file that's on the MPC. Files in the cloud only remain there, and each folder gets a list of them, named <i>In the cloud only - MPC Cloud Sync.txt</i>.</li>
