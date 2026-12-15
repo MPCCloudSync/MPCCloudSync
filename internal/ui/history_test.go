@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"mpccloudsync.com/cloudsync/internal/device"
 	"os"
 	"path/filepath"
 	"strings"
@@ -28,7 +29,8 @@ func historySnapshot() app.Snapshot {
 					Why: "OneDrive is still holding this name for an earlier upload that didn't finish. Cloud Sync tries again at 7:42 PM."},
 				{Path: "A nice ride_[ProjectData]/TrapSoul-Melodic 1 Cmaj 130.WAV", Kind: "upload", Size: 22 << 20, Why: "Waiting to upload."},
 			}},
-		{ID: "s", Kind: string(vault.KindCloudBacked), Label: "Samples", Account: "gd", AccountLabel: "Google Drive", RemotePath: "/MPCCloudSync/MPC One/Samples", Status: vault.Status{State: "ok", Files: 1, LocalFiles: 1, LastSync: now}},
+		{ID: "s", Kind: string(vault.KindCloudBacked), Label: "Samples", Account: "gd", AccountLabel: "Google Drive", RemotePath: "/MPCCloudSync/MPC One/Samples", Where: "MPC-SSD › Samples", FreeUpDays: -1,
+			Status: vault.Status{State: "ok", Files: 2316, LocalFiles: 1840, CloudOnly: 476, AllBytes: 38e9, LocalBytes: 29e9, LastSync: now}},
 		{ID: "sp", Kind: string(vault.KindCloudBacked), Label: "Splice", Account: "od", AccountLabel: "OneDrive - Contoso", RemotePath: "/Documents/MPCCloudSync/MPC One/Splice", Status: vault.Status{State: "ok", Files: 41, LocalFiles: 41, LastSync: now}},
 	}
 	ev := []vault.Event{
@@ -45,7 +47,9 @@ func historySnapshot() app.Snapshot {
 		{Time: now.Add(-3 * time.Minute), Root: "p", Kind: "conflict", Path: "Beat Tape.xpj", Text: "Changed on the MPC and in the cloud. Both versions were kept."},
 		{Time: now.Add(-1 * time.Minute), Root: "sp", Kind: "download", Path: "Loops/Guitar Loop 92 BPM.wav", Text: "Downloaded", Bytes: 5600000},
 	}
-	return app.Snapshot{Accounts: accts, Roots: roots, Activity: ev, DeviceName: "MPC ONE", ClientIDSet: true}
+	return app.Snapshot{Accounts: accts, Roots: roots, Activity: ev, DeviceName: "MPC ONE", ClientIDSet: true, FreeUpDays: 365,
+		Storage: &device.Drive{Path: "/media/MPC-SSD", Label: "MPC-SSD", Free: 412e9, Total: 1e12},
+		Update:  &app.UpdateView{On: true, Current: "1.2.18", CheckedAt: now}}
 }
 
 // Pictures of Recent activity and Sync history with each filter: HISTORY=/tmp/history go test -run TestHistoryShots ./internal/ui/
@@ -58,7 +62,7 @@ func TestHistoryShots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	u := New(a, "1.2.17")
+	u := New(a, "1.2.18")
 	s := historySnapshot()
 	for _, sh := range []struct {
 		name string
@@ -68,6 +72,7 @@ func TestHistoryShots(t *testing.T) {
 		{"problems", &activityScreen{filter: "problems"}}, {"folder-waiting", &activityScreen{root: "p", label: "Projects", filter: "waiting"}},
 		{"folder-all", &activityScreen{root: "sp", label: "Splice"}},
 		{"detail-upload", &eventScreen{e: s.Activity[5], label: "Projects", provider: "onedrive", dest: "OneDrive - Contoso › Documents › MPCCloudSync › MPC One › Projects"}},
+		{"folder", &folderScreen{id: "s"}}, {"settings", &settingsScreen{}},
 		{"add", &addFolderScreen{}},
 		{"add-mpc", &workModeScreen{local: "/media/SD/Samples"}},
 		{"add-mpc-chosen", &workModeScreen{local: "/media/SD/Samples", acct: "od", label: "OneDrive - Contoso", mode: vault.KindCloudBacked}},
@@ -103,7 +108,7 @@ func TestWaitingOpensFilteredHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	u := New(a, "1.2.17")
+	u := New(a, "1.2.18")
 	s := historySnapshot()
 	render := func() {
 		u.mu.Lock()
@@ -158,7 +163,7 @@ func TestManyAccountsShots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	u := New(a, "1.2.17")
+	u := New(a, "1.2.18")
 	s := historySnapshot()
 	for _, n := range []string{"Studio", "Home", "Band", "Label", "School"} {
 		s.Accounts = append(s.Accounts, app.AccountView{ID: "od-" + n, Label: "OneDrive - " + n, Email: "someone@" + strings.ToLower(n) + ".example", Provider: "onedrive", State: "ok"})
