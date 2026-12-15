@@ -35,16 +35,6 @@
   <li>On a second-generation MPC, open the open-mpc Plugin Manager, go to <b>PATCHES</b> and turn on <b>Addin Restore</b>. This keeps MPC Cloud Sync installed after the MPC restarts.</li>
 </ol>
 
-<details>
-<summary>Install from a computer, if the MPC isn't connected to the internet</summary>
-<ol class="steps">
-  <li>On the MPC's command line, enter <code>uname -m</code>. If the result is <code>armv7l</code>, the MPC is first generation and needs the <b>armv7</b> download. If it's <code>aarch64</code>, the MPC is second generation and needs the <b>aarch64</b> download.</li>
-  <li>From the <a href="https://github.com/MPCCloudSync/MPCCloudSync/releases/latest">latest release</a>, download <code>MPCCloudSync-1.2.18-mpc-armv7.zip</code> or <code>MPCCloudSync-1.2.18-mpc-aarch64.zip</code>, and unzip it. On Windows, select the file in File Explorer, and then select <b>Extract all</b>.</li>
-  <li>In PowerShell on Windows or Terminal on a Mac, go to the folder you unzipped to. Then enter this command with your MPC's IP address:
-<pre><code>scp -O -r MPCCloudSync-1.2.18 root@YOUR-MPC-IP:/tmp/</code></pre></li>
-  <li>On the MPC's command line, enter <code>sh /tmp/MPCCloudSync-1.2.18/install.sh</code>.</li>
-</ol>
-</details>
 
 <h2>Connect your cloud storage</h2>
 <ol class="steps">
@@ -71,9 +61,7 @@
   <li><b>Backup Folders</b> remain as they are.</li>
 </ul>
 <p>To have every file on the MPC, turn on <b>Download</b> for a folder, or tap <b>Download all</b>. Cloud Sync downloads its files in the cloud only before it uninstalls. Download is offered only when the files fit on the drive. Then tap <b>Uninstall</b>. The MPC restarts.</p>
-<p>You can also uninstall from the MPC's command line. The command downloads nothing, so it works without internet and never fills your drive:</p>
-<pre><code>sh /data/mpc-addins/mpccloudsync/uninstall-cloudsync.sh</code></pre>
-<p>Nothing is deleted from OneDrive or Google Drive. If MPC Cloud Sync is removed another way, for example with the add-in's <code>uninstall.sh</code>, it does the same before it stops.</p>
+<p>Nothing is deleted from OneDrive or Google Drive. If MPC Cloud Sync is removed another way, it does the same before it stops.</p>
 
 </main>
 <footer><div>MPC Cloud Sync is free, open-source software (MIT license). It isn't made by or affiliated with Akai Professional, inMusic, Microsoft or Google. <a href="privacy.html">Privacy policy</a> · <a href="https://github.com/MPCCloudSync/MPCCloudSync/issues">Questions and problems</a></div></footer>
