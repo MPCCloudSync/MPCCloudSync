@@ -43,3 +43,7 @@ pre { position: relative; padding-right: 84px; }
 pre .copy { position: absolute; top: 8px; right: 8px; font: 600 13px/1 system-ui, sans-serif; color: inherit;
   background: var(--line); border: 0; border-radius: 6px; padding: 7px 10px; cursor: pointer; }
 pre .copy:hover { filter: brightness(1.25); }
+/* Long commands wrap instead of scrolling, so the Copy button never covers them. Copy still copies one line. */
+pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+pre code { white-space: inherit; }
+@media (max-width: 640px) { pre { padding-right: 14px; padding-top: 46px; } }
