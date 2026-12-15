@@ -55,7 +55,7 @@ Fixes uploads that failed with "not found" after a restart, and replaces the blu
 - Fixed: A file whose upload was cut off by a restart or an update failed with "not found" and was listed as a file that can't sync. OneDrive keeps an unfinished upload open and reserves the file's name until the upload expires. Cloud Sync now cancels an unfinished upload when it stops.
 - **Held names wait.** If OneDrive still holds a file's name, for example after a power cut, the file waits instead of failing. Sync history says why, and Cloud Sync tries again every 30 minutes. **Try again** retries right away.
 - **Details for files that can't sync.** Each file shows the cloud service's exact error on a Details line.
-- **New confirmations and errors.** A confirmation appears as a small card in the middle of the screen for 3 seconds. An error appears in a dialog that stays until you tap **OK**.
+- **New confirmations and errors.** A confirmation appears as a small card in the middle of the screen for 3 seconds. An error appears in a dialog that remains until you tap **OK**.
 
 ## 1.2.12
 

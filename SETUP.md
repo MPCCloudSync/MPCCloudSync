@@ -24,7 +24,7 @@ MPC_VST=/path/to/mpc-vst-plugins \
 MPCCLOUDSYNC_MS_CLIENT_ID=...          # default: the release registration above
 MPCCLOUDSYNC_GOOGLE_CLIENT_ID=... \
 MPCCLOUDSYNC_GOOGLE_CLIENT_SECRET=... \
-  ./build.sh 1.2.17
+  ./build.sh 1.2.18
 ```
 
 The build writes `dist/MPCCloudSync-<version>-mpc-armv7.zip` for first-generation MPCs and `...-mpc-aarch64.zip` for second-generation MPCs. To run the tests, enter `go test -race ./...`. The FUSE tests need root and `/dev/fuse`.
