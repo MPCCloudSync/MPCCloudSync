@@ -1,0 +1,441 @@
+package vault
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sort"
+	"time"
+
+	"mpccloudsync.com/cloudsync/internal/cloud"
+)
+
+type fetchOp struct {
+	done chan struct{}
+	err  error
+}
+
+// partialDir holds downloads in progress (resumable), beside the local copies so the final rename stays on one drive.
+func (r *Root) partialDir() string { return filepath.Join(r.Spec.StoreDir, "partial") }
+
+// Fetch makes sure the file at p is on the MPC, downloading it if needed. Callers that open the file call it first.
+func (r *Root) Fetch(ctx context.Context, p string) error {
+	r.mu.Lock()
+	e := r.ix.get(p)
+	if e == nil {
+		r.mu.Unlock()
+		return os.ErrNotExist
+	}
+	if e.Dir || (e.Local && !e.Stale) || r.Spec.Kind == KindBackup {
+		r.mu.Unlock()
+		return nil
+	}
+	if op := r.fetching[e]; op != nil {
+		r.mu.Unlock()
+		select {
+		case <-op.done:
+			return op.err
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	op := &fetchOp{done: make(chan struct{})}
+	r.fetching[e] = op
+	rid, size, hash, mtime := e.RID, e.Size, e.Hash, e.MTime
+	r.mu.Unlock()
+
+	op.err = r.download(ctx, p, e, rid, size, hash, mtime)
+	r.mu.Lock()
+	delete(r.fetching, e)
+	r.mu.Unlock()
+	close(op.done)
+	return op.err
+}
+
+func (r *Root) download(ctx context.Context, p string, e *Entry, rid string, size int64, hash string, mtime time.Time) error {
+	if rid == "" {
+		return fmt.Errorf("%s hasn't synced to the cloud yet.", p)
+	}
+	prov, err := r.provider()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(r.partialDir(), 0o755); err != nil {
+		return err
+	}
+	part := filepath.Join(r.partialDir(), safeName(rid))
+	tagFile := part + ".etag"
+	r.mu.Lock()
+	etag := e.ETag
+	r.mu.Unlock()
+	var off int64
+	if b, err := os.ReadFile(tagFile); err == nil && string(b) == etag {
+		if fi, err := os.Stat(part); err == nil && fi.Size() <= size {
+			off = fi.Size()
+		}
+	} else {
+		os.Remove(part)
+	}
+	os.WriteFile(tagFile, []byte(etag), 0o600)
+	f, err := os.OpenFile(part, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o644)
+	if err != nil {
+		return err
+	}
+	r.setTransfer(p, off, size, false)
+	defer r.setTransfer(p, 0, -1, false)
+	pw := &progressWriter{w: f, n: off, report: func(n int64) { r.setTransfer(p, n, size, false) }}
+	for attempt := 0; ; attempt++ {
+		err = prov.Download(ctx, rid, pw.n, pw)
+		if err == nil || ctx.Err() != nil || attempt >= 3 || !cloud.Temporary(err) {
+			break
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(time.Duration(attempt+1) * 2 * time.Second):
+		}
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	if pw.n != size {
+		os.Remove(part)
+		return fmt.Errorf("The download of %s stopped at %d of %d bytes.", p, pw.n, size)
+	}
+	if hash != "" {
+		if got := r.hashFile(part); got != hash {
+			os.Remove(part)
+			os.Remove(tagFile)
+			return fmt.Errorf("The download of %s failed its content check.", p)
+		}
+	}
+	if !mtime.IsZero() {
+		os.Chtimes(part, mtime, mtime)
+	}
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	cur := r.ix.get(p)
+	if cur != e {
+		// renamed while downloading: find it again
+		for k, v := range r.ix.Entries {
+			if v == e {
+				p, cur = k, v
+				break
+			}
+		}
+	}
+	if cur == nil || cur.RID != rid || cur.ETag != etag || cur.Dirty {
+		os.Remove(part)
+		os.Remove(tagFile)
+		return errors.New("The file changed while it was downloading. Try again.")
+	}
+	dst := r.local(p)
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	if err := os.Rename(part, dst); err != nil {
+		return err
+	}
+	os.Remove(tagFile)
+	cur.Local, cur.Stale = true, false
+	cur.Access = r.now()
+	r.noteLocalStat(p, cur)
+	r.markDirty()
+	r.emit("download", p, "Downloaded", size)
+	return nil
+}
+
+func safeName(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_') {
+			b[i] = '_'
+		}
+	}
+	return string(b)
+}
+
+type progressWriter struct {
+	w      io.Writer
+	n      int64
+	last   time.Time
+	report func(int64)
+}
+
+func (p *progressWriter) Write(b []byte) (int, error) {
+	n, err := p.w.Write(b)
+	p.n += int64(n)
+	if time.Since(p.last) > 200*time.Millisecond {
+		p.last = time.Now()
+		p.report(p.n)
+	}
+	return n, err
+}
+
+// prefetch downloads the cloud-only files of a root (or pinned files) that should be kept on the MPC.
+func (r *Root) prefetch(ctx context.Context) {
+	if r.Spec.Kind == KindBackup {
+		return
+	}
+	r.mu.Lock()
+	var want []string
+	for p, e := range r.ix.Entries {
+		if !e.Dir && e.RID != "" && (!e.Local || e.Stale) && r.open[e] == 0 && (r.Spec.KeepLocal || e.Pin || r.pinnedDirLocked(p)) {
+			want = append(want, p)
+		}
+	}
+	r.mu.Unlock()
+	sort.Strings(want)
+	for _, p := range want {
+		if ctx.Err() != nil {
+			return
+		}
+		if err := r.Fetch(ctx, p); err != nil {
+			if cloud.Temporary(err) || errors.Is(err, cloud.ErrAuth) {
+				return
+			}
+			r.emit("error", p, "Download failed. Open the file to try again. Details: "+err.Error(), 0)
+		}
+	}
+}
+
+// pinnedDirLocked: a folder above p is pinned.
+func (r *Root) pinnedDirLocked(p string) bool {
+	for d := parentOf(p); ; d = parentOf(d) {
+		if e := r.ix.get(d); e != nil && e.Pin {
+			return true
+		}
+		if d == "" {
+			return false
+		}
+	}
+}
+
+// SetPin keeps p (a file or a whole folder) on the MPC, or lets it be freed up again.
+func (r *Root) SetPin(p string, on bool) {
+	r.mu.Lock()
+	if e := r.ix.get(p); e != nil {
+		e.Pin = on
+		r.markDirty()
+	}
+	r.mu.Unlock()
+	r.Wake()
+}
+
+// FreeUp removes local copies that are safely in the cloud and have not been opened for the root's number of days
+// (or all of them, if now is true). Returns the bytes freed.
+func (r *Root) FreeUp(all bool) int64 {
+	if r.Spec.Kind == KindBackup || r.Spec.KeepLocal {
+		return 0
+	}
+	days := r.Spec.FreeUpDays
+	if days < 0 && r.env.FreeUpDays != nil {
+		days = r.env.FreeUpDays()
+	}
+	if days <= 0 && !all {
+		return 0
+	}
+	cutoff := r.now().Add(-time.Duration(days) * 24 * time.Hour)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var freed int64
+	var n int
+	for p, e := range r.ix.Entries {
+		if e.Dir || !e.Local || e.Dirty || e.Moved || e.RID == "" || e.Pin || r.open[e] > 0 || r.fetching[e] != nil {
+			continue
+		}
+		if r.pinnedDirLocked(p) {
+			continue
+		}
+		if !all && e.Access.After(cutoff) {
+			continue
+		}
+		if !all && e.Access.IsZero() && e.LMTime.After(cutoff) {
+			continue
+		}
+		if err := os.Remove(r.local(p)); err != nil && !os.IsNotExist(err) {
+			continue
+		}
+		e.Local = false
+		freed += e.Size
+		n++
+	}
+	if n > 0 {
+		r.markDirty()
+		r.emit("freed", "", fmt.Sprintf("Freed up %d files (in the cloud only now)", n), freed)
+	}
+	return freed
+}
+
+// CloudOnlyPaths lists the files that are in the cloud only (or stale on the MPC).
+func (r *Root) CloudOnlyPaths() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []string
+	for p, e := range r.ix.Entries {
+		if !e.Dir && e.RID != "" && (!e.Local || e.Stale) {
+			out = append(out, p)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// CloudFile is a file whose current content is in the cloud only: freed up, or newer there than the MPC's copy.
+type CloudFile struct {
+	Path  string
+	Size  int64
+	Stale bool // the MPC has an older copy
+}
+
+// CloudOnlyFiles lists them, sorted by path.
+func (r *Root) CloudOnlyFiles() []CloudFile {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []CloudFile
+	for p, e := range r.ix.Entries {
+		if !e.Dir && e.RID != "" && (!e.Local || e.Stale) {
+			out = append(out, CloudFile{Path: p, Size: e.Size, Stale: e.Local && e.Stale})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
+	return out
+}
+
+// NotUploaded lists the files on the MPC whose content isn't in the cloud yet, sorted.
+func (r *Root) NotUploaded() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []string
+	for p, e := range r.ix.Entries {
+		if !e.Dir && e.Local && (e.Dirty || e.RID == "") {
+			out = append(out, p)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// ProblemFile is a file that can't sync, and why ("" for a left file changed since), with the cloud's own words.
+type ProblemFile struct {
+	Path, Why string
+	Tech      string
+	Dir       bool
+	Left      bool // left on the MPC only, by choice
+}
+
+// ProblemFiles lists files that can't sync (at most most), sorted by path: the ones still warned about, or with left
+// set, the ones left on the MPC only.
+func (r *Root) ProblemFiles(most int, left bool) []ProblemFile {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []ProblemFile
+	for p, e := range r.ix.Entries {
+		if p == "" || e.Left != left || !left && e.Err == "" {
+			continue
+		}
+		pf := ProblemFile{Path: p, Why: e.Err, Dir: e.Dir, Left: e.Left}
+		if e.Err != "" && !IsNameProblem(e.Err) {
+			pf.Tech = e.Tech
+		}
+		out = append(out, pf)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
+	if len(out) > most {
+		out = out[:most]
+	}
+	return out
+}
+
+// WaitingChange is one change waiting to reach the cloud, and why it's waiting, in plain words.
+type WaitingChange struct {
+	Path        string
+	Kind        string // "upload", "folder" (to create), "move" (rename in the cloud), "delete"
+	Size        int64
+	Why         string
+	Now         bool  // it's being sent right now
+	Held        bool  // the cloud holds the name; Why says when Cloud Sync tries again
+	Done, Total int64 // while it's being sent
+}
+
+// WaitingChanges lists the changes counted in Status.Pending (at most most of them): the ones moving now first, then
+// by path. n is how many there are in all.
+func (r *Root) WaitingChanges(most int) (out []WaitingChange, n int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var outside []string
+	for p, e := range r.ix.Entries {
+		if e.Dir && (IsNameProblem(e.Err) || e.Left && e.RID == "") {
+			outside = append(outside, p+"/")
+		}
+	}
+	now := r.now()
+	paused := r.Spec.Paused
+	for p, e := range r.ix.Entries {
+		if p == "" || e.Left || e.Err != "" || len(outside) > 0 && underAny(p, outside) {
+			continue
+		}
+		w := WaitingChange{Path: p, Size: e.Size}
+		switch {
+		case e.Dir && (e.RID == "" || e.Moved):
+			w.Kind, w.Size = "folder", 0
+			if e.RID != "" {
+				w.Kind = "move"
+			}
+		case e.Dir:
+			continue
+		case e.Dirty:
+			w.Kind = "upload"
+		case e.Moved:
+			w.Kind = "move"
+		default:
+			continue
+		}
+		parent := r.ix.get(parentOf(p))
+		t := r.transfers[p]
+		switch {
+		case t != nil && t.Up:
+			w.Now, w.Done, w.Total = true, t.Done, t.Total
+			w.Why = "Uploading now."
+		case paused:
+			w.Why = "Syncing is paused for this folder."
+		case now.Before(r.held[e]):
+			w.Held = true
+			w.Why = "OneDrive is still holding this name for an earlier upload that didn't finish. Cloud Sync tries again at " +
+				r.held[e].Local().Format("3:04 PM") + "."
+		case parent == nil || parent.RID == "":
+			w.Why = "Waiting for its folder to be created in the cloud."
+		case w.Kind == "upload" && (r.writers[e] > 0 || now.Sub(r.lastWrite[e]) < r.env.QuietPeriod):
+			w.Why = "Waiting for the file to stop changing."
+		case r.fails[e] > 0:
+			w.Why = "The last try didn't work. Cloud Sync tries again soon."
+		case w.Kind == "upload":
+			w.Why = "Waiting to upload."
+		case w.Kind == "folder":
+			w.Why = "Waiting to create this folder in the cloud."
+		default:
+			w.Why = "Waiting to rename this in the cloud."
+		}
+		out = append(out, w)
+	}
+	for _, t := range r.ix.Tomb {
+		out = append(out, WaitingChange{Path: t.Path, Kind: "delete", Why: "Deleted on the MPC. Waiting to delete it in the cloud."})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Now != out[j].Now {
+			return out[i].Now
+		}
+		return out[i].Path < out[j].Path
+	})
+	n = len(out)
+	if len(out) > most {
+		out = out[:most]
+	}
+	return out, n
+}

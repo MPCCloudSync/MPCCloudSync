@@ -1,0 +1,6 @@
+ADDIN_ID=mpccloudsync
+ADDIN_NAME="MPCCloudSync"
+ADDIN_SO=modeslot.so
+ADDIN_CONF=""
+ADDIN_FILES="mpccloudsyncd mpccloudsync-nsmount mpccloudsync-start.sh uninstall-cloudsync.sh tile.slot icon.png tile-page.png SETUP.md NOTICE.md OFL-TitilliumWeb.txt"
+ADDIN_DONE="MENU now has a Cloud Sync tile (MPC OS 3.10.1). Sign in there with the QR code. This version uses SD cards and external drives only, not the internal drive. Before removing this addin run sh /data/mpc-addins/mpccloudsync/uninstall-cloudsync.sh: it stops syncing first without downloading anything (files only in the cloud stay there)."

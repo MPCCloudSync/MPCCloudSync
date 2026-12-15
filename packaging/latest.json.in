@@ -1,0 +1,9 @@
+{
+  "version": "@VERSION@",
+  "message": "Sync history shows each file's cloud and folder, with filters. Tap changes waiting to see them and why. The history now remains after restarts and updates. There are now two folder types: Cloud Sync Folder (both ways) and Backup Folder (one way).",
+  "notices": [],
+  "downloads": {
+    "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v@VERSION@/MPCCloudSync-@VERSION@-mpc-armv7.zip", "sha256": "@SHA_armv7@"},
+    "aarch64": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v@VERSION@/MPCCloudSync-@VERSION@-mpc-aarch64.zip", "sha256": "@SHA_aarch64@"}
+  }
+}

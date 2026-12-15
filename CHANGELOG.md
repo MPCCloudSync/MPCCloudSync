@@ -1,0 +1,192 @@
+# Release notes
+
+What changed in each version of MPC Cloud Sync, newest first. To install or update, see the [setup guide](https://mpccloudsync.com/setup.html).
+
+## 1.2.18
+
+MPC Cloud Sync has a new home at mpccloudsync.com, a button to uninstall it, and one **+ Add folder** button that walks you through adding a folder.
+
+- **New home:** The website, the update check and the sign-in apps moved to mpccloudsync.com. Sign in to each account again after you update.
+- **Uninstall Cloud Sync:** In **Settings**, tap **Uninstall Cloud Sync**. It shows what each folder becomes. Files on the MPC remain where they are, and files that are only in the cloud are listed in a note in the folder. To bring a folder's cloud-only files back first, turn on **Download** for that folder, or tap **Download all**. It's offered only when the files fit on the drive.
+- **+ Add folder:** Choose where the files are now, on the MPC or in the cloud. For a folder on the MPC, choose the account and the folder type (Cloud Sync Folder or Backup Folder). For a folder in the cloud, choose a OneDrive account. Google Drive accounts are shown as not supported, because Google Drive lets Cloud Sync see only the files it creates.
+- **Many accounts:** Account lists scroll. With more than three accounts, **Sync to** is one row that opens the full list.
+
+## 1.2.17
+
+Sync history now shows where each file went, with filters, and the home screen is easier to read. There are now two folder types: Cloud Sync Folder and Backup Folder.
+
+- **Sync history and Recent activity:** Each entry shows the OneDrive or Google Drive icon and an arrow for the direction, then the file's folder in the cloud, starting with the account, and what happened. Filters at the top show what's waiting (and why), uploads, downloads or problems.
+- **Changes waiting:** Tap "changes waiting" at the top of the home screen, or on a folder, to see each waiting change and why it's waiting.
+- **History remains:** The history is saved and remains after Cloud Sync restarts or updates. It keeps the latest 2,000 entries.
+- **Files already in the cloud:** When a folder's files are already in the cloud with the same content, the history says so in one entry instead of showing nothing.
+- **Home screen:** Accounts scroll on their own, so a fourth account is no longer hidden. Each folder shows its cloud, its status and a bar, such as "847 of 7,948 files on the MPC".
+- **Two folder types:** A Cloud Sync Folder syncs both ways, and a Backup Folder copies one way. "+ Cloud Folder" is now "+ OneDrive folder", and a folder added from OneDrive is a Cloud Sync Folder. Folders you already have keep working.
+- **New folder icons:** One blue folder with a badge: arrows both ways for a Cloud Sync Folder, and a green up arrow for a Backup Folder.
+- **Safer uploads:** The record that lets an upload continue after a restart is written all the way to storage before it's used.
+
+## 1.2.16
+
+Uploads that stop partway now continue where they stopped, on OneDrive and Google Drive. Sync now just shows "Syncing…" while it works.
+
+- **Resumed uploads:** When an upload stops partway, for example because the MPC restarts, Cloud Sync updates, or the network drops, Cloud Sync continues it from the last part the cloud received instead of starting over. If the file changed in the meantime, Cloud Sync cancels the old upload and uploads the new version.
+- **OneDrive file names:** Because unfinished OneDrive uploads are continued or cancelled, they no longer reserve a file's name. Files whose names are already reserved by an earlier version still try again every 30 minutes until OneDrive releases the name.
+- **Sync now:** The button shows **Syncing…** until the sync finishes. No message appears afterward. The folder status shows the result.
+- **Setup guide:** The guide now uses Akai's Developer Mode steps (**Preferences** > **Enhancements**) and explains how to sign in over SSH.
+
+## 1.2.15
+
+The upload progress bar now shows progress for all waiting files, not just the file being uploaded.
+
+- **Whole-batch progress:** The bar fills once from empty to full for everything that's waiting. Files that you add while uploads are running join the total.
+- **Amount uploaded:** A new line under the file count shows how much is uploaded so far, for example "11.5 MB of 26.1 MB".
+- **Status percentage:** When the folder status shows a percentage, it uses the same batch total, so it matches the bar.
+
+## 1.2.14
+
+See every history entry in full, and see what Sync now did.
+
+- **Tap an entry for details.** In Sync history and Recent activity, tap any entry to see all of it: the full message and the cloud's own details, the file's full path, the exact date and time, and the size.
+- **Sync now tells you the result.** While a folder syncs, the button shows **Syncing…**. When it finishes, Cloud Sync tells you the result, for example "Everything is up to date." or "2 changes are still waiting. Tap the status to see why."
+
+## 1.2.13
+
+Fixes uploads that failed with "not found" after a restart, and replaces the blue message bar.
+
+- Fixed: A file whose upload was cut off by a restart or an update failed with "not found" and was listed as a file that can't sync. OneDrive keeps an unfinished upload open and reserves the file's name until the upload expires. Cloud Sync now cancels an unfinished upload when it stops.
+- **Held names wait.** If OneDrive still holds a file's name, for example after a power cut, the file waits instead of failing. Sync history says why, and Cloud Sync tries again every 30 minutes. **Try again** retries right away.
+- **Details for files that can't sync.** Each file shows the cloud service's exact error on a Details line.
+- **New confirmations and errors.** A confirmation appears as a small card in the middle of the screen for 3 seconds. An error appears in a dialog that stays until you tap **OK**.
+
+## 1.2.12
+
+Clearer wording throughout, based on the Microsoft Writing Style Guide, and a folder screen that fits any content.
+
+- **New wording everywhere.** Every message, help panel, website page and document follows one style sheet. Folder types now have consistent names: Cloud Folder, Backup Folder and Cloud Sync Folder.
+- **Readable folder errors.** A folder in error says what happened and what happens next. The technical text moves to a separate Details line.
+- **Transfer bar.** While files move, the folder screen shows one bar with how many files are left and the progress. Tap it to open Sync history.
+- **Stop syncing this file.** On the Files that can't sync screen, the buttons are now Stop syncing this file, Stop syncing all and Resume syncing.
+- Fixed: Long names, long paths and errors no longer overlap on the folder screen, the setup screen for a new MPC folder, the Files that can't sync screen or the account screen.
+- Fixed: Numbers of 1,000 and more now have thousands separators.
+
+## 1.2.11
+
+- **Google Drive folders work.** Adding an MPC folder on Google Drive stopped with "File not found" (1.2.10 didn't fix it). With access to only the files it creates, Google won't let an app read My Drive itself, though it can list it and create folders in it. Cloud Sync no longer asks.
+- **Tap a folder's status** (the line with the coloured dot) to see what's behind it: the files that can't sync, Sign in again, or the history.
+- **Sync history** on each folder: what it uploaded and downloaded, live, with what's moving now at the top.
+- **Leave on the MPC only** for files that can't sync: it stops trying and stops the warning. The file stays on the MPC and is never freed up. Leave all, and Sync it again to undo.
+- **+ MPC folder asks which account first** when more than one is signed in (it used to take the first one).
+- Sign in again after a password change is tested for OneDrive and Google, and its help no longer says only Microsoft.
+
+## 1.2.10
+
+Google Drive folders sync again: adding an MPC folder on Google Drive no longer stops with "File not found".
+
+MPC Cloud Sync signs in to Google with access only to the files it creates (the drive.file scope). With that access, Google answers "File not found" when a request names My Drive by its real ID, so the first Google Drive folder could never be created. Requests now name My Drive as "root".
+
+## 1.2.9
+
+- **Names OneDrive doesn't allow are left alone.** A file or folder whose name OneDrive refuses (the same names Windows can't have: ending in a dot or space, CON/AUX/NUL and the like, `" * : < > ? \ |`, names starting with `~$`, desktop.ini) is never renamed or changed. It stays on the MPC only and keeps working there; projects that use it aren't touched.
+- **The reason is spelled out** on "Files that can't sync" ("it ends with a dot", "CON is a name Windows keeps for itself", ...). A folder with such a name says that it and everything in it stay on the MPC only. The rename advice is gone.
+- Nothing inside such a folder counts as waiting, so the status settles. Try again leaves name problems alone (retrying can't fix a name) and retries everything else.
+- Work OneDrive accounts: new MPC folders go into Documents even when the account doesn't name a Documents folder of its own.
+
+## 1.2.8
+
+- **Files that can't sync get retried.** One failed upload no longer sets a file aside for good: it's tried on the next pushes, and only after 3 failures in a row is it shown as can't sync. Sync now, the new Try again button and each start of Cloud Sync try those files again.
+- **"Not found" on upload is looked into**: if the file's folder is gone from the cloud, it's made again (with its files); otherwise the upload is simply tried again (an upload session that went away).
+- **A screen for them**: on the folder screen, "N files can't sync: see why" opens a list with each file's name, its folder and the reason, at a readable size, with Try again. Names the cloud doesn't allow say which characters to take out.
+
+## 1.2.7
+
+- **The Cloud Sync screen no longer gets stuck after Update now.** When Cloud Sync restarted with its page open, the new version waited for an "page opened" message that only comes when you open the page, so it drew nothing new and the screen stayed frozen on its last picture. It now picks up the page host's regular size messages (and any touch) and draws again, on its home screen.
+- The first time it runs after an update, it says "Cloud Sync is updated to 1.2.7".
+
+## 1.2.6
+
+- **Stopping a cloud-backed folder, or signing out, asks how.** *Leave them in the cloud*: nothing is downloaded (works with no space and no internet); the folder becomes a plain folder with the files already on the MPC, and a note in it lists the ones that stay in the cloud. *Bring everything back*: downloads the rest first, and is only offered when it fits on the drive. Before, both always downloaded everything.
+- **Free up after** defaults to 365 days on a new install. − and + step through 7 days to 2 years and Never; tap the number to type any number of days (1 to 3650).
+- **New OneDrive folders go in Documents** (Documents › MPCCloudSync › this MPC › folder), so they show up under Documents on a Windows PC. The Documents folder's own name is used, whatever the account's language. Folders already syncing stay where they are; Google Drive is unchanged.
+- The status shows *Downloading* / *Uploading* instead of a percentage stuck at 0% on small files, or "1 transfer".
+
+## 1.2.5
+
+- **No more lag while a folder is matched with the cloud.** After its file list is rebuilt, a folder reads every file to match it with the cloud. 1.2.4 did that while holding the folder, so the MPC browser and Cloud Sync's screens waited. The reading now happens first.
+- **A newly cloud-backed folder keeps its files on the MPC for the full Free up time.** Before, files whose dates were older than Free up after were moved to the cloud as soon as they were uploaded (file dates say when a file was changed, not opened). The count now starts when the folder becomes cloud-backed or its file list is rebuilt.
+- **Pause stops uploads right away** (the ones running finish); the folder shows Pausing..., then Paused.
+- **The folder screen shows everything**: paths wrap instead of being cut off, file names use the full width, and files that can't sync are listed by name with the reason.
+- 2 uploads at a time (1.2.3 used 4), to compete less with MPC for the SD card.
+
+## 1.2.4
+
+- **A cloud-backed folder no longer disappears after a restart.** Two saves of a folder's file list (its index) could overlap and leave it cut off; Cloud Sync then refused to start the folder, and it vanished from the home screen. Saves now run one at a time and keep the previous copy. A damaged file list falls back to that copy, or is rebuilt from the files on the MPC and the cloud listing. Files already in the cloud are matched by their hash, not uploaded again.
+- **A folder that can't start is shown** on the home screen with the reason, and Stop syncing still works (its files go back as a plain folder).
+- **Update now** (Settings, and the update notice): downloads the next version over HTTPS, checks it against the SHA-256 in latest.json and that it supports this MPC's firmware, asks, then installs it. Only Cloud Sync restarts, unless the MENU tile changed. **Check now** in Settings looks for an update right away.
+- Plainer message when the firmware isn't supported.
+
+## 1.2.3
+
+- Google Drive: MPC Cloud Sync now asks Google only for access to the files it creates (drive.file). If that box is left unticked on Google's approval page, the MPC says so instead of showing "HTTP 403 insufficientPermissions".
+- The sign-in code is never cut off. Google's 11-character codes fit the box.
+- Uploads run 4 at a time. A folder with thousands of small files syncs much faster, and the folder shows "Uploading, 8,700 left" instead of each small file's 0%.
+
+## 1.2.2
+
+OneDrive and Google Drive for the Akai MPC standalone, shown as **Cloud Sync** in the MENU.
+
+**Fixed in 1.2.2**
+- MENU could show a second tile named "Plugin Manager" that opened Cloud Sync. The tile shim took Cloud Sync's tile picture (`page.png`) for the Plugin Manager's. The picture is now `tile-page.png`, the old one is removed when you update, and the shim only treats its own folder as the Plugin Manager's when the Plugin Manager's start script is there. If you have the real open-mpc Plugin Manager, its tile is unaffected.
+
+## 1.2.1
+
+OneDrive and Google Drive for the Akai MPC standalone, shown as **Cloud Sync** in the MENU.
+
+**New in 1.2.1: safer removal**
+- Removing MPC Cloud Sync no longer downloads anything, so it works offline and can't fill your drive. A cloud-backed folder becomes a plain folder with the files that are on the MPC; files that were in the cloud only stay there, listed in `In the cloud only - MPC Cloud Sync.txt` in the folder. Backed-up folders are left as they are. A cloud folder's change that never reached the cloud is kept in `MPC Cloud Sync - not uploaded` on the drive.
+- If the add-in is removed with its plain `uninstall.sh` (the way the open-mpc Plugin Manager removes add-ins), the service notices and does the same before it stops, so a cloud-backed folder never looks empty after a reboot.
+- "Bring back to the MPC" checks the folder fits on its drive before downloading.
+- Smaller download (the developer demo is no longer in release builds).
+
+## 1.2.0
+
+OneDrive and Google Drive for the Akai MPC standalone, shown as **Cloud Sync** in the MENU.
+
+**New in 1.2.0**
+- Anonymous install count. With the daily update check, the MPC sends a random install number (made on the MPC, not linked to you or your accounts), the version and the chip type, so the author can see how many MPCs run each version. Nothing else is sent. The same switch, Settings > Check for updates, turns both off. Details in the [privacy policy](https://mpccloudsync.com/privacy.html).
+
+## 1.1.0
+
+OneDrive and Google Drive for the Akai MPC standalone, shown as **Cloud Sync** in the MENU.
+
+**New in 1.1.0**
+- OneDrive and Google Drive icons on the account picker, account cards and account pages.
+- Update check: once a day Cloud Sync asks the website for the newest version number (nothing else is sent), and tells you once after the MPC starts if there's a newer one. On by default; turn it off in Settings > Check for updates.
+- The name in the app registrations, website and manual is now MPC Cloud Sync (still "Cloud Sync" in MENU).
+
+## 1.0.1
+
+OneDrive and Google Drive for the Akai MPC standalone, shown as **Cloud Sync** in the MENU.
+
+**Changes**
+- MPC OS 3.10.1 only, the version with app tiles in MENU. The installer checks the MPC's build and refuses any other; the service doesn't start on one.
+- The phone page is gone.
+- The new logo in Cloud Sync's title bar and welcome screen.
+
+**What's in 1.0**
+- Sign in with a QR code on your phone (Microsoft and Google accounts, several at once)
+- OneDrive folders in the MPC browser; files download only when you open them
+- MPC folders backed up to the cloud, or cloud-backed with optional free-up of unused files
+- Cache on an SD card or USB drive, never the internal drive
+- Conflicts keep both copies
+
+## 1.0.0
+
+First release. OneDrive and Google Drive for the Akai MPC standalone, shown as **Cloud Sync** in the MENU.
+
+**What's in 1.0**
+- Sign in with a QR code on your phone (Microsoft and Google accounts, several at once)
+- Cloud folders appear in the MPC browser; files download only when you open them
+- MPC folders backed up to the cloud, or cloud-backed with optional free-up of unused files
+- Cache on an SD card or USB drive, never the internal drive
+- Conflicts keep both copies
+
+Needs open-mpc. The Cloud Sync tile needs MPC OS 3.10.1 or later; on older firmware it keeps syncing without the tile.

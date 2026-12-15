@@ -1,0 +1,113 @@
+package ui
+
+import (
+	"image"
+	"testing"
+	"time"
+
+	"mpccloudsync.com/cloudsync/internal/app"
+	"mpccloudsync.com/cloudsync/internal/vault"
+)
+
+// + Add folder asks where the files are now. A folder on the MPC: with two accounts, none is picked for it, so Start
+// can't be tapped until an account is; with one, it's that one. A folder in the cloud: Google Drive accounts are shown
+// but can't be chosen.
+func TestAddFolderFlow(t *testing.T) {
+	a, err := app.New(app.Options{Dir: t.TempDir(), ClientID: "c", NoMount: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := New(a, "test")
+	two := app.Snapshot{Accounts: []app.AccountView{
+		{ID: "gd-1", Label: "Google Drive", Provider: "gdrive"},
+		{ID: "od-1", Label: "OneDrive - Contoso", Provider: "onedrive"},
+	}}
+	u.mu.Lock()
+	u.startAdd(&two)
+	_, ok := u.top().(*addFolderScreen)
+	u.mu.Unlock()
+	if !ok {
+		t.Fatalf("+ Add folder opened %T", u.top())
+	}
+
+	// on the MPC, two accounts: Start only once one is tapped (and a type)
+	w := &workModeScreen{local: "/media/SD/Projects", mode: vault.KindBackup}
+	render := func(scr Screen, s *app.Snapshot) []hit {
+		u.mu.Lock()
+		defer u.mu.Unlock()
+		u.Home()
+		u.Push(scr)
+		u.renderLocked(s)
+		return append([]hit(nil), u.hits...)
+	}
+	starts := func(hits []hit) bool {
+		for _, h := range hits {
+			if h.action != nil && h.r.Min.X == u.w-360 && h.r.Dy() == 72 {
+				return true
+			}
+		}
+		return false
+	}
+	if starts(render(w, &two)) {
+		t.Fatal("Start can be tapped before an account is chosen")
+	}
+	for _, h := range render(w, &two) { // the second account card
+		if h.action != nil && h.r.Min.X > u.w/2 && h.r.Dy() == 72 && h.r.Min.Y < 300 {
+			h.action()
+		}
+	}
+	if w.acct != "od-1" || !starts(render(w, &two)) {
+		t.Fatalf("after tapping the account: %q", w.acct)
+	}
+	if starts(render(&workModeScreen{local: "/media/SD/Projects", acct: "od-1"}, &two)) {
+		t.Fatal("Start can be tapped before a folder type is chosen")
+	}
+
+	// in the cloud: the Google Drive account can't be chosen; the OneDrive one can
+	rows := 0
+	for _, h := range render(&cloudAccountScreen{}, &two) {
+		if h.action != nil && h.r.Min.X == 28 && h.r.Dy() == 100 {
+			rows++
+		}
+		if h.action != nil && h.r.Min.X == 28 && h.r.Dy() == 100 && h.r.Min.Y < 200 { // the first row, Google Drive
+			t.Fatal("the Google Drive account can be chosen for a folder in the cloud")
+		}
+	}
+	if rows != 1 {
+		t.Fatalf("%d accounts can be chosen; want only the OneDrive one", rows)
+	}
+}
+
+// Tapping an entry in Sync history opens it in full.
+func TestHistoryEntryOpensDetails(t *testing.T) {
+	a, err := app.New(app.Options{Dir: t.TempDir(), ClientID: "c", NoMount: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := New(a, "test")
+	ev := vault.Event{Time: time.Now(), Root: "r1", Kind: "error", Path: "Song/Kick.wav", Text: "not found"}
+	s := app.Snapshot{Roots: []app.RootView{{ID: "r1", Label: "Projects"}}, Activity: []vault.Event{ev}}
+	u.mu.Lock()
+	u.Push(&activityScreen{root: "r1", label: "Projects"})
+	u.renderLocked(&s)
+	var row image.Rectangle
+	for _, h := range u.hits {
+		if h.action != nil && h.r.Dy() == rowH {
+			row = h.r
+		}
+	}
+	u.mu.Unlock()
+	if row.Empty() {
+		t.Fatal("the entry isn't tappable")
+	}
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	for _, h := range u.hits {
+		if h.action != nil && h.r == row {
+			h.action()
+		}
+	}
+	if es, ok := u.top().(*eventScreen); !ok || es.e.Path != "Song/Kick.wav" || es.label != "Projects" {
+		t.Fatalf("after tapping: %T", u.top())
+	}
+}

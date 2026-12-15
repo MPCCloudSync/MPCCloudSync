@@ -1,0 +1,115 @@
+title: MPC Cloud Sync user manual
+description: How to use Cloud Sync on the Akai MPC: accounts, Cloud Sync Folders, Backup Folders, freeing up space, settings and troubleshooting.
+---
+<h1>User manual</h1>
+<p class="lead">This manual describes each Cloud Sync screen. On the MPC, tap <b>?</b> in the top-right corner of any screen for the same help.</p>
+<p><a href="#home">Home screen</a> · <a href="#accounts">Accounts</a> · <a href="#folder-types">Folder types</a> · <a href="#mpc-folders">MPC folders</a> · <a href="#onedrive-folders">OneDrive folders</a> · <a href="#folder">Folder screen</a> · <a href="#cant-sync">Files that can't sync</a> · <a href="#settings">Settings</a> · <a href="#conflicts">Conflicts</a> · <a href="#trouble">Troubleshooting</a></p>
+
+<h2 id="home">Home screen</h2>
+<p>To open Cloud Sync, press <b>Menu</b> and tap <b>Cloud Sync</b>.</p>
+<img class="shot" src="assets/shots/home.png" alt="The Cloud Sync home screen">
+<ul>
+  <li><b>Accounts</b> lists each OneDrive and Google Drive account you've signed in to.</li>
+  <li><b>Synced folders</b> lists each folder that syncs. The badge on its icon shows its type: arrows both ways for a Cloud Sync Folder, and a green up arrow for a Backup Folder. Each folder also shows its cloud and account, its status, and a bar that shows how many files are on the MPC (Cloud Sync Folder) or backed up (Backup Folder).</li>
+  <li>When there are more accounts or folders than fit, each list scrolls on its own.</li>
+  <li>The status at the top summarizes all folders. Tap it to see what's behind it, such as the changes that are waiting. The list icon beside it opens <b>Recent activity</b>, and the gear opens <b>Settings</b>.</li>
+  <li>In the folder list, tap a folder's status, such as <b>2 changes waiting</b>, to see those changes.</li>
+</ul>
+<table>
+  <tr><th>Status</th><th>Meaning</th></tr>
+  <tr><td>Up to date</td><td>Every change has synced.</td></tr>
+  <tr><td>Changes waiting</td><td>Changes on the MPC or in the cloud haven't synced yet. Cloud Sync checks the cloud about once a minute.</td></tr>
+  <tr><td>Offline</td><td>The MPC isn't connected to the internet. Files already on the MPC still open, and changes sync when the connection returns.</td></tr>
+  <tr><td>Sign in again</td><td>OneDrive or Google Drive ended Cloud Sync's access, for example after you changed your password. Open the account and sign in to the same account. Folders wait until you do, and no files are lost.</td></tr>
+  <tr><td>Drive not connected</td><td>The folder's SD card or USB drive isn't connected. Syncing continues when you connect it.</td></tr>
+  <tr><td>Files can't sync</td><td>Some files can't sync. See <a href="#cant-sync">Files that can't sync</a>.</td></tr>
+</table>
+
+<h2 id="accounts">Accounts</h2>
+<ol>
+  <li>Tap <b>Add account</b>.</li>
+  <li>Tap <img class="brand" src="assets/onedrive.png" alt=""><b>OneDrive</b> or <img class="brand" src="assets/gdrive.png" alt=""><b>Google Drive</b>.</li>
+  <li>Scan the QR code with your phone. Or, on any computer, open the address shown and enter the code.</li>
+  <li>Sign in and approve access. A few seconds later, the account appears on the MPC.</li>
+</ol>
+<p>You never enter your password on the MPC, and it's never sent to the MPC.</p>
+<img class="shot" src="assets/shots/provider.png" alt="Choosing OneDrive or Google Drive">
+<img class="shot" src="assets/shots/signin.png" alt="Signing in with a QR code">
+<p>You can add several accounts, such as personal, work, school and Google accounts, and use them at the same time. Tap an account to see its storage, sign in again or sign out.</p>
+<p>Signing out removes the account's folders from the MPC's Browser. For each Cloud Sync Folder, you choose whether to leave cloud-only files in the cloud or download them first. Nothing is deleted from the cloud.</p>
+<div class="note"><b>Work and school accounts</b> Some organizations allow only apps their IT department has approved. If Microsoft says you need an administrator's approval, ask your IT department or use a personal account.</div>
+
+<h2 id="folder-types">Folder types</h2>
+<p>There are two folder types:</p>
+<ul>
+  <li><b>Cloud Sync Folder</b> Syncs both ways. Changes on the MPC go to the cloud, and changes in the cloud come to the MPC. Files you haven't opened for a while are removed from the MPC after they're safely in the cloud. They remain in the Browser and download when you open them.</li>
+  <li><b>Backup Folder</b> Copies one way. Each change on the MPC is copied to the cloud. Nothing on the MPC is removed, and changes made in the cloud don't come back to it.</li>
+</ul>
+<p>To add one, tap <b>+ Add folder</b>. Cloud Sync asks where the files are now:</p>
+<table>
+  <tr><th>Your files are</th><th>Tap</th><th>Result</th></tr>
+  <tr><td>On the MPC, such as Projects or Samples</td><td><b>A folder on the MPC</b></td><td>A Cloud Sync Folder or a Backup Folder, your choice, in OneDrive or Google Drive. The folder remains in the same place in the Browser, so projects still find their samples.</td></tr>
+  <tr><td>Already in OneDrive, such as a sample library uploaded from your computer</td><td><b>A folder in the cloud</b></td><td>A Cloud Sync Folder in the Browser. It uses no space on the MPC until you open its files.</td></tr>
+</table>
+
+<h2 id="mpc-folders">A folder on the MPC</h2>
+<p>Choose a folder on an SD card or USB drive, such as Projects or Samples, and tap <b>Use this folder</b>. Then tap the account to sync it to, OneDrive or Google Drive, and the folder type: <b>Cloud Sync Folder</b> or <b>Backup Folder</b>. Tap <b>Start</b>.</p>
+<img class="shot" src="assets/shots/mode.png" alt="Choosing the account and the folder type">
+<p>In the cloud, each folder is in <i>MPCCloudSync › this MPC's name › the folder's name</i>, so files from different MPCs never mix. In OneDrive, that's inside your <i>Documents</i> folder, so on a Windows PC it appears in Documents. Folders on the MPC's internal drive aren't supported.</p>
+
+<h2 id="onedrive-folders">A folder in the cloud (<img class="brand" src="assets/onedrive.png" alt="">OneDrive)</h2>
+<p><b>A folder in the cloud</b> adds a folder that's already in OneDrive to the MPC's Browser as a Cloud Sync Folder, in <i>your drive › Cloud › OneDrive</i>. Every file is listed right away with its name and size, and downloads the first time you open it. A large sample library uses no space until you open its files. Changes sync both ways.</p>
+<p>This isn't available with Google Drive, so Google Drive accounts are shown grayed out. For the reason, see <a href="index.html">OneDrive and Google Drive</a>.</p>
+
+<h2 id="folder">Folder screen</h2>
+<p>To open a folder's screen, tap the folder on the home screen.</p>
+<img class="shot" src="assets/shots/folder.png" alt="A folder's screen">
+<table>
+  <tr><th>Control</th><th>What it does</th></tr>
+  <tr><td>Status</td><td>Tap the status to see what's behind it: the changes that are waiting, the files that can't sync, <b>Sign in again</b> or the sync history.</td></tr>
+  <tr><td>Sync history</td><td>Lists what this folder uploaded and downloaded, newest first. Each entry shows the cloud's icon (OneDrive or Google Drive) and an arrow for the direction, then the file's folder in the cloud, starting with the account, and what happened. Use the filters at the top to see only the changes that are waiting (and why), uploads, downloads or problems. While files upload, this bar shows how many files are left and how much of the whole batch is uploaded. Tap an entry to see all of it, including the full path, the exact time and any details from the cloud.</td></tr>
+  <tr><td>Sync now</td><td>Syncs the folder right away. The button shows <b>Syncing…</b> until it finishes. The status above the button shows the result.</td></tr>
+  <tr><td>Pause</td><td>Stops syncing this folder until you tap <b>Resume</b>. Files already on the MPC still open, and changes wait.</td></tr>
+  <tr><td>Keep all files on the MPC</td><td>Downloads every file in the folder and never frees up space, so the whole folder works without internet, for example at a gig. Syncing continues in both directions.</td></tr>
+  <tr><td>Free up after</td><td>Sets how long a file can go unopened before it's kept in the cloud only. Tap − or + to choose from 7 days to 2 years or <b>Never</b>, or tap the number to enter 1 to 3,650 days. <b>Default</b> uses the setting in <b>Settings</b>, which is 365 days on a new installation. For files that were in the folder when it became a Cloud Sync Folder, the count starts then.</td></tr>
+  <tr><td>Free up space now</td><td>Removes every file that's safely in the cloud from the MPC right away.</td></tr>
+  <tr><td>Delete from the cloud too</td><td>Off by default, so deleting a file on the MPC leaves its copy in the cloud. When it's on, deleting a file on the MPC deletes it in the cloud too, and the cloud keeps it in its recycle bin for a while.</td></tr>
+  <tr><td>Stop syncing</td><td>A Backup Folder stops copying and remains as it is. Nothing is deleted from the cloud. For a Cloud Sync Folder, you choose <b>Leave them in the cloud</b> or <b>Bring everything back</b>. <b>Leave them in the cloud</b> downloads nothing. The folder becomes a plain folder in the same place in the Browser, with the files already on the MPC and a list of the rest. <b>Bring everything back</b> downloads the rest first, and it's available only when the files fit on the drive.</td></tr>
+</table>
+
+<h2 id="cant-sync">Files that can't sync</h2>
+<p>A file can't sync when the cloud refuses it or when it fails three times in a row. For example, OneDrive doesn't allow names that contain <code>" * : &lt; &gt; ? / \ |</code>. The folder's status shows how many files can't sync. Tap the status to see each file and the reason.</p>
+<p>Cloud Sync never renames a file, because renaming a file breaks projects that use it. The rest of the folder syncs normally.</p>
+<ul>
+  <li><b>Try again</b> tries every listed file again. A name the cloud doesn't allow fails again.</li>
+  <li><b>Stop syncing this file</b> stops trying the file and stops the warning. The file remains on the MPC and works as before, but it isn't in the cloud and is never freed up. <b>Stop syncing all</b> does this for every listed file.</li>
+  <li><b>Resume syncing</b> tries a file again. To find files you stopped syncing, tap <b>Not syncing</b> on the folder's screen.</li>
+</ul>
+
+<h2 id="settings">Settings</h2>
+<img class="shot" src="assets/shots/settings.png" alt="Settings">
+<ul>
+  <li><b>Drive for cloud files</b> The drive that keeps files you open from the cloud. A folder named Cloud appears on it in the Browser. You can change the drive only if you have no folders that started in the cloud.</li>
+  <li><b>Free up after</b> The default for Cloud Sync Folders, which is 365 days on a new installation. Tap the number to enter any number of days. Each folder can have its own setting.</li>
+  <li><b>Check for updates</b> On by default. Once a day, Cloud Sync checks this website for a newer version. When one is available, Cloud Sync tells you once after the MPC starts, and in <b>Settings</b>. The check also adds your MPC to an anonymous install count: a random number, the version and the chip type. For details, see the <a href="privacy.html">privacy policy</a>. Nothing about you or your files is sent. Turning this off stops both.</li>
+  <li><b>Update now</b> Downloads the new version, checks it against its SHA-256 checksum and asks before it installs anything. Cloud Sync then restarts. The MPC also restarts if the update changes the <b>Menu</b> tile, and Cloud Sync tells you first. <b>Check now</b> looks for a new version right away. You can also update with the <a href="setup.html">install command</a>.</li>
+  <li><b>Recent activity</b> The latest downloads, uploads, conflicts and problems in every folder, with the same filters as Sync history. Tap an entry to see all of it. The history keeps the latest 2,000 entries, and it remains after Cloud Sync restarts or updates.</li>
+</ul>
+
+<h2 id="conflicts">Conflicts</h2>
+<p>If a file changes on the MPC and in the cloud before they sync, Cloud Sync keeps both. The cloud's version keeps the name, and the MPC's version is saved beside it as <i>name (MPC conflict date time)</i>. <b>Recent activity</b> lists each conflict.</p>
+
+<h2 id="trouble">Troubleshooting</h2>
+<h3>Menu has no Cloud Sync tile</h3>
+<p>Cloud Sync works only with MPC OS 3.10.1. On other versions, it doesn't start, and the installer tells you. On a second-generation MPC, also check that <b>Addin Restore</b> is on in the open-mpc Plugin Manager.</p>
+<h3>"Cloud Sync is starting…" doesn't change</h3>
+<p>The Cloud Sync service isn't running. On the MPC's command line, <code>systemctl status mpccloudsync</code> shows why, and <code>journalctl -u mpccloudsync</code> shows its log.</p>
+<h3>A file doesn't open</h3>
+<p>A file that's only in the cloud downloads first. Check that the MPC is connected to the internet. Large files take a moment.</p>
+<h3>A file keeps waiting, and Sync history says OneDrive is holding its name</h3>
+<p>When an upload stops partway, for example because the MPC restarts or the network drops, Cloud Sync continues it from where it stopped. This works with OneDrive and Google Drive. A file that changed in the meantime starts over.</p>
+<p>An earlier upload of the file didn't finish, and Cloud Sync couldn't continue it. OneDrive reserves the file's name until that upload expires. Cloud Sync tries again every 30 minutes, and the file uploads as soon as OneDrive releases the name. The file remains on the MPC and works as usual in the meantime.</p>
+<h3>A folder shows an error</h3>
+<p>The folder's screen says what happened and what to do. The <b>Details</b> line under it has the technical text. Include it if you report the problem.</p>
+<h3>Other problems</h3>
+<p><a href="{REPO}/issues">Report the problem on GitHub</a>. Include what you saw and your MPC model.</p>

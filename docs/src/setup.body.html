@@ -1,0 +1,73 @@
+title: Set up MPC Cloud Sync
+description: Install MPC Cloud Sync on your Akai MPC in about five minutes.
+---
+<h1>Set up MPC Cloud Sync</h1>
+<p class="lead">Setup takes about five minutes. You enter one command on the MPC, then finish on the MPC's screen.</p>
+
+<div class="note"><b>Before you start</b>
+<ul>
+  <li>The MPC has MPC OS 3.10.1.</li>
+  <li>Developer Mode is turned on. For steps, see <a href="#developer-mode">Turn on Developer Mode</a>.</li>
+  <li>The MPC is connected to the internet.</li>
+  <li>An SD card or USB drive is in the MPC.</li>
+  <li>Any open project is saved. The MPC restarts during installation.</li>
+</ul></div>
+
+<h2 id="developer-mode">Turn on Developer Mode</h2>
+<p>MPC Cloud Sync installs from the MPC's command line, which Developer Mode provides. Developer Mode is one of the enhancements in MPC OS 3.10.1.</p>
+<ol class="steps">
+  <li>On the MPC, go to <b>Preferences</b> &gt; <b>Enhancements</b>.</li>
+  <li>Turn on <b>Enable Enhancements</b>.</li>
+  <li>Turn on <b>Developer Panel</b>.</li>
+</ol>
+<p>Developer Mode also turns on the MPC's SSH server, so you can connect to the MPC from a computer on your network. Because the MPC's root account has no password by default, anyone on your network can connect while Developer Mode is on. Akai recommends using SSH only on trusted networks, and you can turn off Developer Mode when you finish. Commands in Developer Mode have full access to the MPC's system, so enter only the commands in this guide. To turn off Developer Mode and SSH, turn off <b>Developer Panel</b> in <b>Preferences</b> &gt; <b>Enhancements</b>. For details, see Akai's <a href="https://support.akaipro.com/en/support/solutions/articles/69000885284-mpc-3-10-1-enhancements-frequently-asked-questions">MPC 3.10.1 enhancements FAQ</a>.</p>
+
+<h2>Install MPC Cloud Sync</h2>
+<ol class="steps">
+  <li>Open the MPC's command line. On the MPC, tap <b>Developer</b> on the second page of the Mode Menu, or hold <b>Shift</b> and press <b>Menu</b>. Or connect from a computer with SSH, using PuTTY on Windows or Terminal on a Mac. Sign in as <b>root</b>. By default, there's no password. To find the MPC's IP address, go to <b>Preferences</b> &gt; <b>Ethernet</b> or <b>Wi-Fi</b>, hold <b>Shift</b>, and then tap <b>Info</b>.</li>
+  <li>Enter this command:
+<pre><code>wget -qO- mpccloudsync.com/i | sh</code></pre>
+  The command downloads the right version for your MPC, checks it against its SHA-256 checksum and installs it.</li>
+  <li>When the command asks whether to continue, enter <b>y</b>. The MPC restarts. If you entered the command on the MPC in Developer Mode, installation finishes while the MPC restarts.</li>
+  <li>On a second-generation MPC, open the open-mpc Plugin Manager, go to <b>PATCHES</b> and turn on <b>Addin Restore</b>. This keeps MPC Cloud Sync installed after the MPC restarts.</li>
+</ol>
+
+<details>
+<summary>Install from a computer, if the MPC isn't connected to the internet</summary>
+<ol class="steps">
+  <li>On the MPC's command line, enter <code>uname -m</code>. If the result is <code>armv7l</code>, the MPC is first generation and needs the <b>armv7</b> download. If it's <code>aarch64</code>, the MPC is second generation and needs the <b>aarch64</b> download.</li>
+  <li>From the <a href="{REPO}/releases/latest">latest release</a>, download <code>MPCCloudSync-1.2.17-mpc-armv7.zip</code> or <code>MPCCloudSync-1.2.17-mpc-aarch64.zip</code>, and unzip it. On Windows, right-click the file and select <b>Extract All</b>.</li>
+  <li>In PowerShell on Windows or Terminal on a Mac, go to the folder you unzipped to, and enter this command with your MPC's IP address:
+<pre><code>scp -O -r MPCCloudSync-1.2.17 root@YOUR-MPC-IP:/tmp/</code></pre></li>
+  <li>On the MPC's command line, enter <code>sh /tmp/MPCCloudSync-1.2.17/install.sh</code>.</li>
+</ol>
+</details>
+
+<h2>Connect your cloud storage</h2>
+<ol class="steps">
+  <li>On the MPC, press <b>Menu</b> and tap <b>Cloud Sync</b>.</li>
+  <li>The first time, Cloud Sync asks which SD card or USB drive keeps your cloud files. Tap the drive with the most free space.</li>
+  <li>Tap <b>Add account</b>, then tap <img class="brand" src="assets/onedrive.png" alt="">OneDrive or <img class="brand" src="assets/gdrive.png" alt="">Google Drive.</li>
+  <li>Scan the QR code with your phone, sign in and approve access. A few seconds later, the account appears on the MPC.</li>
+  <li>Tap <b>+ Add folder</b>, then tap where the files are now:
+    <ul>
+      <li><b>A folder on the MPC</b>, with OneDrive or Google Drive: choose a folder on your SD card or USB drive, such as Projects. Then tap the account and <b>Cloud Sync Folder</b> (both ways) or <b>Backup Folder</b> (one way). The <a href="manual.html#folder-types">manual</a> explains the difference.</li>
+      <li><b>A folder in the cloud</b>, OneDrive only: choose a folder that's already in OneDrive. It appears in the MPC's Browser as a Cloud Sync Folder, in the drive's Cloud folder.</li>
+    </ul>
+  </li>
+</ol>
+<p>For help with any Cloud Sync screen, tap <b>?</b> in its top-right corner.</p>
+
+<h2>Update MPC Cloud Sync</h2>
+<p>When a new version is available, Cloud Sync tells you on its home screen and in <b>Settings</b>. Tap <b>Update now</b>. Cloud Sync downloads the new version, checks it against its SHA-256 checksum and asks before it installs anything. Cloud Sync then restarts. The MPC restarts only when the update changes the <b>Menu</b> tile, and Cloud Sync tells you before that happens.</p>
+<p>You can also update by entering the install command again. Either way, your settings and accounts are kept.</p>
+<h2>Remove MPC Cloud Sync</h2>
+<p>On the MPC, go to <b>Menu</b> &gt; <b>Cloud Sync</b> &gt; <b>Settings</b>, and then tap <b>Uninstall Cloud Sync</b>. The screen shows what each folder becomes:</p>
+<ul>
+  <li><b>Cloud Sync Folders</b> become plain folders in the same place in the Browser, with every file that's on the MPC. Files in the cloud only remain there, and each folder gets a list of them, named <i>In the cloud only - MPC Cloud Sync.txt</i>.</li>
+  <li><b>Backup Folders</b> remain as they are.</li>
+</ul>
+<p>To have every file on the MPC, turn on <b>Download</b> for a folder, or tap <b>Download all</b>. Cloud Sync downloads its files in the cloud only before it uninstalls. Download is offered only when the files fit on the drive. Then tap <b>Uninstall</b>. The MPC restarts.</p>
+<p>You can also uninstall from the MPC's command line. The command downloads nothing, so it works without internet and never fills your drive:</p>
+<pre><code>sh /data/mpc-addins/mpccloudsync/uninstall-cloudsync.sh</code></pre>
+<p>Nothing is deleted from OneDrive or Google Drive. If MPC Cloud Sync is removed another way, for example with the add-in's <code>uninstall.sh</code>, it does the same before it stops.</p>

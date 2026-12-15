@@ -1,0 +1,5 @@
+name=Cloud Sync
+page_dir=/run/openmpc-page/slots/mpccloudsync
+icon=/data/mpc-addins/mpccloudsync/icon.png
+page=/data/mpc-addins/mpccloudsync/tile-page.png
+start=/data/mpc-addins/mpccloudsync/mpccloudsync-start.sh

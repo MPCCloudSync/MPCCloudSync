@@ -1,0 +1,154 @@
+From d50b9375085c2d503fa8d44ca26a7cd768069495 Mon Sep 17 00:00:00 2001
+From: MPC Cloud Sync <support@mpccloudsync.com>
+Date: Mon, 14 Dec 2026 08:24:02 -0500
+Subject: [PATCH 2/2] modeslot: another addin's page.png beside its copy of the
+ shim isn't the Plugin Manager's
+
+The Plugin Manager's slot was made whenever a page.png sat next to the library.
+An addin that ships its own copy of the shim and its tile picture as page.png
+(MPC Cloud Sync 1.0-1.2 did) got a second MENU tile named "Plugin Manager" that
+opened the addin's own page, and MPC saved that tile in MPC.settings.
+
+Next to the library, a page.png now counts only when no tile.slot is there too
+(a tile.slot marks the folder as another addin's). The Mode Slot addin
+(page.png, no tile.slot), the Plugin Manager app (pm-app-start.sh) and the app
+installed in /data/mpc-addins/pm-app are found as before.
+plugin_manager_def is exported as omm_plugin_manager_def(so_folder, pm_dir, ...)
+for the test.
+
+Tests: the Mode Slot addin's folder, another addin's folder, the start script
+beside the library, the app in its own folder, none. aarch64 and armv7 under
+qemu-user; reverting the tile.slot check fails the test. Not run on a device
+(the case it fixes was seen on an MPC One, 3.10.1).
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ modeslot/README.md           |  4 +++-
+ modeslot/src/modeslot.c      | 20 +++++++++++++-------
+ modeslot/src/modeslot.h      |  2 ++
+ modeslot/src/test_modeslot.c | 20 ++++++++++++++++++++
+ 4 files changed, 38 insertions(+), 8 deletions(-)
+
+diff --git a/modeslot/README.md b/modeslot/README.md
+index 429b8eb..504c6c8 100644
+--- a/modeslot/README.md
++++ b/modeslot/README.md
+@@ -55,13 +55,15 @@ Six hooks. Each one checks its function's first four instructions before anythin
+ One shim can host up to three apps, each in its own free mode slot (`0x2090`, `0x2092`, `0x2099`, in that order).
+ - **The Plugin Manager's slot** is made as before: when `page.png` or `pm-app-start.sh` is next to the library, or the
+   Plugin Manager app is installed (`/data/mpc-addins/pm-app`). Its page folder is still `/run/openmpc-page` (`OMM_PAGE_DIR`).
++  Next to the library, a `page.png` doesn't count when a `tile.slot` is there too: that folder is another addin's, and
++  its picture is that addin's (without this, such an addin got a second tile named "Plugin Manager" that opened its own page).
+ - **Any other app** asks for a slot with a file `/data/mpc-addins/modeslot.d/<id>.slot` (`OMM_SLOTS_DIR` for tests),
+   `key=value` lines, sorted by file name:
+   ```
+   name=Cloud
+   page_dir=/run/openmpc-page/slots/mpccloudsync
+   icon=/data/mpc-addins/mpccloudsync/icon.png
+-  page=/data/mpc-addins/mpccloudsync/page.png
++  page=/data/mpc-addins/mpccloudsync/tile-page.png
+   start=/data/mpc-addins/mpccloudsync/start.sh
+   ```
+   `name` and an absolute `page_dir` (under 90 characters) are required. An addin can also ship the same file as
+diff --git a/modeslot/src/modeslot.c b/modeslot/src/modeslot.c
+index ab8456e..0ff0c5c 100644
+--- a/modeslot/src/modeslot.c
++++ b/modeslot/src/modeslot.c
+@@ -57,6 +57,7 @@
+ 
+ // page.png, icon.png and an app's start script sit next to this library (/data/mpc-addins/<id>/).
+ #define APP_START "pm-app-start.sh"
++#define OWN_TILE "tile.slot"
+ #define SLOTS_DIR "/data/mpc-addins/modeslot.d"
+ #define PM_APP_DIR "/data/mpc-addins/pm-app"
+ 
+@@ -524,15 +525,20 @@ static int parse_slot(const char *path, struct omm_slot_def *out)
+ }
+ 
+ // The Plugin Manager's slot, as before: its files next to this library, or the Plugin Manager app installed.
+-static int plugin_manager_def(const char *so_folder, const char *name, struct omm_slot_def *def)
++// The Plugin Manager's slot: its app (start script) or the Mode Slot addin (page.png) next to this library, or its app
++// in pm_dir. Next to the library a page.png doesn't count where a tile.slot sits too: that folder is another addin's,
++// with its own tile (MPC Cloud Sync 1.0-1.2 shipped its tile picture as page.png, and MENU got a second tile named
++// "Plugin Manager" that opened MPC Cloud Sync's page).
++int omm_plugin_manager_def(const char *so_folder, const char *pm_dir, const char *name, struct omm_slot_def *def)
+ {
+-    const char *dirs[2] = {so_folder, PM_APP_DIR};
++    const char *dirs[2] = {so_folder, pm_dir};
+     for (int i = 0; i < 2; i++) {
+-        if (!dirs[i][0]) continue;
+-        char page[256], start[256];
++        if (!dirs[i] || !dirs[i][0]) continue;
++        char page[256], start[256], own[256];
+         snprintf(page, sizeof page, "%.230s/page.png", dirs[i]);
+         snprintf(start, sizeof start, "%.230s/" APP_START, dirs[i]);
+-        if (access(page, R_OK) != 0 && access(start, R_OK) != 0) continue;
++        snprintf(own, sizeof own, "%.230s/" OWN_TILE, dirs[i]);
++        if (access(start, R_OK) != 0 && (access(page, R_OK) != 0 || (i == 0 && access(own, F_OK) == 0))) continue;
+         memset(def, 0, sizeof *def);
+         snprintf(def->name, sizeof def->name, "%s", name);
+         snprintf(def->page_png, sizeof def->page_png, "%s", page);
+@@ -607,14 +613,14 @@ __attribute__((constructor)) static void omm_init(void)
+     struct omm_slot_def want[OMM_MAX_SLOTS];
+     int n = 0;
+     const char *pm_name = "Plugin Manager";
+-    if (plugin_manager_def(dir, pm_name, &want[0])) n = 1;
++    if (omm_plugin_manager_def(dir, PM_APP_DIR, pm_name, &want[0])) n = 1;
+     // this library's own addin's tile ("tile.slot" beside it), then every registered one
+     struct omm_slot_def more[OMM_MAX_SLOTS * 2];
+     int m = 0;
+     if (dir[0]) {
+         char own[600];
+         snprintf(own, sizeof own, "%s", dir);
+-        m += read_one_slot(own, "tile.slot", more);
++        m += read_one_slot(own, OWN_TILE, more);
+     }
+     const char *sd = getenv("OMM_SLOTS_DIR");
+     m += omm_read_slot_dir(sd && *sd ? sd : SLOTS_DIR, more + m, OMM_MAX_SLOTS * 2 - m);
+diff --git a/modeslot/src/modeslot.h b/modeslot/src/modeslot.h
+index caf4212..62fa8bd 100644
+--- a/modeslot/src/modeslot.h
++++ b/modeslot/src/modeslot.h
+@@ -140,6 +140,8 @@ extern uint32_t omm_png_size;
+ void omm_set_slots(const struct omm_slot_def *defs, int n);
+ // Reads the slot files in dir into defs (at most max, sorted by file name); returns how many.
+ int omm_read_slot_dir(const char *dir, struct omm_slot_def *defs, int max);
++// The Plugin Manager's slot, if its app is beside the library (its start script) or in pm_dir.
++int omm_plugin_manager_def(const char *so_folder, const char *pm_dir, const char *name, struct omm_slot_def *def);
+ // The free candidates for a program loaded at base, in order (at most max); returns how many.
+ int omm_pick_slots(uintptr_t base, const struct omm_profile *p, uint32_t *out, int max);
+ // The slot index for a ModeID, or -1.
+diff --git a/modeslot/src/test_modeslot.c b/modeslot/src/test_modeslot.c
+index a4de30b..7904695 100644
+--- a/modeslot/src/test_modeslot.c
++++ b/modeslot/src/test_modeslot.c
+@@ -339,6 +339,26 @@ int main(void)
+               !strcmp(d[1].start, "/x/start.sh") && !strcmp(d[1].icon_png, "/x/icon.png"), "slot files: %d", n);
+         CHECK(omm_read_slot_dir(sdir, d, 1) == 1 && !strcmp(d[0].name, "Other"), "slot files: max");
+         CHECK(omm_read_slot_dir("/nonexistent", d, 3) == 0, "slot files: no folder");
++        // beside the library: the Mode Slot addin (page.png) is the Plugin Manager's; another addin's folder (page.png
++        // and its own tile.slot) isn't, unless the Plugin Manager's start script is there too
++        char other[] = "/tmp/omm-other-XXXXXX", pm[] = "/tmp/omm-pm-XXXXXX";
++        CHECK(mkdtemp(other) && mkdtemp(pm), "temp folders");
++        char pf[300];
++        snprintf(pf, sizeof pf, "%s/page.png", other);
++        fclose(fopen(pf, "w"));
++        struct omm_slot_def pd;
++        CHECK(omm_plugin_manager_def(other, "/nonexistent", "Plugin Manager", &pd) == 1, "plugin manager: the Mode Slot addin");
++        snprintf(pf, sizeof pf, "%s/tile.slot", other);
++        fclose(fopen(pf, "w"));
++        CHECK(omm_plugin_manager_def(other, "/nonexistent", "Plugin Manager", &pd) == 0, "plugin manager: another addin's page.png made a tile");
++        snprintf(pf, sizeof pf, "%s/pm-app-start.sh", other);
++        fclose(fopen(pf, "w"));
++        CHECK(omm_plugin_manager_def(other, "/nonexistent", "Plugin Manager", &pd) == 1 && !strcmp(pd.name, "Plugin Manager"),
++              "plugin manager: beside the library");
++        snprintf(pf, sizeof pf, "%s/page.png", pm);
++        fclose(fopen(pf, "w"));
++        CHECK(omm_plugin_manager_def("", pm, "Plugin Manager", &pd) == 1, "plugin manager: installed in its own folder");
++        CHECK(omm_plugin_manager_def("/nonexistent", "/nonexistent", "Plugin Manager", &pd) == 0, "plugin manager: none");
+     }
+     uint32_t free3[3];
+     CHECK(omm_pick_slots(0, &p, free3, 3) == 3 && free3[0] == 0x2090 && free3[1] == 0x2092 && free3[2] == 0x2099, "pick 3");
+-- 
+2.43.0
+

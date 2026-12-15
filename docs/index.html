@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MPC Cloud Sync: OneDrive and Google Drive on your Akai MPC</title><meta name="description" content="A free add-in that adds OneDrive folders to the Akai MPC&#x27;s Browser and syncs MPC folders to OneDrive or Google Drive.">
+<link rel="icon" href="assets/favicon.png"><link rel="stylesheet" href="assets/site.css"></head>
+<body><header><div class="bar"><a href="index.html"><img src="assets/logo.png" alt=""></a><a class="name" href="index.html">MPC Cloud Sync</a><nav><a href="index.html" class=on>Home</a><a href="setup.html">Setup</a><a href="manual.html">User manual</a><a href="privacy.html">Privacy</a><a href="https://github.com/MPCCloudSync/MPCCloudSync">GitHub</a></nav></div></header>
+<main>
+<div class="hero">
+  <img src="assets/logo.png" alt="MPC Cloud Sync logo">
+  <div>
+    <h1>Your cloud storage in the MPC's Browser</h1>
+    <p class="lead">MPC Cloud Sync is a free add-in for Akai MPC standalone hardware. It adds your OneDrive folders to the MPC's Browser and syncs your projects and samples to OneDrive or Google Drive. On the MPC, it's the <b>Cloud Sync</b> tile in <b>Menu</b>.</p>
+    <a class="btn" href="setup.html">Set up</a><a class="btn alt" href="https://github.com/MPCCloudSync/MPCCloudSync/releases/latest">Download</a><a class="btn alt" href="manual.html">User manual</a>
+  </div>
+</div>
+
+<img class="shot" src="assets/shots/home.png" alt="The Cloud Sync screen on the MPC, with one account and three synced folders">
+
+<div class="cards">
+  <div class="card"><h3>Cloud Sync Folders</h3><p>Changes sync both ways between the MPC and the cloud. Files you haven't opened for a while remain in the cloud only, which frees up space on the MPC, and download when you open them.</p></div>
+  <div class="card"><h3>Start on the MPC or in OneDrive</h3><p>Sync a folder from your SD card or USB drive, such as Projects. Or add a folder that's already in OneDrive, such as a large sample library, without filling your SD card.</p></div>
+  <div class="card"><h3>Backup Folders</h3><p>Choose folders on an SD card or USB drive, such as Projects or Samples. Each change is copied one way to OneDrive or Google Drive, so a lost or failed card doesn't cost you your work.</p></div>
+  <div class="card"><h3>Sign in with a QR code</h3><p>Scan the code with your phone and approve access. You never type a password on the MPC, and the MPC never sees it.</p></div>
+  <div class="card"><h3>No server in between</h3><p>Files go directly between your MPC and Microsoft or Google. MPC Cloud Sync has no server, account or subscription.</p></div>
+  <div class="card"><h3>Free and open source</h3><p>MPC Cloud Sync uses the MIT license. The source code is on <a href="https://github.com/MPCCloudSync/MPCCloudSync">GitHub</a>.</p></div>
+</div>
+
+<h2>Requirements</h2>
+<ul>
+  <li>An Akai MPC standalone, first or second generation, with MPC OS 3.10.1. The installer checks the version and installs nothing on other versions.</li>
+  <li>Developer Mode turned on in <b>Preferences</b> &gt; <b>Enhancements</b>, for the MPC's command line. You enter the install command in Developer Mode on the MPC, or over SSH, which Developer Mode turns on. For steps, see the <a href="setup.html#developer-mode">setup guide</a>.</li>
+  <li>An SD card or USB drive in the MPC. MPC Cloud Sync doesn't use the MPC's internal drive.</li>
+  <li>A personal, work or school Microsoft account for OneDrive, or a Google account for Google Drive.</li>
+</ul>
+
+<h2>Install</h2>
+<p>On the MPC's command line, enter this command. It checks your MPC, then downloads and installs the right version. For details, see the <a href="setup.html">setup guide</a>.</p>
+<pre><code>wget -qO- mpccloudsync.com/i | sh</code></pre>
+
+<h2>OneDrive and Google Drive</h2>
+<table>
+  <tr><th>Feature</th><th><img class="brand" src="assets/onedrive.png" alt="">OneDrive</th><th><img class="brand" src="assets/gdrive.png" alt="">Google Drive</th></tr>
+  <tr><td>Cloud Sync Folders from MPC folders</td><td>Yes</td><td>Yes</td></tr>
+  <tr><td>Cloud Sync Folders from folders already in the cloud</td><td>Yes</td><td>No</td></tr>
+  <tr><td>Backup Folders</td><td>Yes</td><td>Yes</td></tr>
+</table>
+<p>Google Drive lets an app that signs in with a code on another device see only the files the app creates. So with Google Drive, MPC Cloud Sync syncs your MPC folders but can't show folders that are already in your Drive.</p>
+
+</main>
+<footer><div>MPC Cloud Sync is free, open-source software (MIT license). It isn't made by or affiliated with Akai Professional, inMusic, Microsoft or Google. <a href="privacy.html">Privacy policy</a> · <a href="https://github.com/MPCCloudSync/MPCCloudSync/issues">Questions and problems</a></div></footer>
+<script src="assets/copy.js" defer></script>
+</body></html>
