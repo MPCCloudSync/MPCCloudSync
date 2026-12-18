@@ -27,6 +27,24 @@ GOOGLE_SECRET=${MPCCLOUDSYNC_GOOGLE_CLIENT_SECRET-}
 LDFLAGS="-s -w -X main.version=$VERSION -X main.clientID=$CLIENT_ID -X main.googleID=$GOOGLE_ID -X main.googleSecret=$GOOGLE_SECRET"
 go run ./cmd/mkassets "$BUILD/assets"
 
+# Every license whose code is in the package, in full: MIT and BSD ask for the notice in each copy, binaries included.
+third_party() {   # name, what it's used for, license file
+    printf '%s\n%s\n\n' "== $1" "Used for: $2"
+    cat "$3"
+    printf '\n\n'
+}
+{
+    printf 'Third-party software in MPC Cloud Sync %s\n\n' "$VERSION"
+    third_party "Mode slot shim, from open-mpc/plugin-manager" "modeslot.so, the Cloud Sync tile in MENU" shim/LICENSE
+    third_party "Add-in installer, from open-mpc/mpc-vst-plugins" "install.sh, uninstall.sh and addin-lib.sh" "$MPC_VST/LICENSE"
+    third_party "The Go programming language" "the runtime and standard library built into mpccloudsyncd" "$(go env GOROOT)/LICENSE"
+    awk '/^# /{print $2, $3}' vendor/modules.txt | while read -r mod ver; do
+        third_party "$mod $ver" "built into mpccloudsyncd" "vendor/$mod/LICENSE"
+    done
+    printf '%s\n%s\n' "== Titillium Web" "Used for: the tile's text. Its license, the SIL Open Font License 1.1, is in OFL-TitilliumWeb.txt."
+} > "$BUILD/THIRD-PARTY-LICENSES.txt"
+cp LICENSE "$BUILD/LICENSE.txt"
+
 pkg() {   # arch goarch goarm cc
     arch=$1 goarch=$2 goarm=$3 cc=$4
     st="$BUILD/stage-$arch"
@@ -43,10 +61,11 @@ pkg() {   # arch goarch goarm cc
     esac
     ${cc%gcc}strip "$st/modeslot.so"
     cp packaging/addin.manifest packaging/tile.slot packaging/mpccloudsync-start.sh packaging/uninstall-cloudsync.sh \
-       SETUP.md NOTICE.md internal/ui/fonts/OFL-TitilliumWeb.txt "$BUILD/assets/icon.png" "$BUILD/assets/tile-page.png" "$st/"
+       SETUP.md NOTICE.md internal/ui/fonts/OFL-TitilliumWeb.txt "$BUILD/assets/icon.png" "$BUILD/assets/tile-page.png" \
+       "$BUILD/THIRD-PARTY-LICENSES.txt" "$BUILD/LICENSE.txt" "$st/"
     python3 "$MPC_VST/tools/release_addin.py" --dir "$st" --version "$VERSION" --license MIT --repo MPCCloudSync/MPCCloudSync \
         --about "OneDrive and Google Drive on the MPC: OneDrive folders in the browser (files download when you open them), MPC folders backed up or cloud-backed, and a Cloud Sync tile in MENU with QR sign-in." \
-        --requires "An SD card or external drive (the internal drive is not used). MPC OS 3.10.1 (the version with app tiles in MENU; others are refused). FUSE in the kernel for cloud folders. Addin Restore so it comes back after a reboot on Gen2." \
+        --requires "An SD card or external drive (the internal drive is not used). MPC OS 3.10.1 (the version with app tiles in MENU; others are refused). FUSE in the kernel for cloud folders." \
         -o "$OUT"
 }
 pkg armv7 arm 7 arm-linux-gnueabihf-gcc

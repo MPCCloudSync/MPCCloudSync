@@ -2,6 +2,11 @@
 
 These notes are for people and coding agents working on this repository.
 
+## Decisions
+
+**Read DECISIONS.md before you start.** It records what was decided and why. When a new decision is made, or an old
+one changes, update DECISIONS.md in the same commit. Put a question that isn't settled yet under "Open questions".
+
 ## Design for many, not for the sample
 
 Every screen has to work with **many accounts, many folders, many files, and long names**, not just the two or three
