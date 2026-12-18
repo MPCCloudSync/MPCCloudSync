@@ -18,7 +18,7 @@ import (
 // DefaultUpdateURL is where the newest version is published (docs/latest.json on the website).
 const DefaultUpdateURL = "https://mpccloudsync.com/latest.json"
 
-// DefaultStatsURL counts installs: a Google Form (owned by support@mpccloudsync.com) whose answers go to a Google Sheet.
+// DefaultStatsURL counts installs: a Google Form (still owned by the old project Google account; see DECISIONS.md) whose answers go to a Google Sheet.
 // It gets the random install ID, the version and the CPU, nothing else. {id}, {v} and {a} are filled in, and the
 // query is posted as the form's fields.
 var DefaultStatsURL = "https://docs.google.com/forms/d/e/1FAIpQLSfyinVt2TYuZW4xF1Q_OiBPSJWb0GEGQeNVAJ-PpDgBjkSvaA/formResponse" +
