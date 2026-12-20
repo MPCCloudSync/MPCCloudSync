@@ -1,0 +1,7 @@
+# Scripts and files that run on the MPC must keep LF line endings (MPC runs them with BusyBox sh).
+*.sh text eol=lf
+*.service text eol=lf
+*.json text eol=lf
+*.in text eol=lf
+docs/i text eol=lf
+docs/ti text eol=lf

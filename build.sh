@@ -1,31 +1,36 @@
 #!/bin/sh
-# Build the MPC Cloud Sync addin zips.
-#   ./build.sh [VERSION]            -> dist/MPCCloudSync-<VERSION>-mpc-armv7.zip (Gen1 MPC, Force) and ...-aarch64.zip (Gen2)
+# Build MPC Cloud Sync: dist/MPCCloudSync-<VERSION>.zip. Its one folder is the Cloud Sync tile (an MPC launcher, MPC 3.11
+# and later) for both builds of MPC: armv7 for first-generation MPCs and Force, aarch64 for second-generation MPCs,
+# MPC Live III and MPC XL.
+#   ./build.sh [VERSION]          a release: also writes docs/get.sh, docs/i and docs/latest.json
+#   ./build.sh --test [VERSION]   a test build: also writes docs/ti, the test installer (MPCCLOUDSYNC_TEST_URL: where
+#                                 its zip is; default: the "test" pre-release on GitHub)
 # Environment:
 #   MPCCLOUDSYNC_MS_CLIENT_ID           Microsoft app (client) ID, built in (SETUP.md); config.json's client_id overrides it
 #   MPCCLOUDSYNC_GOOGLE_CLIENT_ID       Google OAuth client ("TVs and Limited Input devices") and its secret,
 #   MPCCLOUDSYNC_GOOGLE_CLIENT_SECRET   built in; config.json's google_client_id / google_client_secret override them
-#   MPC_VST               an open-mpc/mpc-vst-plugins checkout (tools/release_addin.py, tools/catalog_check.py)
-#   SHIM_SRC              the mode slot shim's sources (default: shim/, vendored)
-# Needs Go 1.24, arm-linux-gnueabihf-gcc and aarch64-linux-gnu-gcc (Debian/Ubuntu: gcc-arm-linux-gnueabihf
-# gcc-aarch64-linux-gnu), python3. Go dependencies are vendored (vendor/), so no network is needed.
+# Needs Go 1.24. The C helper (helper/nsmount.c) is built with arm-linux-gnueabihf-gcc and aarch64-linux-gnu-gcc when
+# they're installed (Debian/Ubuntu: gcc-arm-linux-gnueabihf gcc-aarch64-linux-gnu); otherwise the copies in helper/,
+# built from the same source, are used. Go dependencies are vendored (vendor/), so no network is needed.
 set -eu
 cd "$(dirname "$0")"
-VERSION=${1:-1.2.18}
+TEST=
+if [ "${1:-}" = --test ]; then TEST=1; shift; fi
+VERSION=${1:-1.3.0}
 CLIENT_ID=${MPCCLOUDSYNC_MS_CLIENT_ID-9f63e653-16af-4d94-af00-cbf1e3802864}
-MPC_VST=${MPC_VST:-../mpc-vst-plugins}
-SHIM_SRC=${SHIM_SRC:-shim}
-[ -f "$MPC_VST/tools/release_addin.py" ] || { echo "set MPC_VST to an open-mpc/mpc-vst-plugins checkout" >&2; exit 1; }
 [ -n "$CLIENT_ID" ] || echo "note: no MPCCLOUDSYNC_MS_CLIENT_ID; put client_id in /data/mpc-addins/mpccloudsync/config.json on the MPC (SETUP.md)" >&2
-
-OUT=$(pwd)/dist
-BUILD=$(pwd)/build
-mkdir -p "$OUT" "$BUILD"
 GOOGLE_ID=${MPCCLOUDSYNC_GOOGLE_CLIENT_ID-}
 GOOGLE_SECRET=${MPCCLOUDSYNC_GOOGLE_CLIENT_SECRET-}
 [ -n "$GOOGLE_ID" ] || echo "note: no MPCCLOUDSYNC_GOOGLE_CLIENT_ID: Google Drive sign-in needs google_client_id in config.json" >&2
+export GOFLAGS=-mod=vendor
 LDFLAGS="-s -w -X main.version=$VERSION -X main.clientID=$CLIENT_ID -X main.googleID=$GOOGLE_ID -X main.googleSecret=$GOOGLE_SECRET"
-go run ./cmd/mkassets "$BUILD/assets"
+
+OUT=$(pwd)/dist
+BUILD=$(pwd)/build
+TOP=MPCCloudSync-$VERSION
+ST=$BUILD/$TOP
+rm -rf "$ST"
+mkdir -p "$OUT" "$ST"
 
 # Every license whose code is in the package, in full: MIT and BSD ask for the notice in each copy, binaries included.
 third_party() {   # name, what it's used for, license file
@@ -35,49 +40,63 @@ third_party() {   # name, what it's used for, license file
 }
 {
     printf 'Third-party software in MPC Cloud Sync %s\n\n' "$VERSION"
-    third_party "Mode slot shim, from open-mpc/plugin-manager" "modeslot.so, the Cloud Sync tile in MENU" shim/LICENSE
-    third_party "Add-in installer, from open-mpc/mpc-vst-plugins" "install.sh, uninstall.sh and addin-lib.sh" "$MPC_VST/LICENSE"
     third_party "The Go programming language" "the runtime and standard library built into mpccloudsyncd" "$(go env GOROOT)/LICENSE"
     awk '/^# /{print $2, $3}' vendor/modules.txt | while read -r mod ver; do
         third_party "$mod $ver" "built into mpccloudsyncd" "vendor/$mod/LICENSE"
     done
-    printf '%s\n%s\n' "== Titillium Web" "Used for: the tile's text. Its license, the SIL Open Font License 1.1, is in OFL-TitilliumWeb.txt."
-} > "$BUILD/THIRD-PARTY-LICENSES.txt"
-cp LICENSE "$BUILD/LICENSE.txt"
+    printf '%s\n%s\n' "== Titillium Web" "Used for: Cloud Sync's text. Its license, the SIL Open Font License 1.1, is in OFL-TitilliumWeb.txt."
+} > "$ST/THIRD-PARTY-LICENSES.txt"
+cp LICENSE "$ST/LICENSE.txt"
+cp NOTICE.md internal/ui/fonts/OFL-TitilliumWeb.txt "$ST/"
+cp launcher/launcher.json launcher/launch.sh launcher/launch32.sh launcher/launch64.sh launcher/mpccloudsync.service \
+   launcher/uninstall-cloudsync.sh "$ST/"
+go run ./cmd/mkassets "$ST"
+echo "$VERSION" > "$ST/VERSION"
 
-pkg() {   # arch goarch goarm cc
-    arch=$1 goarch=$2 goarm=$3 cc=$4
-    st="$BUILD/stage-$arch"
-    rm -rf "$st"
-    mkdir -p "$st"
-    echo "== $arch"
-    CGO_ENABLED=0 GOOS=linux GOARCH=$goarch GOARM=$goarm go build -trimpath -ldflags "$LDFLAGS" -o "$st/mpccloudsyncd" ./cmd/mpccloudsyncd
-    $cc -O2 -Wall -Wextra -static -s -o "$st/mpccloudsync-nsmount" helper/nsmount.c
-    case $arch in
-    aarch64) $cc -O2 -Wall -Wextra -std=gnu11 -fPIC -fvisibility=hidden -mbranch-protection=standard -shared -Wl,-z,now,-z,relro \
-                 "$SHIM_SRC/modeslot.c" "$SHIM_SRC/arch_a64.c" "$SHIM_SRC/page_host.c" "$SHIM_SRC/hook.S" -o "$st/modeslot.so" ;;
-    armv7)   $cc -O2 -Wall -Wextra -std=gnu11 -fPIC -fvisibility=hidden -marm -shared -Wl,-z,now,-z,relro \
-                 "$SHIM_SRC/modeslot.c" "$SHIM_SRC/arch_a32.c" "$SHIM_SRC/hooks_a32.c" "$SHIM_SRC/page_host.c" -o "$st/modeslot.so" ;;
-    esac
-    ${cc%gcc}strip "$st/modeslot.so"
-    cp packaging/addin.manifest packaging/tile.slot packaging/mpccloudsync-start.sh packaging/uninstall-cloudsync.sh \
-       SETUP.md NOTICE.md internal/ui/fonts/OFL-TitilliumWeb.txt "$BUILD/assets/icon.png" "$BUILD/assets/tile-page.png" \
-       "$BUILD/THIRD-PARTY-LICENSES.txt" "$BUILD/LICENSE.txt" "$st/"
-    python3 "$MPC_VST/tools/release_addin.py" --dir "$st" --version "$VERSION" --license MIT --repo MPCCloudSync/MPCCloudSync \
-        --about "OneDrive and Google Drive on the MPC: OneDrive folders in the browser (files download when you open them), MPC folders backed up or cloud-backed, and a Cloud Sync tile in MENU with QR sign-in." \
-        --requires "An SD card or external drive (the internal drive is not used). MPC OS 3.10.1 (the version with app tiles in MENU; others are refused). FUSE in the kernel for cloud folders." \
-        -o "$OUT"
+# sha256 FILE: its SHA-256 alone (sha256sum marks binary files with * on Windows)
+sha256() { sha256sum < "$1" | cut -d' ' -f1; }
+
+arch() {   # arch goarch goarm cc
+    a=$1 goarch=$2 goarm=$3 cc=$4
+    echo "== $a"
+    mkdir -p "$ST/$a"
+    CGO_ENABLED=0 GOOS=linux GOARCH=$goarch GOARM=$goarm go build -trimpath -ldflags "$LDFLAGS" -o "$ST/$a/mpccloudsyncd" ./cmd/mpccloudsyncd
+    CGO_ENABLED=0 GOOS=linux GOARCH=$goarch GOARM=$goarm go build -trimpath -ldflags "-s -w" -o "$ST/$a/mpccloudsync-screen" ./cmd/mpccloudsync-screen
+    if command -v "$cc" >/dev/null 2>&1; then
+        $cc -O2 -Wall -Wextra -static -s -o "$ST/$a/mpccloudsync-nsmount" helper/nsmount.c
+    else
+        echo "   no $cc: using helper/mpc-cloud-nsmount-$a"
+        cp "helper/mpc-cloud-nsmount-$a" "$ST/$a/mpccloudsync-nsmount"
+    fi
+    # launch.sh checks this folder's copy against these before installing it
+    for f in mpccloudsyncd mpccloudsync-nsmount mpccloudsync-screen; do
+        printf '%s  %s\n' "$(sha256 "$ST/$a/$f")" "$f"
+    done > "$ST/$a/SHA256SUMS"
 }
-pkg armv7 arm 7 arm-linux-gnueabihf-gcc
-pkg aarch64 arm64 "" aarch64-linux-gnu-gcc
-for z in "$OUT"/MPCCloudSync-"$VERSION"-mpc-*.zip; do
-    python3 "$MPC_VST/tools/catalog_check.py" "$z" --catalog --expect-id mpccloudsync --expect-repo MPCCloudSync/MPCCloudSync
-done
-# docs/get.sh, the one-line installer on the website: this version and these zips' checksums.
-sha() { sha256sum "$OUT/MPCCloudSync-$VERSION-mpc-$1.zip" | cut -d' ' -f1; }
-sed -e "s/@VERSION@/$VERSION/" -e "s/@SHA_armv7@/$(sha armv7)/" -e "s/@SHA_aarch64@/$(sha aarch64)/" packaging/get.sh.in > docs/get.sh
-cp docs/get.sh docs/i   # the same script at a short address, for typing on the MPC (MENU > Developer)
-# docs/latest.json, what the update check reads: this version (edit packaging/latest.json.in for a message, or a
-# notice for older versions: {"text": "...", "before": "2.0.0"}).
-sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHA_armv7@/$(sha armv7)/" -e "s/@SHA_aarch64@/$(sha aarch64)/" packaging/latest.json.in > docs/latest.json
-ls -la "$OUT"
+arch armv7 arm 7 arm-linux-gnueabihf-gcc
+arch aarch64 arm64 "" aarch64-linux-gnu-gcc
+
+Z=$OUT/$TOP.zip
+rm -f "$Z"
+go run ./cmd/mkzip "$Z" "$BUILD" "$TOP"
+SHA=$(sha256 "$Z")
+REPO=https://github.com/MPCCloudSync/MPCCloudSync
+if [ -n "$TEST" ]; then
+    # docs/ti, the test installer: this zip from the "test" pre-release (or MPCCLOUDSYNC_TEST_URL). The release
+    # installer and latest.json stay as they are, so nobody else gets the test build.
+    URL=${MPCCLOUDSYNC_TEST_URL:-$REPO/releases/download/test/$TOP.zip}
+    sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHA@/$SHA/" -e "s|@URL@|$URL|" -e "s/@WHAT@/the MPC Cloud Sync test build/" \
+        packaging/get.sh.in > docs/ti
+    echo "docs/ti downloads $URL"
+else
+    # docs/get.sh, the one-line installer on the website, and docs/i, the same script at a short address for typing
+    URL=$REPO/releases/download/v$VERSION/$TOP.zip
+    sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHA@/$SHA/" -e "s|@URL@|$URL|" -e "s/@WHAT@/MPC Cloud Sync/" \
+        packaging/get.sh.in > docs/get.sh
+    cp docs/get.sh docs/i
+    # docs/latest.json, what Update now reads (edit packaging/latest.json.in for a message, or a notice for older
+    # versions: {"text": "...", "before": "2.0.0"})
+    sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHA@/$SHA/" packaging/latest.json.in > docs/latest.json
+fi
+ls -la "$Z"
+echo "SHA-256 $SHA"

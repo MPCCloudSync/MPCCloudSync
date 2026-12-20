@@ -32,7 +32,8 @@ description: What MPC Cloud Sync does with your data: it remains between your MP
 
 <h2>What's stored, and where</h2>
 <ul>
-  <li><b>On your MPC</b> The sign-in keys that Microsoft and Google issue so that you remain signed in, your account names and email addresses, your settings and the files you sync. The sign-in keys are kept in the add-in's folder on the MPC and are deleted when you sign out or remove the add-in.</li>
+  <li><b>On your MPC</b> Your account names and email addresses, your settings, and an encryption key made on your MPC.</li>
+  <li><b>On your drive for cloud files</b> The sign-in keys that Microsoft and Google issue so that you remain signed in, and the sync history, both encrypted with your MPC's key. They can be read only on your MPC with that drive in it: not on another device, and not on your MPC without the drive. Your synced files are on your SD card or USB drive too.</li>
   <li><b>In your OneDrive or Google Drive</b> The files you choose to sync. Your MPC folders are in a folder named MPCCloudSync, which in OneDrive is inside your Documents folder.</li>
   <li><b>Nowhere else</b> Apart from the update check and install count described below, MPC Cloud Sync doesn't send data to the author or to anyone other than Microsoft or Google. It has no crash reporting.</li>
 </ul>
@@ -51,9 +52,9 @@ description: What MPC Cloud Sync does with your data: it remains between your MP
 
 <h2>Removing your data</h2>
 <ul>
-  <li>Sign out of an account on the MPC to delete its sign-in keys there.</li>
+  <li>Sign out of an account on the MPC to delete its sign-in keys. For a Google account, signing out also ends the sign-in at Google.</li>
   <li>Remove MPC Cloud Sync's access at any time. For Microsoft, go to <a href="https://account.microsoft.com/privacy/app-access">account.microsoft.com</a>. For Google, go to <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>.</li>
-  <li>Removing the add-in deletes its settings and sign-in keys from the MPC. Files in your OneDrive or Google Drive remain there until you delete them.</li>
+  <li>Uninstalling MPC Cloud Sync deletes its settings, its encryption key, and the sign-in keys and history on your drive, and ends Google sign-ins at Google. Files in your OneDrive or Google Drive remain there until you delete them.</li>
 </ul>
 
 <h2>This website</h2>

@@ -6,7 +6,7 @@ description: How to use Cloud Sync on the Akai MPC: accounts, Cloud Sync Folders
 <p><a href="#home">Home screen</a> · <a href="#accounts">Accounts</a> · <a href="#folder-types">Folder types</a> · <a href="#mpc-folders">A folder on the MPC</a> · <a href="#onedrive-folders">A folder in the cloud</a> · <a href="#folder">Folder screen</a> · <a href="#cant-sync">Files that can't sync</a> · <a href="#settings">Settings</a> · <a href="#conflicts">Conflicts</a> · <a href="#trouble">Troubleshooting</a></p>
 
 <h2 id="home">Home screen</h2>
-<p>To open Cloud Sync, press <b>Menu</b> and tap <b>Cloud Sync</b>.</p>
+<p>To open Cloud Sync, save your project, press <b>Menu</b>, go to the page after the modes, and tap <b>Cloud Sync</b>. While Cloud Sync is open, MPC closes, and unsaved changes are lost. To return to MPC, tap the arrow at the top left of the home screen. Cloud Sync also returns to MPC after 10 minutes without a touch. Syncing runs in the background either way.</p>
 <img class="shot" src="assets/shots/home.png" alt="The Cloud Sync home screen">
 <ul>
   <li><b>Accounts</b> lists each OneDrive and Google Drive account you've signed in to.</li>
@@ -22,6 +22,7 @@ description: How to use Cloud Sync on the Akai MPC: accounts, Cloud Sync Folders
   <tr><td>Offline</td><td>The MPC isn't connected to the internet. Files already on the MPC still open, and changes sync when the connection returns.</td></tr>
   <tr><td>Sign in again</td><td>OneDrive or Google Drive ended Cloud Sync's access, for example after you changed your password. Open the account and sign in to the same account. Folders wait until you do, and no files are lost.</td></tr>
   <tr><td>Drive not connected</td><td>The folder's SD card or USB drive isn't connected. Syncing continues when you connect it.</td></tr>
+  <tr><td>Drive not connected, on an account</td><td>Your sign-ins are on the drive for cloud files, which isn't connected. The account starts when you connect it.</td></tr>
   <tr><td>Files can't sync</td><td>Some files can't sync. See <a href="#cant-sync">Files that can't sync</a>.</td></tr>
 </table>
 
@@ -89,10 +90,10 @@ description: How to use Cloud Sync on the Akai MPC: accounts, Cloud Sync Folders
 <h2 id="settings">Settings</h2>
 <img class="shot" src="assets/shots/settings.png" alt="Settings">
 <ul>
-  <li><b>Drive for cloud files</b> The drive that keeps files you open from the cloud. A folder named Cloud appears on it in the Browser. You can change the drive only if you have no folders that started in the cloud.</li>
+  <li><b>Drive for cloud files</b> The drive that keeps files you open from the cloud. A folder named Cloud appears on it in the Browser. It also keeps your sign-ins and the sync history, encrypted so that only this MPC can read them. While the drive is out, your accounts show <b>Drive not connected</b> and wait for it. You can change the drive only if you have no folders that started in the cloud.</li>
   <li><b>Free up after</b> The default for Cloud Sync Folders, which is 365 days on a new installation. Tap the number to enter any number of days. Each folder can have its own setting.</li>
   <li><b>Check for updates</b> On by default. Once a day, Cloud Sync checks this website for a newer version. When one is available, Cloud Sync tells you once after the MPC starts, and in <b>Settings</b>. The check also adds your MPC to an anonymous install count: a random number, the version and the chip type. For details, see the <a href="privacy.html">privacy policy</a>. Nothing about you or your files is sent. Turning this off stops both.</li>
-  <li><b>Update now</b> Downloads the new version, checks it against its SHA-256 checksum and asks before it installs anything. Cloud Sync then restarts. The MPC also restarts if the update changes the <b>Menu</b> tile, and Cloud Sync tells you first. <b>Check now</b> looks for a new version right away. You can also update with the <a href="setup.html">install command</a>.</li>
+  <li><b>Update now</b> Downloads the new version, checks it against its SHA-256 checksum and asks before it installs anything. Cloud Sync then restarts, and syncing continues. <b>Check now</b> looks for a new version right away. You can also update with the <a href="setup.html">install command</a>.</li>
   <li><b>Recent activity</b> The latest downloads, uploads, conflicts and problems in every folder, with the same filters as Sync history. Tap an entry to see all of it. The history keeps the latest 2,000 entries, and it remains after Cloud Sync restarts or updates.</li>
   <li><b>Uninstall Cloud Sync</b> Removes Cloud Sync from the MPC. Files on the MPC remain where they are, and nothing is deleted from the cloud. For the steps and what happens to each folder, see <a href="setup.html#remove">Remove MPC Cloud Sync</a>.</li>
 </ul>
@@ -102,9 +103,11 @@ description: How to use Cloud Sync on the Akai MPC: accounts, Cloud Sync Folders
 
 <h2 id="trouble">Troubleshooting</h2>
 <h3>Menu has no Cloud Sync tile</h3>
-<p>Cloud Sync works only with MPC OS 3.10.1. On other versions, it doesn't start, and the installer tells you.</p>
-<h3>"Cloud Sync is starting…" doesn't change</h3>
-<p>The Cloud Sync service isn't running. On the MPC's command line, <code>systemctl status mpccloudsync</code> shows why, and <code>journalctl -u mpccloudsync</code> shows its log.</p>
+<p>Cloud Sync needs MPC 3.11 or later, with <b>Enable Enhancements</b> and <b>Launchers</b> turned on in <b>Preferences</b> &gt; <b>Enhancements</b>. The tile is on the page after the modes. On a USB drive or SD card, the Cloud Sync folder must be in a folder named <b>Launchers</b> at the top level of the drive.</p>
+<h3>Syncing stopped after an MPC update</h3>
+<p>Updating the MPC's software removes the part of Cloud Sync that starts syncing at power-on. Press <b>Menu</b> and tap <b>Cloud Sync</b> once. Your accounts, folders and settings remain.</p>
+<h3>Tapping Cloud Sync doesn't open it</h3>
+<p>When the Cloud Sync service can't start, MPC keeps running and Cloud Sync doesn't open. Each tap writes what happened to <code>/data/mpc-addins/mpccloudsync/launcher.log</code>. On the MPC's command line, <code>systemctl status mpccloudsync</code> shows the service's state, and <code>journalctl -u mpccloudsync</code> shows its log.</p>
 <h3>A file doesn't open</h3>
 <p>A file that's only in the cloud downloads first. Check that the MPC is connected to the internet. Large files take a moment.</p>
 <h3>A file keeps waiting, and Sync history says OneDrive is holding its name</h3>

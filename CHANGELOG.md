@@ -2,6 +2,17 @@
 
 What changed in each version of MPC Cloud Sync, newest first. To install or update, see the [setup guide](https://mpccloudsync.com/setup.html).
 
+## 1.3.0
+
+MPC Cloud Sync now works with MPC 3.11 and later. Its tile in the mode menu is an MPC launcher, and syncing runs in its own system service.
+
+- **Cloud Sync tile:** Tapping **Cloud Sync** installs the sync service, repairs it, and starts it. After a firmware update, tap it once to bring syncing back, with your sign-ins and folders as they were. Launchers appear while **Preferences** > **Enhancements** > **Enable Enhancements** is on.
+- **Always running:** The service starts at power-on, restarts if it stops, and keeps running when MPC restarts.
+- **Updates don't restart MPC.**
+- **Sign-ins are encrypted and kept on your drive for cloud files**, with the sync history. Only this MPC can read them, and only with that drive in it. Signing out of a Google account also ends the sign-in at Google, and so does uninstalling.
+- **Full-screen:** Tapping **Cloud Sync** shows its screens. MPC closes while they're shown, so save your project first. To return to MPC, tap the arrow at the top left of the home screen. Syncing carries on in the background.
+- **MPC 3.10.1 isn't supported** by this version. It has no launchers.
+
 ## 1.2.18
 
 MPC Cloud Sync has a new home at mpccloudsync.com, a button to uninstall it, and one **+ Add folder** button that walks you through adding a folder.

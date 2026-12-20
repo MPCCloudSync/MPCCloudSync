@@ -103,6 +103,7 @@ func TestReleaseAll(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("took %v:\n%s", time.Since(start), strings.Join(lines, "\n"))
+	a.ForgetPrivate() // the rest of an uninstall (mpccloudsyncd --restore): sign-ins and the history, sealed on the drive
 	if time.Since(start) > 75*time.Second {
 		t.Fatal("waited too long offline")
 	}

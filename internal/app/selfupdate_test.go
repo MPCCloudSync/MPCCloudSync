@@ -19,21 +19,22 @@ import (
 	"time"
 )
 
-// a release zip like build.sh makes: install.sh records how it was run, mpccloudsyncd answers --check-firmware
-func fakeRelease(t *testing.T, version, shim string, firmwareOK bool) []byte {
+// a release zip like build.sh makes: the Cloud Sync tile's folder. launch.sh records how it was run; the program
+// prints its version, or fails like a program built for another chip.
+func fakeRelease(t *testing.T, version string, runs bool) []byte {
 	t.Helper()
 	var b bytes.Buffer
 	z := zip.NewWriter(&b)
 	top := "MPCCloudSync-" + version + "/"
-	fw := "echo supported: test\n"
-	if !firmwareOK {
-		fw = "echo \"This MPC's firmware isn't one MPC Cloud Sync supports yet.\" >&2\nexit 3\n"
+	prog := "#!/bin/sh\necho " + version + "\n"
+	if !runs {
+		prog = "#!/bin/sh\necho \"cannot execute binary file: Exec format error\" >&2\nexit 126\n"
 	}
 	for name, body := range map[string]string{
-		"install.sh":            "echo \"install.sh $*\" >> \"$LOG\"\n",
-		"mpccloudsyncd":         "#!/bin/sh\n" + fw,
-		"modeslot.so":           shim,
-		"mpccloudsync-start.sh": "",
+		"launcher.json":       `{"name": "Cloud Sync", "file32": "launch32.sh", "file64": "launch64.sh"}`,
+		"launch.sh":           "echo \"launch.sh " + version + " $*\" >> \"$LOG\"\n",
+		"VERSION":             version + "\n",
+		"armv7/mpccloudsyncd": prog,
 	} {
 		w, err := z.CreateHeader(&zip.FileHeader{Name: top + name, Method: zip.Deflate})
 		if err != nil {
@@ -47,14 +48,18 @@ func fakeRelease(t *testing.T, version, shim string, firmwareOK bool) []byte {
 
 func sum(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
 
-// Update now: downloads the newer version, checks its SHA-256 and firmware support, and runs the installer outside
-// the app: with -n and a Cloud Sync restart when the tile shim is unchanged, letting MPC restart when it changed.
+// Update now: downloads the newer version, checks its SHA-256 and that its program runs here, then, outside the app,
+// copies it over the Cloud Sync tile's folder and runs the tile's launch.sh (or the download's, with no tile folder).
 func TestUpdateNow(t *testing.T) {
 	dir, tmp := t.TempDir(), t.TempDir()
 	log := filepath.Join(t.TempDir(), "install.log")
 	t.Setenv("LOG", log)
-	os.WriteFile(filepath.Join(dir, "modeslot.so"), []byte("shim v1"), 0o644)
-	os.WriteFile(filepath.Join(dir, "mpccloudsync-start.sh"), []byte("echo \"start.sh\" >> \"$LOG\"\n"), 0o755)
+	tile := filepath.Join(t.TempDir(), "Launchers", "Cloud Sync")
+	os.MkdirAll(tile, 0o755)
+	os.WriteFile(filepath.Join(tile, "launcher.json"), []byte(`{"name": "Cloud Sync"}`), 0o644)
+	os.WriteFile(filepath.Join(tile, "launch.sh"), []byte("echo old >> \"$LOG\"\n"), 0o644)
+	os.WriteFile(filepath.Join(tile, "VERSION"), []byte("1.0.0\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "launcher-dir"), []byte(tile+"\n"), 0o644)
 
 	var mu sync.Mutex
 	zips := map[string][]byte{}
@@ -110,7 +115,7 @@ func TestUpdateNow(t *testing.T) {
 	}
 
 	// a wrong checksum: refused, nothing installed, nothing left behind
-	z := fakeRelease(t, "1.1.0", "shim v1", true)
+	z := fakeRelease(t, "1.1.0", true)
 	publish("1.1.0", z, strings.Repeat("0", 64))
 	if err := a.Start(t.Context()); err != nil {
 		t.Fatal(err)
@@ -127,29 +132,35 @@ func TestUpdateNow(t *testing.T) {
 		t.Fatalf("left behind: %v", e)
 	}
 
-	// a version that doesn't support this MPC's firmware: refused
-	z = fakeRelease(t, "1.1.0", "shim v1", false)
+	// a program that doesn't run on this MPC: refused
+	z = fakeRelease(t, "1.1.0", false)
 	publish("1.1.0", z, sum(z))
 	recheck()
 	a.PrepareUpdate()
-	if i := settle(); i.State != "error" || !strings.Contains(i.Err, "doesn't run on this MPC") || !strings.Contains(i.Err, "isn't one MPC Cloud Sync supports") {
-		t.Fatalf("firmware: %+v", i)
+	if i := settle(); i.State != "error" || !strings.Contains(i.Err, "doesn't run on this MPC") || !strings.Contains(i.Err, "Exec format error") {
+		t.Fatalf("doesn't run: %+v", i)
 	}
 	a.CancelUpdate()
 
-	// the same shim: installed with -n, then only Cloud Sync restarts
-	z = fakeRelease(t, "1.1.0", "shim v1", true)
+	// it runs: copied over the tile's folder, whose launch.sh then installs it; MPC isn't restarted
+	z = fakeRelease(t, "1.1.0", true)
 	publish("1.1.0", z, sum(z))
 	recheck()
 	a.PrepareUpdate()
-	if i := settle(); i.State != "ready" || i.RestartsMPC || i.Version != "1.1.0" || i.Done != int64(len(z)) {
+	if i := settle(); i.State != "ready" || i.Version != "1.1.0" || i.Done != int64(len(z)) {
 		t.Fatalf("ready: %+v", i)
 	}
 	if err := a.ApplyUpdate(); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(log); string(b) != "install.sh -y -n\nstart.sh\n" {
-		t.Fatalf("installer ran as %q", b)
+	if b, _ := os.ReadFile(log); string(b) != "launch.sh 1.1.0 armv7\n" {
+		t.Fatalf("launch.sh ran as %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(tile, "VERSION")); string(b) != "1.1.0\n" {
+		t.Fatalf("the tile's folder has %q", b)
+	}
+	if _, err := os.Stat(filepath.Join(tile, "armv7", "mpccloudsyncd")); err != nil {
+		t.Fatal(err)
 	}
 	if i := a.Snapshot().Update.Install; i == nil || i.State != "installing" {
 		t.Fatalf("installing: %+v", i)
@@ -158,21 +169,25 @@ func TestUpdateNow(t *testing.T) {
 		t.Fatalf("the job left %v", e)
 	}
 
-	// a new shim: MPC restarts (no -n), and starts Cloud Sync itself
+	// the tile's folder is gone: the download's own launch.sh installs it
 	os.Remove(log)
+	os.RemoveAll(tile)
 	a.mu.Lock()
 	a.inst = nil // this process would have been restarted
 	a.mu.Unlock()
-	z = fakeRelease(t, "1.2.0", "shim v2", true)
+	z = fakeRelease(t, "1.2.0", true)
 	publish("1.2.0", z, sum(z))
 	recheck()
 	a.PrepareUpdate()
-	if i := settle(); i.State != "ready" || !i.RestartsMPC {
-		t.Fatalf("new shim: %+v", i)
+	if i := settle(); i.State != "ready" {
+		t.Fatalf("1.2.0: %+v", i)
 	}
 	a.ApplyUpdate()
-	if b, _ := os.ReadFile(log); string(b) != "install.sh -y\n" {
-		t.Fatalf("installer ran as %q", b)
+	if b, _ := os.ReadFile(log); string(b) != "launch.sh 1.2.0 armv7\n" {
+		t.Fatalf("launch.sh ran as %q", b)
+	}
+	if _, err := os.Stat(tile); err == nil {
+		t.Fatal("made a tile folder")
 	}
 
 	// no download for this chip: Update now isn't offered
@@ -201,21 +216,21 @@ func TestUnpackRefusesEscapes(t *testing.T) {
 	}
 }
 
-// latest.json as build.sh writes it names a download for each chip, at the release's address.
+// latest.json as build.sh writes it names the release's one zip, which serves both chips.
 func TestLatestTemplate(t *testing.T) {
 	b, err := os.ReadFile("../../packaging/latest.json.in")
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := strings.NewReplacer("@VERSION@", "9.8.7", "@SHA_armv7@", strings.Repeat("a", 64), "@SHA_aarch64@", strings.Repeat("b", 64)).Replace(string(b))
+	s := strings.NewReplacer("@VERSION@", "9.8.7", "@SHA@", strings.Repeat("a", 64)).Replace(string(b))
 	var l Latest
 	if err := json.Unmarshal([]byte(s), &l); err != nil {
 		t.Fatal(err)
 	}
-	for arch, sha := range map[string]string{"armv7": "a", "aarch64": "b"} {
+	for _, arch := range []string{"armv7", "aarch64"} {
 		d := l.Downloads[arch]
-		if d.URL != "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v9.8.7/MPCCloudSync-9.8.7-mpc-"+arch+".zip" ||
-			d.SHA256 != strings.Repeat(sha, 64) {
+		if d.URL != "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v9.8.7/MPCCloudSync-9.8.7.zip" ||
+			d.SHA256 != strings.Repeat("a", 64) {
 			t.Fatalf("%s: %+v", arch, d)
 		}
 	}

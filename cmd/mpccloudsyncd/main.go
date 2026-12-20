@@ -1,5 +1,6 @@
-// mpccloudsyncd: the MPCCloudSync daemon. It keeps OneDrive folders in the MPC's browser (downloaded when used), keeps
-// working folders backed up or cloud-backed, and draws the Cloud Sync tile's page in MENU.
+// mpccloudsyncd: the MPC Cloud Sync service. It keeps OneDrive and Google Drive folders in the MPC's browser (downloaded
+// when used), keeps working folders backed up or cloud-backed, and draws Cloud Sync's screens into a page folder. It runs
+// in its own systemd service, mpccloudsync.service, which the Cloud Sync tile installs (launcher/launch.sh).
 package main
 
 import (
@@ -17,7 +18,6 @@ import (
 	"time"
 
 	"mpccloudsync.com/cloudsync/internal/app"
-	"mpccloudsync.com/cloudsync/internal/firmware"
 	"mpccloudsync.com/cloudsync/internal/ui"
 )
 
@@ -32,11 +32,10 @@ var (
 func main() {
 	exe, _ := os.Executable()
 	exeDir := filepath.Dir(exe)
-	dir := flag.String("dir", exeDir, "the addin's folder: config.json, accounts/")
-	pageDir := flag.String("page-dir", "/run/openmpc-page/slots/mpccloudsync", "the MENU tile's page folder (frame.png, input.sock)")
+	dir := flag.String("dir", exeDir, "Cloud Sync's folder: config.json, accounts/")
+	pageDir := flag.String("page-dir", "/run/mpccloudsync/page", "where the screens are drawn (frame.png) and taps arrive (input.sock)")
 	demo := flag.Bool("demo", false, "run against a built-in fake OneDrive (builds with -tags demo only)")
 	restore := flag.Bool("restore", false, "stop syncing every folder without downloading anything, and exit (before an uninstall)")
-	checkFW := flag.Bool("check-firmware", false, "say whether this MPC's firmware has the Cloud Sync tile (exit 0) or not (exit 3)")
 	showVersion := flag.Bool("version", false, "print the version")
 	flag.Parse()
 	if *showVersion {
@@ -45,29 +44,6 @@ func main() {
 	}
 	log.SetFlags(0)
 	log.SetPrefix("mpccloudsync: ")
-	if *checkFW {
-		ok, label, err := firmware.Check()
-		switch {
-		case err != nil:
-			fmt.Fprintln(os.Stderr, "can't check the firmware:", err)
-			os.Exit(3)
-		case !ok:
-			fmt.Fprintf(os.Stderr, "%s\nFor a bug report, this MPC is %s.\n", firmware.Need, label)
-			os.Exit(3)
-		}
-		fmt.Println("supported:", label)
-		return
-	}
-	if !*demo && !*restore {
-		// Only firmware with the Cloud Sync tile in MENU: anywhere else there'd be no way in, so do nothing.
-		if ok, label, err := firmware.Check(); err != nil || !ok {
-			if err == nil {
-				err = fmt.Errorf("%s", label)
-			}
-			log.Printf("not starting: %s (%v)", firmware.Need, err)
-			return
-		}
-	}
 
 	opt := app.Options{Dir: *dir, ClientID: clientID, GoogleID: googleID, GoogleSecret: googleSecret, Version: version, NSHelper: filepath.Join(exeDir, "mpccloudsync-nsmount")}
 	if *demo {
@@ -93,6 +69,8 @@ func main() {
 		if err != nil {
 			log.Fatalf("stopping sync: %v", err)
 		}
+		// the end of an uninstall: Google sign-ins revoked, the sealed sign-ins and history and their key removed
+		a.ForgetPrivate()
 		return
 	}
 
@@ -124,9 +102,9 @@ func main() {
 		close(stop)
 		a.Stop()
 	case <-gone:
-		// Uninstalled with the plain uninstall.sh (the Plugin Manager's way), not uninstall-cloudsync.sh: still running,
-		// so stop syncing the same safe way before anything is left half done, then remove what the uninstaller left.
-		log.Printf("the add-in's files were removed: stopping sync without downloading anything")
+		// The program was deleted some other way than uninstall-cloudsync.sh while it was running: stop syncing the
+		// same safe way before anything is left half done, then remove what's left.
+		log.Printf("the program was removed: stopping sync without downloading anything")
 		close(stop)
 		lines, err := a.ReleaseAll()
 		for _, l := range lines {
@@ -136,6 +114,7 @@ func main() {
 			log.Printf("stopping sync: %v (the folder's files are kept where it says)", err)
 			return
 		}
+		a.ForgetPrivate()
 		removeLeftovers(*dir, *pageDir)
 	}
 }
@@ -157,8 +136,7 @@ func watchRemoved(exe string, every time.Duration, gone chan<- struct{}) {
 	}
 }
 
-// removeLeftovers deletes what the plain uninstaller keeps (sign-ins, settings) and the tile's files, as
-// uninstall-cloudsync.sh does.
+// removeLeftovers deletes sign-ins, settings and the page folder, as uninstall-cloudsync.sh does.
 func removeLeftovers(dir, pageDir string) {
 	os.RemoveAll(filepath.Join(dir, "accounts"))
 	os.Remove(filepath.Join(dir, "config.json"))
@@ -168,7 +146,6 @@ func removeLeftovers(dir, pageDir string) {
 		}
 	}
 	os.Remove(dir) // only if nothing else is in it
-	os.Remove("/data/mpc-addins/modeslot.d/mpccloudsync.slot")
 	os.RemoveAll(pageDir)
 }
 

@@ -75,6 +75,7 @@ type UI struct {
 	version    int64
 	cond       *sync.Cond
 	shown      bool
+	canExit    bool // shown full-screen by mpccloudsync-screen, which hands the screen back to MPC when asked
 	noted      bool // the update notice has been shown since the service started
 	toldUpdate bool // "updated to ..." has been said
 	lastOut    time.Time
@@ -175,7 +176,8 @@ func (u *UI) DoMsg(f func() (string, error)) {
 
 // ---- touches ----
 
-// Touch takes one event from the page host: "down", "drag", "up" (page pixels), "size", "enter", "leave".
+// Touch takes one event from the page host: "down", "drag", "up" (page pixels), "size", "enter", "leave", and
+// "fullscreen" (the host is mpccloudsync-screen, which leaves when the home screen's back arrow writes <page>/exit).
 func (u *UI) Touch(kind string, x, y int) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -195,8 +197,14 @@ func (u *UI) Touch(kind string, x, y int) {
 	case "enter":
 		u.shown = true
 		u.Invalidate()
+	case "fullscreen":
+		// comes with "size" every 2 s, so it's known again after the service restarts (an update)
+		if !u.canExit || !u.shown {
+			u.canExit, u.shown = true, true
+			u.Invalidate()
+		}
 	case "leave":
-		u.shown = false
+		u.shown, u.canExit = false, false
 	case "down":
 		if !u.shown { // a touch means the page is shown, whatever came before
 			u.shown = true
@@ -336,6 +344,12 @@ func (u *UI) header(c *Canvas, scr Screen, s *app.Snapshot) {
 			u.Pop()
 		})
 		x = 76
+	} else if u.canExit {
+		// the home screen, shown full-screen: its back arrow returns to MPC (syncing carries on)
+		c.iconChevron(40, 38, 34, true, cText)
+		c.logo(image.Rect(66, 16, 124, 58), cAccent)
+		u.onTap(image.Rect(0, 0, 132, 76), u.exitToMPC)
+		x = 134
 	} else {
 		c.logo(image.Rect(24, 16, 82, 58), cAccent)
 		x = 92
@@ -390,8 +404,11 @@ func overallStatus(s *app.Snapshot) (string, color.Color) {
 		return "Not signed in", cFaint
 	}
 	pending, offline, signin, problems, transfers, ups, downs := 0, false, false, 0, 0, 0, 0
+	nodrive := false
 	for _, a := range s.Accounts {
 		switch a.State {
+		case "nodrive":
+			nodrive = true
 		case "offline":
 			offline = true
 		case "signin":
@@ -418,6 +435,8 @@ func overallStatus(s *app.Snapshot) (string, color.Color) {
 		return "Paused", cWarn
 	case signin:
 		return "Sign in again", cBad
+	case nodrive:
+		return "Drive not connected", cWarn
 	case offline:
 		return "Offline", cWarn
 	case transfers > 0 && pending > transfers:
@@ -582,6 +601,16 @@ func (u *UI) Run(pageDir string, stop <-chan struct{}) {
 	}
 }
 
+// exitToMPC asks mpccloudsync-screen to give the screen back to MPC (u.mu is held, as for every tap).
+func (u *UI) exitToMPC() {
+	if u.pageDir == "" {
+		return
+	}
+	if err := os.WriteFile(filepath.Join(u.pageDir, "exit"), nil, 0o644); err != nil {
+		u.Toast("Couldn't return to MPC. Details: " + err.Error())
+	}
+}
+
 func writeFrame(dir string, b []byte) {
 	tmp := filepath.Join(dir, ".frame.png.new")
 	if err := os.WriteFile(tmp, b, 0o644); err != nil {
@@ -595,25 +624,4 @@ func plural(n int, one, many string) string {
 		return "1 " + one
 	}
 	return commas(n) + " " + many
-}
-
-// RenderIcon draws the MENU tile's icon (stock icons are 70 x 70).
-func RenderIcon(size int) []byte {
-	c := newCanvas(size, size)
-	c.logo(image.Rect(size/16, size/16, size-size/16, size-size/16), cAccent)
-	var buf bytes.Buffer
-	png.Encode(&buf, c.Img)
-	return buf.Bytes()
-}
-
-// RenderStill draws the page MPC shows until the daemon's first frame arrives.
-func RenderStill(w, h int) []byte {
-	c := newCanvas(w, h)
-	c.Fill(c.Img.Rect, cBG)
-	c.logo(image.Rect(w/2-110, h/2-180, w/2+110, h/2+10), cAccent)
-	c.TextCenter(image.Rect(0, h/2+20, w, h/2+80), "Cloud Sync is starting…", 36, true, cText)
-	c.TextCenter(image.Rect(0, h/2+80, w, h/2+120), "If this screen doesn't change, the Cloud Sync service isn't running. For help, see Troubleshooting at mpccloudsync.com/manual.html.", 22, false, cDim)
-	var buf bytes.Buffer
-	png.Encode(&buf, c.Img)
-	return buf.Bytes()
 }

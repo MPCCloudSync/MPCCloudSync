@@ -208,6 +208,8 @@ func kindIcon(c *Canvas, cx, cy int, k string) {
 
 func accountState(a app.AccountView) (string, color.Color) {
 	switch a.State {
+	case "nodrive":
+		return "Drive not connected", cWarn
 	case "ok":
 		return "Connected", cGood
 	case "offline":

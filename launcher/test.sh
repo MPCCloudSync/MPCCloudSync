@@ -1,0 +1,229 @@
+#!/bin/sh
+# Tests launch.sh and uninstall-cloudsync.sh against a folder that stands in for the MPC's /, with stand-ins for
+# systemctl, systemd-run and mount that only record what they're asked. Nothing on this computer's system is touched.
+#   ./build.sh && sh launcher/test.sh [build/MPCCloudSync-<version>]
+set -u
+HERE=$(cd "$(dirname "$0")" && pwd)
+PKG=${1:-$(ls -d "$HERE"/../build/MPCCloudSync-* 2>/dev/null | tail -n 1)}
+[ -f "$PKG/launcher.json" ] || { echo "build first (./build.sh), or name the built folder" >&2; exit 2; }
+PKG=$(cd "$PKG" && pwd)
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+FAILS=0
+ok() { echo "ok   $*"; }
+bad() { echo "FAIL $*"; FAILS=$((FAILS + 1)); }
+fails() { # description, then a command that must fail
+    d=$1
+    shift
+    if "$@"; then bad "$d"; else ok "$d"; fi
+}
+check() { # description, then a command that must succeed
+    d=$1
+    shift
+    if "$@"; then ok "$d"; else bad "$d"; fi
+}
+
+# ---- stand-ins ----
+mkdir -p "$T/bin" "$T/state"
+cat > "$T/bin/systemctl" <<'EOF'
+#!/bin/sh
+for u; do :; done # the unit: the last argument
+echo "systemctl $*" >> "$STATE/calls"
+case "$1" in
+show)
+    case "$*" in
+    *FragmentPath*) cat "$STATE/fragment" 2>/dev/null ;;
+    *) echo failed ;;
+    esac ;;
+is-active) [ -f "$STATE/active.$u" ] && ! { [ "$u" = mpccloudsync.service ] && [ -f "$STATE/wont-start" ]; }; exit ;;
+start | restart) [ "$u" = mpccloudsync.service ] && [ -f "$STATE/wont-start" ] || touch "$STATE/active.$u" ;;
+stop) rm -f "$STATE/active.$u" ;;
+esac
+exit 0
+EOF
+cat > "$T/bin/systemd-run" <<'EOF'
+#!/bin/sh
+echo "systemd-run $*" >> "$STATE/calls"
+touch "$STATE/active.mpccloudsync.service"
+EOF
+cat > "$T/bin/mount" <<'EOF'
+#!/bin/sh
+echo "mount $*" >> "$STATE/calls"
+[ ! -f "$STATE/mount-fails" ]
+EOF
+printf '#!/bin/sh\nexit 0\n' > "$T/bin/sleep"
+if ! { ln -s x "$T/l" 2>/dev/null && [ -L "$T/l" ]; }; then
+    # no symbolic links here: a "link" is a file holding its target
+    printf '#!/bin/sh\nfor a; do t=$l; l=$a; done\nprintf %%s "$t" > "$l"\n' > "$T/bin/ln"
+    printf '#!/bin/sh\n[ -f "$1" ] && cat "$1"\n' > "$T/bin/readlink"
+fi
+chmod +x "$T/bin/"*
+export STATE="$T/state" PATH="$T/bin:$PATH"
+
+# ---- a fake MPC ----
+R=$T/root
+export MPCCLOUDSYNC_ROOT=$R
+export MPCCLOUDSYNC_NO_SCREEN=1 # the screens have their own section below
+mkdir -p "$R/proc" "$R/data" "$R/run" "$R/usr/lib/systemd/system" "$R/media/acvs-content/MPC Documents/Launchers"
+printf '/dev/root / ext4 ro,relatime 0 0\n/dev/mmcblk0p8 /data ext4 rw,relatime 0 0\noverlay /etc overlay rw 0 0\n' > "$R/proc/mounts"
+L="$R/media/acvs-content/MPC Documents/Launchers/Cloud Sync"
+cp -R "$PKG" "$L"
+D=$R/data/mpc-addins/mpccloudsync
+U=$R/usr/lib/systemd/system
+V=$(cat "$PKG/VERSION")
+tap() { : > "$STATE/calls"; AZ0X_SCRIPT_SRCDIR=$L sh "$L/launch32.sh" 2> "$T/stderr"; }
+called() { grep -q "^$1\$" "$STATE/calls"; }
+notcalled() { ! grep -q "^$1" "$STATE/calls"; }
+linked() { [ "$(readlink "$U/multi-user.target.wants/mpccloudsync.service")" = "../mpccloudsync.service" ]; }
+
+echo "== first tap: installs the program and the unit, starts the service"
+check "exits 0" tap
+check "program installed" cmp -s "$PKG/armv7/mpccloudsyncd" "$D/mpccloudsyncd"
+check "helper installed" cmp -s "$PKG/armv7/mpccloudsync-nsmount" "$D/mpccloudsync-nsmount"
+check "screen host installed" cmp -s "$PKG/armv7/mpccloudsync-screen" "$D/mpccloudsync-screen"
+[ "$(uname -s)" != Linux ] || check "program is executable" test -x "$D/mpccloudsyncd"
+check "uninstaller installed" cmp -s "$PKG/uninstall-cloudsync.sh" "$D/uninstall-cloudsync.sh"
+check "version recorded" test "$(cat "$D/VERSION")" = "$V"
+check "tile folder recorded" test "$(cat "$D/launcher-dir")" = "$L"
+check "unit in /usr/lib/systemd/system" cmp -s "$PKG/mpccloudsync.service" "$U/mpccloudsync.service"
+check "wanted by multi-user.target" linked
+check "/ made writable, then read-only" sh -c 'grep -q "^mount -o remount,rw /$" "$STATE/calls" && grep -q "^mount -o remount,ro /$" "$STATE/calls"'
+check "systemd reloaded" called "systemctl daemon-reload"
+check "service restarted" called "systemctl restart mpccloudsync.service"
+check "no leftovers" sh -c '! ls -a "$0" "$1" | grep -q "\.new"' "$D" "$U"
+check "lock released" test ! -e "$R/run/mpccloudsync-launcher.lock"
+check "logged" grep -q "installed $V" "$D/launcher.log"
+
+echo "== second tap: nothing to do but make sure it runs"
+check "exits 0" tap
+check "/ not touched" notcalled "mount"
+check "no reload" notcalled "systemctl daemon-reload"
+check "start, not restart" sh -c 'grep -q "^systemctl start mpccloudsync.service$" "$STATE/calls" && ! grep -q restart "$STATE/calls"'
+
+echo "== after a firmware update (the unit is gone): one tap puts it back"
+rm -rf "$U/mpccloudsync.service" "$U/multi-user.target.wants"
+rm -f "$STATE/active.mpccloudsync.service"
+check "exits 0" tap
+check "unit back" cmp -s "$PKG/mpccloudsync.service" "$U/mpccloudsync.service"
+check "link back" linked
+check "reloaded" called "systemctl daemon-reload"
+check "started (program unchanged)" called "systemctl start mpccloudsync.service"
+check "program not copied again" sh -c '! grep -q "installing:" "$0"' "$T/stderr"
+
+echo "== a damaged program is replaced"
+echo broken > "$D/mpccloudsyncd"
+check "exits 0" tap
+check "program repaired" cmp -s "$PKG/armv7/mpccloudsyncd" "$D/mpccloudsyncd"
+check "restarted" called "systemctl restart mpccloudsync.service"
+
+echo "== a newer installed version (from Update now) isn't replaced by an older tile folder"
+echo 99.0.0 > "$D/VERSION"
+check "exits 0" tap
+check "kept 99.0.0" test "$(cat "$D/VERSION")" = 99.0.0
+check "not restarted" notcalled "systemctl restart"
+echo "$V" > "$D/VERSION"
+
+echo "== an older installed version is replaced"
+echo 1.0.0 > "$D/VERSION"
+check "exits 0" tap
+check "now $V" test "$(cat "$D/VERSION")" = "$V"
+check "restarted" called "systemctl restart mpccloudsync.service"
+
+echo "== an incomplete tile folder with nothing installed: refused, nothing changed"
+mv "$D" "$T/saved"
+cp "$L/armv7/mpccloudsyncd" "$T/good"
+echo truncated > "$L/armv7/mpccloudsyncd"
+fails "exits 1" tap
+check "nothing installed" test ! -f "$D/mpccloudsyncd"
+check "says why" grep -q "incomplete" "$D/launcher.log"
+cp "$T/good" "$L/armv7/mpccloudsyncd"
+rm -rf "$D"
+mv "$T/saved" "$D"
+
+echo "== another tap while one is running: the second does nothing"
+mkdir "$R/run/mpccloudsync-launcher.lock"
+/usr/bin/sleep 30 &
+echo $! > "$R/run/mpccloudsync-launcher.lock/pid"
+check "exits 0" tap
+check "did nothing" sh -c '! grep -q "^systemctl \(start\|restart\)" "$STATE/calls"'
+kill %1 2>/dev/null
+wait 2>/dev/null
+check "a stale lock is taken over" tap
+check "and it ran" called "systemctl start mpccloudsync.service"
+
+echo "== the system files can't be made writable: syncing starts anyway, until the next restart"
+rm -rf "$U/mpccloudsync.service" "$U/multi-user.target.wants"
+rm -f "$STATE/active.mpccloudsync.service"
+touch "$STATE/mount-fails"
+fails "exits 1" tap
+check "no unit" test ! -f "$U/mpccloudsync.service"
+check "started with systemd-run" grep -q "^systemd-run --unit=mpccloudsync" "$STATE/calls"
+check "says so" grep -q "not at power-on" "$D/launcher.log"
+rm -f "$STATE/mount-fails"
+echo "/run/systemd/transient/mpccloudsync.service" > "$STATE/fragment"
+check "the next tap installs the unit" tap
+check "and the unit file takes over from systemd-run" sh -c 'grep -q "^systemctl stop mpccloudsync.service$" "$STATE/calls" && grep -q "^systemctl restart mpccloudsync.service$" "$STATE/calls"'
+rm -f "$STATE/fragment"
+
+echo "== the service doesn't start: the tap says so"
+touch "$STATE/wont-start"
+rm -f "$STATE/active.mpccloudsync.service"
+fails "exits 1" tap
+check "says so" grep -q "didn't start" "$D/launcher.log"
+rm -f "$STATE/wont-start"
+
+echo "== a tap on the MPC shows the screens; MPC always comes back"
+touch "$STATE/active.acvs"
+cat > "$T/bin/screen" <<'STUB'
+#!/bin/sh
+echo "screen $*" >> "$STATE/calls"
+[ ! -e "$MPCCLOUDSYNC_ROOT/run/mpccloudsync-launcher.lock" ] || echo "screen saw the lock" >> "$STATE/calls"
+[ "${SCREEN_RC:-0}" = 2 ] || rm -f "$STATE/active.acvs" # it stopped MPC, and (like a crash) didn't start it
+echo "screen says hello" >&2
+exit "${SCREEN_RC:-0}"
+STUB
+chmod +x "$T/bin/screen"
+screentap() { : > "$STATE/calls"; MPCCLOUDSYNC_NO_SCREEN= MPCCLOUDSYNC_SCREEN="$T/bin/screen" AZ0X_SCRIPT_SRCDIR=$L sh "$L/launch32.sh" 2> "$T/stderr"; }
+check "exits 0" screentap
+check "showed the screens" grep -q "^screen" "$STATE/calls"
+check "after releasing the lock (Update now runs launch.sh meanwhile)" sh -c '! grep -q "screen saw the lock" "$STATE/calls"'
+check "MPC started again" called "systemctl start acvs"
+check "the screens' messages are in the log" grep -q "screen says hello" "$D/launcher.log"
+export SCREEN_RC=2
+check "exits 0 when they can't be shown" screentap
+check "and MPC, never stopped, isn't started" notcalled "systemctl start acvs"
+check "says so" grep -q "couldn't be shown" "$D/launcher.log"
+unset SCREEN_RC
+: > "$STATE/calls"
+check "the installer and Update now (not run by MPC) don't show them" sh -c 'MPCCLOUDSYNC_NO_SCREEN= MPCCLOUDSYNC_SCREEN="$0" sh "$1/launch.sh" armv7 2>/dev/null && ! grep -q "^screen" "$STATE/calls"' "$T/bin/screen" "$L"
+: > "$STATE/calls"
+touch "$STATE/wont-start"
+rm -f "$STATE/active.mpccloudsync.service"
+fails "no screens when syncing doesn't start" screentap
+check "and MPC isn't stopped" notcalled "screen"
+rm -f "$STATE/wont-start"
+
+echo "== uninstall: stops syncing safely, then removes the unit, the tile and the program"
+printf '#!/bin/sh\necho "mpccloudsyncd $*" >> "$STATE/calls"\n' > "$D/mpccloudsyncd"
+: > "$STATE/calls"
+check "exits 0" sh "$D/uninstall-cloudsync.sh" -y > /dev/null
+check "stopped first" sh -c 'head -n 1 "$STATE/calls" | grep -q "^systemctl stop mpccloudsync.service$"'
+check "released every folder" grep -q -- "--restore" "$STATE/calls"
+check "unit removed" test ! -e "$U/mpccloudsync.service"
+check "link removed" test ! -e "$U/multi-user.target.wants/mpccloudsync.service"
+check "reloaded" called "systemctl daemon-reload"
+check "/ read-only again" grep -q "^mount -o remount,ro /$" "$STATE/calls"
+check "tile removed" test ! -e "$L"
+check "Launchers kept" test -d "$R/media/acvs-content/MPC Documents/Launchers"
+check "program removed" test ! -e "$D"
+
+echo "== uninstall stops if a folder can't be released"
+cp -R "$PKG" "$L"
+tap
+printf '#!/bin/sh\nexit 1\n' > "$D/mpccloudsyncd"
+check "exits 1" sh -c '! sh "$0/uninstall-cloudsync.sh" -y > /dev/null 2>&1' "$D"
+check "nothing removed" sh -c 'test -f "$0/VERSION" && test -f "$1/mpccloudsync.service" && test -d "$2"' "$D" "$U" "$L"
+
+echo
+[ "$FAILS" = 0 ] && echo "all passed" || echo "$FAILS failed"
+[ "$FAILS" = 0 ]

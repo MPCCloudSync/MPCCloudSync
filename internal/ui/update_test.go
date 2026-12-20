@@ -88,11 +88,11 @@ func TestUpdateNotice(t *testing.T) {
 }
 
 // Update now: the notice offers it, the screen downloads and checks the new version, asks, then hands the install
-// off; with a new tile shim it warns that MPC restarts.
+// off to the Cloud Sync tile's launch.sh.
 func TestUpdateNowScreen(t *testing.T) {
 	var zb bytes.Buffer
 	z := zip.NewWriter(&zb)
-	for name, body := range map[string]string{"install.sh": "", "mpccloudsyncd": "#!/bin/sh\necho supported\n", "modeslot.so": "new shim"} {
+	for name, body := range map[string]string{"launcher.json": "{}", "launch.sh": "", "VERSION": "1.2.0\n", "armv7/mpccloudsyncd": "#!/bin/sh\necho 1.2.0\n"} {
 		w, _ := z.Create("MPCCloudSync-1.2.0/" + name)
 		w.Write([]byte(body))
 	}
@@ -110,7 +110,6 @@ func TestUpdateNowScreen(t *testing.T) {
 	srvURL = srv.URL
 	defer srv.Close()
 	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "modeslot.so"), []byte("old shim"), 0o644)
 	ran := make(chan string, 1)
 	ssd := filepath.Join(t.TempDir(), "MPC-SSD")
 	os.MkdirAll(ssd, 0o755)
@@ -159,14 +158,11 @@ func TestUpdateNowScreen(t *testing.T) {
 	shot("15-update-now")
 	tap(u, 80+150, 800-90) // Update now
 	waitUntil(t, "ready", func() bool { i := a.Snapshot().Update.Install; return i != nil && i.State == "ready" })
-	if !a.Snapshot().Update.Install.RestartsMPC {
-		t.Fatal("a new shim should restart MPC")
-	}
 	shot("16-update-ready")
 	tap(u, 80+150, 800-90) // Install
 	select {
 	case s := <-ran:
-		if b, _ := os.ReadFile(s); !strings.Contains(string(b), "sh ./install.sh -y\n") {
+		if b, _ := os.ReadFile(s); !strings.Contains(string(b), "/launch.sh\" armv7\n") {
 			t.Fatalf("script:\n%s", b)
 		}
 	case <-time.After(10 * time.Second):

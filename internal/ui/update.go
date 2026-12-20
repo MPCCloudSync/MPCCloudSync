@@ -47,20 +47,12 @@ func (*updateScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapsho
 		if up.Message != "" {
 			para(up.Message, cText)
 		}
-		if in.RestartsMPC {
-			para("This update also changes the Menu tile, so the MPC restarts. Save your project first. Syncing continues afterward.", cWarn)
-		} else {
-			para("Cloud Sync restarts in a few seconds. The MPC keeps running, and syncing continues afterward.", cDim)
-		}
+		para("Cloud Sync restarts in a few seconds. The MPC keeps running, and syncing continues afterward.", cDim)
 		u.button(c, btn, "Install", true, func() { u.Do(u.App.ApplyUpdate, "") })
 		u.button(c, btn2, "Not now", false, func() { u.App.CancelUpdate(); u.Pop() })
 	case in != nil && in.State == "installing":
 		head("Installing Cloud Sync " + in.Version)
-		if in.RestartsMPC {
-			para("The MPC restarts in a moment. Afterward, press Menu and tap Cloud Sync.", cDim)
-		} else {
-			para("Cloud Sync restarts in a moment, and this screen returns with the new version.", cDim)
-		}
+		para("Cloud Sync restarts in a moment, and this screen returns with the new version.", cDim)
 	case in != nil && in.State == "error":
 		head("Couldn't update")
 		para(in.Err, cBad)

@@ -1,8 +1,9 @@
 package app
 
 // Update now: download the newer version named in latest.json, check it against the SHA-256 there (both over HTTPS,
-// with the certificate checked), check it supports this MPC's firmware, then hand the install to a job outside this
-// process: the installer replaces this program and restarts it. MPC itself restarts only when the tile shim changed.
+// with the certificate checked), check that its program runs on this MPC, then hand the install to a job outside this
+// process: it refreshes the Cloud Sync tile's folder and runs the tile's launch.sh, which replaces this program and
+// restarts the service. MPC keeps running.
 
 import (
 	"archive/zip"
@@ -27,7 +28,6 @@ type InstallView struct {
 	State       string // "downloading", "ready" (asks before installing), "installing", "error"
 	Version     string
 	Done, Total int64 // download progress
-	RestartsMPC bool  // the tile shim changed, so MPC restarts too
 	Err         string
 }
 
@@ -70,14 +70,14 @@ func (a *App) PrepareUpdate() error {
 	a.mu.Unlock()
 	a.notify()
 	go func() {
-		restarts, err := a.fetchUpdate(l.Version, d)
+		err := a.fetchUpdate(l.Version, d)
 		a.mu.Lock()
 		if a.inst != nil && a.inst.State == "downloading" {
 			if err != nil {
 				a.logf("update %s: %v", l.Version, err)
 				a.inst.State, a.inst.Err = "error", err.Error()
 			} else {
-				a.inst.State, a.inst.RestartsMPC = "ready", restarts
+				a.inst.State = "ready"
 			}
 		}
 		a.mu.Unlock()
@@ -104,15 +104,15 @@ func (a *App) dropUpdateLocked() {
 	}
 }
 
-// fetchUpdate downloads, checks and unpacks the version into a.instDir; it says whether MPC must restart.
-func (a *App) fetchUpdate(version string, d Download) (bool, error) {
+// fetchUpdate downloads, checks and unpacks the version into a.instDir.
+func (a *App) fetchUpdate(version string, d Download) error {
 	tmp := a.opt.UpdateTmp
 	if tmp == "" {
 		tmp = os.TempDir()
 	}
 	dir, err := os.MkdirTemp(tmp, "mpccloudsync-update-")
 	if err != nil {
-		return false, err
+		return err
 	}
 	a.mu.Lock()
 	a.instDir = dir
@@ -122,16 +122,16 @@ func (a *App) fetchUpdate(version string, d Download) (bool, error) {
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, d.URL, nil)
 	if err != nil {
-		return false, err
+		return err
 	}
 	req.Header.Set("User-Agent", "MPCCloudSync/"+a.opt.Version)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return false, fmt.Errorf("Couldn't download %s. Check that the MPC is connected to the internet. Details: %v", version, err)
+		return fmt.Errorf("Couldn't download %s. Check that the MPC is connected to the internet. Details: %v", version, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return false, fmt.Errorf("Couldn't download %s. Details: %s", version, resp.Status)
+		return fmt.Errorf("Couldn't download %s. Details: %s", version, resp.Status)
 	}
 	const most = 64 << 20
 	a.mu.Lock()
@@ -150,47 +150,50 @@ func (a *App) fetchUpdate(version string, d Download) (bool, error) {
 		a.notify()
 	}}
 	if _, err := io.Copy(io.MultiWriter(h, &buf), pr); err != nil {
-		return false, fmt.Errorf("Couldn't download %s. Details: %v", version, err)
+		return fmt.Errorf("Couldn't download %s. Details: %v", version, err)
 	}
 	if buf.Len() > most {
-		return false, errors.New("The download is much larger than expected. Nothing was changed.")
+		return errors.New("The download is much larger than expected. Nothing was changed.")
 	}
 	if !strings.EqualFold(hex.EncodeToString(h.Sum(nil)), d.SHA256) {
-		return false, errors.New("The download doesn't match its checksum. Nothing was changed.")
+		return errors.New("The download doesn't match its checksum. Nothing was changed.")
 	}
 	pkg, err := unpack(buf.Bytes(), dir, "MPCCloudSync-"+version)
 	if err != nil {
-		return false, err
+		return err
 	}
-	for _, f := range []string{"install.sh", "mpccloudsyncd", "modeslot.so"} {
+	// the Cloud Sync tile's folder, with this MPC's program in it
+	prog := filepath.Join(pkg, a.arch(), "mpccloudsyncd")
+	for _, f := range []string{"launcher.json", "launch.sh", "VERSION", filepath.Join(a.arch(), "mpccloudsyncd")} {
 		if _, err := os.Stat(filepath.Join(pkg, f)); err != nil {
-			return false, fmt.Errorf("The download is missing %s. Nothing was changed.", f)
+			return fmt.Errorf("The download is missing %s. Nothing was changed.", filepath.ToSlash(f))
 		}
 	}
-	// the new version must support this MPC too
+	// the new program must run on this MPC, and be the version it says
 	fctx, fcancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer fcancel()
-	out, err := exec.CommandContext(fctx, filepath.Join(pkg, "mpccloudsyncd"), "--check-firmware").CombinedOutput()
-	if err != nil {
-		msg := strings.TrimSpace(string(out))
-		if msg == "" {
-			msg = err.Error()
+	out, err := exec.CommandContext(fctx, prog, "--version").CombinedOutput()
+	got := strings.TrimSpace(string(out))
+	if err != nil || got != version {
+		msg := got
+		if err != nil {
+			msg = strings.TrimSpace(err.Error() + " " + got)
 		}
-		return false, fmt.Errorf("Version %s doesn't run on this MPC. Details: %s", version, firstLine(msg))
+		return fmt.Errorf("Version %s doesn't run on this MPC. Nothing was changed. Details: %s", version, firstLine(msg))
 	}
-	same := sameFile(filepath.Join(pkg, "modeslot.so"), filepath.Join(a.opt.Dir, "modeslot.so"))
-	return !same, nil
+	return nil
 }
 
-// ApplyUpdate installs the prepared version. Cloud Sync restarts (and MPC, when RestartsMPC), so this returns
-// before that happens.
+// ApplyUpdate installs the prepared version: the job copies it over the Cloud Sync tile's folder and runs the tile's
+// launch.sh, which installs the program and restarts the service, so this returns before that happens. MPC keeps
+// running.
 func (a *App) ApplyUpdate() error {
 	a.mu.Lock()
 	if a.inst == nil || a.inst.State != "ready" || a.instDir == "" {
 		a.mu.Unlock()
 		return errors.New("The update isn't ready to install.")
 	}
-	v, dir, restarts := a.inst.Version, a.instDir, a.inst.RestartsMPC
+	v, dir := a.inst.Version, a.instDir
 	a.mu.Unlock()
 	pkg := filepath.Join(dir, "MPCCloudSync-"+v)
 	for _, p := range []string{pkg, dir, a.opt.Dir} {
@@ -198,13 +201,15 @@ func (a *App) ApplyUpdate() error {
 			return fmt.Errorf("Can't install from %q.", p)
 		}
 	}
-	// MPC restarts when the shim changed, and starts the new version itself; otherwise only Cloud Sync restarts
-	install := "sh ./install.sh -y"
-	if !restarts {
-		install += " -n && sh '" + filepath.Join(a.opt.Dir, "mpccloudsync-start.sh") + "'"
-	}
+	// launch.sh recorded the tile's folder (launcher-dir). Without one, the program is installed from the download.
 	script := "#!/bin/sh\n# MPC Cloud Sync: Update now, to " + v + "\n" +
-		"cd '" + pkg + "' || exit 1\n" + install + "\n" +
+		"P='" + pkg + "'\n" +
+		"L=$(cat '" + filepath.Join(a.opt.Dir, "launcher-dir") + "' 2>/dev/null)\n" +
+		"if [ -n \"$L\" ] && [ -f \"$L/launcher.json\" ] && [ -f \"$L/launch.sh\" ] && cp -R \"$P/.\" \"$L/\"; then\n" +
+		"    MPCCLOUDSYNC_NO_SCREEN=1 sh \"$L/launch.sh\" " + a.arch() + "\n" +
+		"else\n" +
+		"    MPCCLOUDSYNC_NO_SCREEN=1 sh \"$P/launch.sh\" " + a.arch() + "\n" +
+		"fi\n" +
 		"cd / && rm -rf '" + dir + "'\n"
 	sp := filepath.Join(dir, "update.sh")
 	if err := os.WriteFile(sp, []byte(script), 0o755); err != nil {
@@ -219,7 +224,7 @@ func (a *App) ApplyUpdate() error {
 	if run == nil {
 		run = runDetached
 	}
-	a.logf("update: installing %s (MPC restarts: %v)", v, restarts)
+	a.logf("update: installing %s", v)
 	if err := run(sp); err != nil {
 		a.mu.Lock()
 		a.instDir = dir
@@ -231,7 +236,7 @@ func (a *App) ApplyUpdate() error {
 	return nil
 }
 
-// runDetached starts script in its own systemd unit, so it outlives this process (the installer restarts it).
+// runDetached starts script in its own systemd unit, so it outlives this process (the update restarts the service).
 func runDetached(script string) error {
 	if p, err := exec.LookPath("systemd-run"); err == nil {
 		unit := fmt.Sprintf("mpccloudsync-update-%d", time.Now().Unix())
@@ -273,7 +278,7 @@ func unpack(data []byte, dir, top string) (string, error) {
 			return "", err
 		}
 		mode := os.FileMode(0o644)
-		if f.Mode()&0o111 != 0 || filepath.Base(name) == "mpccloudsyncd" || filepath.Base(name) == "mpccloudsync-nsmount" {
+		if f.Mode()&0o111 != 0 || filepath.Base(name) == "mpccloudsyncd" || filepath.Base(name) == "mpccloudsync-nsmount" || filepath.Base(name) == "mpccloudsync-screen" {
 			mode = 0o755
 		}
 		w, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
@@ -289,12 +294,6 @@ func unpack(data []byte, dir, top string) (string, error) {
 		}
 	}
 	return filepath.Join(dir, top), nil
-}
-
-func sameFile(a, b string) bool {
-	x, err1 := os.ReadFile(a)
-	y, err2 := os.ReadFile(b)
-	return err1 == nil && err2 == nil && bytes.Equal(x, y)
 }
 
 func firstLine(s string) string {

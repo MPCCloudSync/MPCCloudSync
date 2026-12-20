@@ -1,0 +1,5 @@
+{
+    "name": "Cloud Sync",
+    "file32": "launch32.sh",
+    "file64": "launch64.sh"
+}

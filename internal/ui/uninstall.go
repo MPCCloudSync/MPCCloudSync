@@ -26,7 +26,7 @@ func (us *uninstallScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.S
 		us.measured, us.plan, us.download = true, u.App.UninstallPlan(), map[string]bool{}
 	}
 	y := c.Paragraph(28, body.Min.Y+44, u.w-56, "Every folder stops syncing, and Cloud Sync is removed from the MPC. The files "+
-		"on the MPC remain where they are, and nothing is deleted from OneDrive or Google Drive. The MPC restarts.", 22, false, cDim, 32)
+		"on the MPC remain where they are, and nothing is deleted from OneDrive or Google Drive. MPC keeps running.", 22, false, cDim, 32)
 
 	// what each folder becomes
 	view := image.Rect(28, y+12, u.w-40, body.Max.Y-124)
@@ -132,9 +132,9 @@ func (us *uninstallScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.S
 		for k, v := range us.download {
 			dl[k] = v
 		}
-		text := "Every folder stops syncing. The files on the MPC remain where they are, and Cloud Sync is removed. The MPC restarts. Nothing is deleted from the cloud."
+		text := "Every folder stops syncing. The files on the MPC remain where they are, and Cloud Sync is removed. Nothing is deleted from the cloud."
 		if total > 0 {
-			text = "First downloads " + formatBytes(total) + ". Then every folder stops syncing, and Cloud Sync is removed. The MPC restarts. Nothing is deleted from the cloud."
+			text = "First downloads " + formatBytes(total) + ". Then every folder stops syncing, and Cloud Sync is removed. Nothing is deleted from the cloud."
 		}
 		u.Confirm("Uninstall Cloud Sync?", text, "Uninstall", true, func() {
 			u.Do(func() error { return u.App.Uninstall(dl) }, "")

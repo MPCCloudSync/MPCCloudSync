@@ -15,19 +15,17 @@ Both are public clients: the MPC holds an ID but no password. Google also issues
 
 You need:
 
-- Go 1.24.
-- `arm-linux-gnueabihf-gcc` and `aarch64-linux-gnu-gcc`, for the C helper and the shim.
-- A clone of [open-mpc/mpc-vst-plugins](https://github.com/open-mpc/mpc-vst-plugins), for its add-in packaging tools.
+- Go 1.24, and a POSIX shell (on Windows, Git Bash).
+- Optionally, `arm-linux-gnueabihf-gcc` and `aarch64-linux-gnu-gcc`, to build the C helper from `helper/nsmount.c`. Without them, the build uses the copies in `helper/`, built from the same source.
 
 ```
-MPC_VST=/path/to/mpc-vst-plugins \
 MPCCLOUDSYNC_MS_CLIENT_ID=...          # default: the release registration above
 MPCCLOUDSYNC_GOOGLE_CLIENT_ID=... \
 MPCCLOUDSYNC_GOOGLE_CLIENT_SECRET=... \
-  ./build.sh 1.2.18
+  ./build.sh 1.3.0
 ```
 
-The build writes `dist/MPCCloudSync-<version>-mpc-armv7.zip` for first-generation MPCs and `...-mpc-aarch64.zip` for second-generation MPCs. To run the tests, enter `go test -race ./...`. The FUSE tests need root and `/dev/fuse`.
+The build writes `dist/MPCCloudSync-<version>.zip`. Its one folder is the Cloud Sync tile, for first- and second-generation MPCs. To test the tile's install, repair and uninstall, enter `sh launcher/test.sh`. To run the other tests on Linux, enter `go test -race ./...`. The FUSE tests need root and `/dev/fuse`.
 
 On an MPC, the `client_id`, `google_client_id` and `google_client_secret` settings in `/data/mpc-addins/mpccloudsync/config.json` override the built-in IDs. After you change them, restart the service with `systemctl restart mpccloudsync`.
 

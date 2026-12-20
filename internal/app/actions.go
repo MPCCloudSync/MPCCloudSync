@@ -118,7 +118,9 @@ func (a *App) finishSignIn(ctx context.Context, provider string, tok msauth.Toke
 			ac.file.Token = tok2
 			f := ac.file
 			a.mu.Unlock()
-			saveJSON(a.accountFile(f.ID), f, 0o600)
+			if err := a.saveAccount(f); err != nil {
+				a.logf("saving tokens: %v", err)
+			}
 			// a fresh source, so a "sign in again" state clears
 			a.mu.Lock()
 			delete(a.accounts, f.ID)
@@ -140,7 +142,7 @@ func (a *App) finishSignIn(ctx context.Context, provider string, tok msauth.Toke
 	af := AccountFile{ID: prefix + newID(info.UserID), Provider: provider, Label: label, UserID: info.UserID,
 		DisplayName: info.DisplayName, Email: info.Email, DriveType: info.DriveType, Token: tok2}
 	a.mu.Unlock()
-	if err := saveJSON(a.accountFile(af.ID), af, 0o600); err != nil {
+	if err := a.saveAccount(af); err != nil {
 		return "", err
 	}
 	ac := a.addAccount(af)
@@ -227,6 +229,16 @@ func (a *App) RemoveAccount(id string, bringBack bool) error {
 	if ac != nil && ac.cancel != nil {
 		ac.cancel()
 	}
+	if ac != nil {
+		// end the sign-in at the provider where it can (Google), so a copy made earlier stops working too
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		a.mu.Lock()
+		f := ac.file
+		a.mu.Unlock()
+		a.revoke(ctx, f)
+		cancel()
+	}
+	a.forgetToken(id)
 	os.Remove(a.accountFile(id))
 	os.Remove(a.uploadsFile(id))
 	a.notify()
@@ -291,14 +303,19 @@ func (a *App) SetStorageDrive(p string) error {
 		return errors.New("Choose the drive itself, not a folder on it.")
 	}
 	a.mu.Lock()
-	defer a.mu.Unlock()
 	for _, s := range a.cfg.Roots {
 		if s.Kind == vault.KindCloud {
+			a.mu.Unlock()
 			return errors.New("Stop syncing the folders that started in the cloud first. Their files are on the current drive.")
 		}
 	}
+	old := a.cfg.StorageDrive
 	a.cfg.StorageDrive = p
 	err := a.saveConfig()
+	a.mu.Unlock()
+	if err == nil && old != p {
+		a.movePrivate(old) // sign-ins and the history go with it
+	}
 	go a.notify()
 	return err
 }

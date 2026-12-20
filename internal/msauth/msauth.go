@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -29,13 +30,15 @@ type Config struct {
 	// For other device-flow providers (Google): their endpoints, and the client secret Google issues to
 	// "TVs and Limited Input devices" clients (which Google doesn't treat as confidential on a device).
 	DeviceURL, TokenURL string
+	RevokeURL           string // where a sign-in can be ended (Google); "" when the provider has none (Microsoft)
 	ClientSecret        string
 }
 
 // Google is the device-flow sign-in for Google accounts.
 func Google(clientID, secret, scopes string) *Config {
 	return &Config{ClientID: clientID, ClientSecret: secret, Scopes: scopes,
-		DeviceURL: "https://oauth2.googleapis.com/device/code", TokenURL: "https://oauth2.googleapis.com/token"}
+		DeviceURL: "https://oauth2.googleapis.com/device/code", TokenURL: "https://oauth2.googleapis.com/token",
+		RevokeURL: "https://oauth2.googleapis.com/revoke"}
 }
 
 // GoogleScopes: only the files MPC Cloud Sync creates. Who the account is comes from Drive's own account info, so
@@ -316,4 +319,33 @@ func (s *Source) NeedsSignIn() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.bad
+}
+
+// Revoke ends a sign-in at the provider, so neither its refresh token nor its access tokens work any more. Providers
+// without a way to revoke one app's tokens (Microsoft) do nothing. A token that's already invalid counts as revoked.
+func (c *Config) Revoke(ctx context.Context, token string) error {
+	if c.RevokeURL == "" || token == "" {
+		return nil
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.RevokeURL, strings.NewReader(url.Values{"token": {token}}.Encode()))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := c.client().Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	var e struct {
+		Error string `json:"error"`
+	}
+	if resp.StatusCode == http.StatusOK {
+		return nil
+	}
+	json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&e)
+	if e.Error == "invalid_token" {
+		return nil
+	}
+	return fmt.Errorf("revoking the sign-in: %s %s", resp.Status, e.Error)
 }

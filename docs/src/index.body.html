@@ -5,7 +5,7 @@ description: A free add-in that adds OneDrive folders to the Akai MPC's Browser 
   <img src="assets/logo.png" alt="MPC Cloud Sync logo">
   <div>
     <h1>Your cloud storage in the MPC's Browser</h1>
-    <p class="lead">MPC Cloud Sync is a free add-in for Akai MPC standalone hardware. It adds your OneDrive folders to the MPC's Browser and syncs your projects and samples to OneDrive or Google Drive. On the MPC, it's the <b>Cloud Sync</b> tile in <b>Menu</b>.</p>
+    <p class="lead">MPC Cloud Sync is a free add-in for Akai MPC standalone hardware. It adds your OneDrive folders to the MPC's Browser and syncs your projects and samples to OneDrive or Google Drive. On the MPC, it's the <b>Cloud Sync</b> tile in <b>Menu</b>, and syncing runs in the background while you work.</p>
     <a class="btn" href="setup.html">Set up</a><a class="btn alt" href="{REPO}/releases/latest">Download</a><a class="btn alt" href="manual.html">User manual</a>
   </div>
 </div>
@@ -23,14 +23,14 @@ description: A free add-in that adds OneDrive folders to the Akai MPC's Browser 
 
 <h2>Requirements</h2>
 <ul>
-  <li>An Akai MPC standalone, first or second generation, with MPC OS 3.10.1. The installer checks the version and installs nothing on other versions.</li>
-  <li>Developer Mode turned on in <b>Preferences</b> &gt; <b>Enhancements</b>, for the MPC's command line. You enter the install command in Developer Mode on the MPC, or over SSH, which Developer Mode turns on. For steps, see the <a href="setup.html#developer-mode">setup guide</a>.</li>
+  <li>An Akai MPC standalone, first or second generation, with MPC 3.11 or later.</li>
+  <li><b>Enable Enhancements</b> turned on in <b>Preferences</b> &gt; <b>Enhancements</b>, for the Cloud Sync tile. To use the install command, also turn on <b>Developer Panel</b>. For steps, see the <a href="setup.html#enhancements">setup guide</a>.</li>
   <li>An SD card or USB drive in the MPC. MPC Cloud Sync doesn't use the MPC's internal drive.</li>
   <li>A personal, work or school Microsoft account for OneDrive, or a Google account for Google Drive.</li>
 </ul>
 
 <h2>Install</h2>
-<p>On the MPC's command line, enter this command. It checks your MPC, then downloads and installs the right version. For details, see the <a href="setup.html">setup guide</a>.</p>
+<p>On the MPC's command line, enter this command. It downloads MPC Cloud Sync, checks it and installs the Cloud Sync tile. You can also copy the tile from a USB drive or SD card. For details, see the <a href="setup.html">setup guide</a>.</p>
 <pre><code>wget -qO- mpccloudsync.com/i | sh</code></pre>
 
 <h2>OneDrive and Google Drive</h2>
