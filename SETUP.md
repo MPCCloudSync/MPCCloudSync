@@ -74,3 +74,59 @@ For Google's instructions, see [OAuth 2.0 for TV and limited-input device applic
 4. Go to **Clients** > **Create client** and select **TVs and Limited Input devices**. Copy the client ID and secret.
 
 The device flow allows only `drive.file`, `drive.appdata` and the sign-in scopes. So with Google, MPC Cloud Sync works only with the files it creates: MPC folders, in `MPCCloudSync/<device>/` in the user's Drive. With `drive.file`, the app also can't read the My Drive folder itself, so MPC Cloud Sync refers to it as `root`.
+
+## Create the install-count form
+
+MPC Cloud Sync counts installs with a Google Form. Once a day, while the update check is on, each install posts three
+answers: its random install ID, its version, and its processor type, `arm` or `arm64`. Nothing else is sent. The
+answers go to a Google Sheet. Use the project's Google account, mpccloudsync@gmail.com, so the counts don't depend on
+anyone's personal account.
+
+1. In [Google Forms](https://docs.google.com/forms), create a blank form named **MPC Cloud Sync installs**.
+2. Add three **Short answer** questions, in this order: **Install ID**, **Version**, **CPU**. Don't make them required.
+3. In **Settings** > **Responses**:
+   - Set **Collect email addresses** to **Do not collect**.
+   - Turn off **Limit to 1 response**. It makes people sign in, which an MPC can't do.
+4. If the form has a **Publish** button, select it and give access to **Anyone with the link**. A form that isn't
+   published rejects every answer.
+5. On the **Responses** tab, select **Link to Sheets** and create a new spreadsheet. Its columns are Timestamp,
+   Install ID, Version and CPU.
+6. Find the form's field names. Select **More** (the three dots) > **Get pre-filled link**, type `ID`, `V` and `A` in
+   the three answers, and select **Get link**. The link looks like this:
+
+   ```
+   https://docs.google.com/forms/d/e/FORM_ID/viewform?usp=pp_url&entry.111=ID&entry.222=V&entry.333=A
+   ```
+
+7. Test the form before you use it. Replace `FORM_ID` and the three `entry` numbers with yours. The command should
+   print `200`, and a row should appear in the sheet. Delete the test row afterward.
+
+   ```
+   curl -s -o /dev/null -w "%{http_code}\n" \
+     -d "entry.111=test&entry.222=0.0.0&entry.333=test" \
+     "https://docs.google.com/forms/d/e/FORM_ID/formResponse"
+   ```
+
+8. In `internal/app/update.go`, set `DefaultStatsURL` to the form's `formResponse` address, with `{id}`, `{v}` and
+   `{a}` where the answers go:
+
+   ```go
+   var DefaultStatsURL = "https://docs.google.com/forms/d/e/FORM_ID/formResponse" +
+   	"?entry.111={id}&entry.222={v}&entry.333={a}"
+   ```
+
+   Update the comment above it, and the install-count entry in DECISIONS.md. The new address takes effect in the
+   next release.
+
+Installs that haven't updated keep posting to the old form. Keep the old form, and the account that owns it, until
+most installs have updated, or accept that their counts stop.
+
+### Read the counts
+
+Each install sends one row a day, so count install IDs, not rows. These formulas go in another tab of the sheet,
+which Google names **Form Responses 1** by default:
+
+- All installs ever: `=COUNTUNIQUE('Form Responses 1'!B2:B)`
+- Installs seen in the last 7 days: `=COUNTUNIQUE(FILTER('Form Responses 1'!B2:B, 'Form Responses 1'!A2:A >= NOW()-7))`
+- Installs by version, last 7 days: a pivot table with **Version** as rows and **Install ID** as values, summarized by
+  **COUNTUNIQUE**, filtered to the last 7 days.
