@@ -18,11 +18,11 @@ import (
 // DefaultUpdateURL is where the newest version is published (docs/latest.json on the website).
 const DefaultUpdateURL = "https://mpccloudsync.com/latest.json"
 
-// DefaultStatsURL counts installs: a Google Form (still owned by the old project Google account; see DECISIONS.md) whose answers go to a Google Sheet.
+// DefaultStatsURL counts installs: the "MPC Cloud Sync installs" Google Form, owned by mpccloudsync@gmail.com, whose answers go to a Google Sheet.
 // It gets the random install ID, the version and the CPU, nothing else. {id}, {v} and {a} are filled in, and the
 // query is posted as the form's fields.
-var DefaultStatsURL = "https://docs.google.com/forms/d/e/1FAIpQLSfyinVt2TYuZW4xF1Q_OiBPSJWb0GEGQeNVAJ-PpDgBjkSvaA/formResponse" +
-	"?entry.1980783528={id}&entry.96078816={v}&entry.863413972={a}"
+var DefaultStatsURL = "https://docs.google.com/forms/d/e/1FAIpQLSdgMyURV5x3QWlooZk3m3ee8bCF1pE9N-PkEnyIn5LmsEt3KQ/formResponse" +
+	"?entry.1278034373={id}&entry.807387714={v}&entry.1288960613={a}"
 
 // Latest is docs/latest.json: the newest version, what's new in it, and notices for older installs.
 type Latest struct {
