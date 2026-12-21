@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"mpccloudsync.com/cloudsync/internal/app"
+	"mpccloudsync.com/cloudsync/internal/testdir"
 )
 
 func TestStepDays(t *testing.T) {
@@ -25,7 +26,7 @@ func TestStepDays(t *testing.T) {
 
 // New installs free up after a year; typing 45 on the number pad sets 45 days, and Never is a key away.
 func TestDaysPad(t *testing.T) {
-	a, err := app.New(app.Options{Dir: t.TempDir(), ClientID: "t", NoMount: true, Logf: t.Logf, StatsURL: "-"})
+	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "t", NoMount: true, Logf: t.Logf, StatsURL: "-"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +72,7 @@ func TestDaysPad(t *testing.T) {
 
 // The stop choice draws both ways out, and won't offer bringing back what doesn't fit.
 func TestStopScreen(t *testing.T) {
-	a, err := app.New(app.Options{Dir: t.TempDir(), ClientID: "t", NoMount: true, Logf: t.Logf, StatsURL: "-"})
+	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "t", NoMount: true, Logf: t.Logf, StatsURL: "-"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +94,7 @@ func TestStopScreen(t *testing.T) {
 // After Cloud Sync restarts (an update) while its page is open, no "enter" comes: the page host's "size" every 2 s
 // says the page is shown, so frames are drawn again instead of the page staying stuck.
 func TestShownAfterRestart(t *testing.T) {
-	a, err := app.New(app.Options{Dir: t.TempDir(), ClientID: "t", NoMount: true, Logf: t.Logf, StatsURL: "-"})
+	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "t", NoMount: true, Logf: t.Logf, StatsURL: "-"})
 	if err != nil {
 		t.Fatal(err)
 	}

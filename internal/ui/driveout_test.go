@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"mpccloudsync.com/cloudsync/internal/app"
+	"mpccloudsync.com/cloudsync/internal/testdir"
 	"mpccloudsync.com/cloudsync/internal/vault"
 )
 
@@ -14,7 +15,7 @@ import (
 // files were gone), and the account's status isn't shortened to make room for storage numbers that aren't known.
 // To see the pictures: STRESS=/tmp/stress go test -run TestDriveOut ./internal/ui/
 func TestDriveOut(t *testing.T) {
-	a, err := app.New(app.Options{Dir: t.TempDir(), ClientID: "c", NoMount: true})
+	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "c", NoMount: true})
 	if err != nil {
 		t.Fatal(err)
 	}

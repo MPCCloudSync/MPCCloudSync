@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"mpccloudsync.com/cloudsync/internal/app"
+	"mpccloudsync.com/cloudsync/internal/testdir"
 	"mpccloudsync.com/cloudsync/internal/vault"
 )
 
@@ -13,7 +14,7 @@ import (
 // can't be tapped until an account is; with one, it's that one. A folder in the cloud: Google Drive accounts are shown
 // but can't be chosen.
 func TestAddFolderFlow(t *testing.T) {
-	a, err := app.New(app.Options{Dir: t.TempDir(), ClientID: "c", NoMount: true})
+	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "c", NoMount: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +81,7 @@ func TestAddFolderFlow(t *testing.T) {
 
 // Tapping an entry in Sync history opens it in full.
 func TestHistoryEntryOpensDetails(t *testing.T) {
-	a, err := app.New(app.Options{Dir: t.TempDir(), ClientID: "c", NoMount: true})
+	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "c", NoMount: true})
 	if err != nil {
 		t.Fatal(err)
 	}

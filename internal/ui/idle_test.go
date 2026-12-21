@@ -7,19 +7,20 @@ import (
 	"time"
 
 	"mpccloudsync.com/cloudsync/internal/app"
+	"mpccloudsync.com/cloudsync/internal/testdir"
 )
 
 // Nothing is drawn while nobody sees the page (drawing took 14% of a core on an MPC One), and drawing starts again
 // when the tile shows it or the demo's web page waits for a frame.
 func TestIdleDrawsNothing(t *testing.T) {
-	a, err := app.New(app.Options{Dir: t.TempDir(), ClientID: "c", NoMount: true})
+	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "c", NoMount: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	u := New(a, "1.3.0")
 	stop := make(chan struct{})
 	defer close(stop)
-	page := t.TempDir()
+	page := testdir.New(t)
 	go u.Run(page, stop)
 	version := func() int64 { _, v := u.Frame(); return v }
 	waitUntil(t, "the first frame", func() bool { return version() > 0 })

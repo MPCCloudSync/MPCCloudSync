@@ -9,13 +9,14 @@ import (
 
 	"mpccloudsync.com/cloudsync/internal/device"
 	"mpccloudsync.com/cloudsync/internal/msauth"
+	"mpccloudsync.com/cloudsync/internal/testdir"
 	"mpccloudsync.com/cloudsync/internal/vault"
 )
 
 // a drive for cloud files, as a folder that's its own mount point
 func privateDrive(t *testing.T) (dir, drive string, opt Options) {
 	t.Helper()
-	base := t.TempDir()
+	base := testdir.New(t)
 	dir, drive = filepath.Join(base, "service"), filepath.Join(base, "SDCARD")
 	os.MkdirAll(drive, 0o755)
 	device.SetDrivesHook(func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} })

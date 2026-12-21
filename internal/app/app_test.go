@@ -14,6 +14,7 @@ import (
 	"mpccloudsync.com/cloudsync/internal/fakegdrive"
 	"mpccloudsync.com/cloudsync/internal/fakegraph"
 	"mpccloudsync.com/cloudsync/internal/msauth"
+	"mpccloudsync.com/cloudsync/internal/testdir"
 	"mpccloudsync.com/cloudsync/internal/vault"
 )
 
@@ -57,7 +58,7 @@ func TestAppEndToEnd(t *testing.T) {
 	fg.Put("/Samples/Drums/kick.wav", []byte("KICK"))
 	fg.Put("/Samples/pad.wav", []byte("PAD"))
 
-	base := t.TempDir()
+	base := testdir.New(t)
 	dir := filepath.Join(base, "addin")
 	drive := filepath.Join(base, "drive") // one "drive": cache, Cloud folder and the working folder
 	os.MkdirAll(drive, 0o755)
@@ -189,7 +190,7 @@ func TestFolderWaitsForItsDrive(t *testing.T) {
 	fg := fakegraph.New()
 	fg.Start()
 	defer fg.Close()
-	base := t.TempDir()
+	base := testdir.New(t)
 	dir := filepath.Join(base, "addin")
 	card := filepath.Join(base, "SDCARD")
 	var present atomic.Bool
@@ -233,7 +234,7 @@ func TestInternalDriveRefused(t *testing.T) {
 	fg := fakegraph.New()
 	fg.Start()
 	defer fg.Close()
-	base := t.TempDir()
+	base := testdir.New(t)
 	internal := filepath.Join(base, "az01-internal")
 	card := filepath.Join(base, "SDCARD")
 	for _, d := range []string{filepath.Join(internal, "MPC Documents", "Projects"), filepath.Join(card, "Projects")} {
@@ -316,7 +317,7 @@ func TestGoogleDrive(t *testing.T) {
 	gd.Start()
 	defer gd.Close()
 
-	base := t.TempDir()
+	base := testdir.New(t)
 	dir := filepath.Join(base, "addin")
 	drive := filepath.Join(base, "SDCARD")
 	os.MkdirAll(drive, 0o755)
@@ -436,7 +437,7 @@ func TestGoogleWithoutDrive(t *testing.T) {
 		gd := fakegdrive.New()
 		gd.NoDrive, gd.NoScope = true, !reportScope
 		gd.Start()
-		a, err := New(Options{Dir: t.TempDir(), ClientID: "ms", GoogleID: "g", GoogleSecret: "gs", GoogleAuth: gd.URL(),
+		a, err := New(Options{Dir: testdir.New(t), ClientID: "ms", GoogleID: "g", GoogleSecret: "gs", GoogleAuth: gd.URL(),
 			GoogleAPI: gd.URL(), PollEvery: 100 * time.Millisecond, Logf: t.Logf})
 		if err != nil {
 			t.Fatal(err)
@@ -466,10 +467,10 @@ func TestOneDriveFoldersGoInDocuments(t *testing.T) {
 	fg.DocumentsName = "Dokumente"
 	fg.Start()
 	defer fg.Close()
-	drive := t.TempDir()
+	drive := testdir.New(t)
 	device.SetDrivesHook(func() []device.Drive { return []device.Drive{{Path: drive, Label: "SD", FS: "exfat"}} })
 	defer func() { device.SetDrivesHook(nil) }()
-	a, err := New(Options{Dir: t.TempDir(), ClientID: "c", Authority: fg.URL(), Graph: fg.URL() + "/v1.0", NoMount: true,
+	a, err := New(Options{Dir: testdir.New(t), ClientID: "c", Authority: fg.URL(), Graph: fg.URL() + "/v1.0", NoMount: true,
 		PollEvery: 100 * time.Millisecond, Logf: t.Logf, MountRoot: func(string) string { return drive }})
 	if err != nil {
 		t.Fatal(err)

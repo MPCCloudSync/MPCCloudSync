@@ -17,6 +17,7 @@ import (
 
 	"mpccloudsync.com/cloudsync/internal/app"
 	"mpccloudsync.com/cloudsync/internal/device"
+	"mpccloudsync.com/cloudsync/internal/testdir"
 )
 
 // A newer version shows once, on the home screen, only while the page is on screen; Settings says so too.
@@ -25,13 +26,13 @@ func TestUpdateNotice(t *testing.T) {
 		w.Write([]byte(`{"version":"1.2.0","message":"Uploads resume after a power cut.","notices":[{"text":"1.0.x: if a cloud-backed folder shows as waiting, open Cloud Sync once.","before":"1.1.0"}]}`))
 	}))
 	defer srv.Close()
-	ssd := filepath.Join(t.TempDir(), "MPC-SSD")
+	ssd := filepath.Join(testdir.New(t), "MPC-SSD")
 	os.MkdirAll(ssd, 0o755)
 	device.SetDrivesHook(func() []device.Drive {
 		return []device.Drive{{Path: ssd, Label: "MPC-SSD", FS: "exfat", Free: 4e11, Total: 5e11}}
 	})
 	defer func() { device.SetDrivesHook(nil) }()
-	a, err := app.New(app.Options{Dir: t.TempDir(), ClientID: "t", NoMount: true, Logf: t.Logf, Version: "1.0.1",
+	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "t", NoMount: true, Logf: t.Logf, Version: "1.0.1",
 		UpdateURL: srv.URL, StatsURL: "-", UpdateFirst: time.Millisecond, MountRoot: func(string) string { return ssd }})
 	if err != nil {
 		t.Fatal(err)
@@ -109,16 +110,16 @@ func TestUpdateNowScreen(t *testing.T) {
 	}))
 	srvURL = srv.URL
 	defer srv.Close()
-	dir := t.TempDir()
+	dir := testdir.New(t)
 	ran := make(chan string, 1)
-	ssd := filepath.Join(t.TempDir(), "MPC-SSD")
+	ssd := filepath.Join(testdir.New(t), "MPC-SSD")
 	os.MkdirAll(ssd, 0o755)
 	device.SetDrivesHook(func() []device.Drive {
 		return []device.Drive{{Path: ssd, Label: "MPC-SSD", FS: "exfat", Free: 4e11, Total: 5e11}}
 	})
 	defer func() { device.SetDrivesHook(nil) }()
 	a, err := app.New(app.Options{Dir: dir, ClientID: "t", NoMount: true, Logf: t.Logf, Version: "1.1.0",
-		UpdateURL: srv.URL + "/latest.json", StatsURL: "-", UpdateFirst: time.Millisecond, UpdateTmp: t.TempDir(), Arch: "armv7",
+		UpdateURL: srv.URL + "/latest.json", StatsURL: "-", UpdateFirst: time.Millisecond, UpdateTmp: testdir.New(t), Arch: "armv7",
 		MountRoot: func(string) string { return ssd }, RunDetached: func(script string) error { ran <- script; return nil }})
 	if err != nil {
 		t.Fatal(err)

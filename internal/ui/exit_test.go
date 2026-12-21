@@ -6,17 +6,18 @@ import (
 	"testing"
 
 	"mpccloudsync.com/cloudsync/internal/app"
+	"mpccloudsync.com/cloudsync/internal/testdir"
 )
 
 // Shown full-screen by the tile, the home screen's back arrow asks mpccloudsync-screen to give the screen back to MPC
 // (it writes <page>/exit). Elsewhere, such as the demo's web page, there's no back arrow on the home screen.
 func TestBackToMPC(t *testing.T) {
-	a, err := app.New(app.Options{Dir: t.TempDir(), ClientID: "c", NoMount: true})
+	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "c", NoMount: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	u := New(a, "1.3.0")
-	u.pageDir = t.TempDir()
+	u.pageDir = testdir.New(t)
 	exit := filepath.Join(u.pageDir, "exit")
 	s := &app.Snapshot{}
 	tapAt := func(x, y int) {
@@ -51,12 +52,12 @@ func TestBackToMPC(t *testing.T) {
 // The first time, the drive question is all there is: its back arrow returns to MPC too, rather than to a home screen
 // that would only ask again.
 func TestFirstRunBackToMPC(t *testing.T) {
-	a, err := app.New(app.Options{Dir: t.TempDir(), ClientID: "c", NoMount: true})
+	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "c", NoMount: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	u := New(a, "1.3.0")
-	u.pageDir = t.TempDir()
+	u.pageDir = testdir.New(t)
 	exit := filepath.Join(u.pageDir, "exit")
 	s := &app.Snapshot{NeedsStorage: true}
 	tapBack := func() {

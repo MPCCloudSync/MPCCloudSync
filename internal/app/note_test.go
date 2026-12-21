@@ -9,6 +9,7 @@ import (
 
 	"mpccloudsync.com/cloudsync/internal/device"
 	"mpccloudsync.com/cloudsync/internal/fakegraph"
+	"mpccloudsync.com/cloudsync/internal/testdir"
 	"mpccloudsync.com/cloudsync/internal/vault"
 )
 
@@ -25,7 +26,7 @@ func TestOldListStaysOutOfTheCloud(t *testing.T) {
 	fg.Start()
 	defer fg.Close()
 	fg.Put("/Samples/pad.wav", []byte("PAD"))
-	base := t.TempDir()
+	base := testdir.New(t)
 	drive := filepath.Join(base, "drive")
 	os.MkdirAll(drive, 0o755)
 	device.SetDrivesHook(func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} })
@@ -73,7 +74,7 @@ func TestOldListStaysOutOfTheCloud(t *testing.T) {
 
 	// a file of that name that isn't the list, and a list about another place, aren't touched
 	s := a.roots[a.Snapshot().Roots[0].ID].r.SpecCopy()
-	dir := t.TempDir()
+	dir := testdir.New(t)
 	for name, text := range map[string]string{
 		"someone's own file":  "my notes",
 		"about another place": cloudNote("Samples", "OneDrive › Elsewhere", nil),

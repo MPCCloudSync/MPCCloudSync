@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"mpccloudsync.com/cloudsync/internal/app"
+	"mpccloudsync.com/cloudsync/internal/testdir"
 	"mpccloudsync.com/cloudsync/internal/vault"
 )
 
@@ -20,7 +21,7 @@ import (
 // pictures as well: STRESS=/tmp/stress go test -run TestStress ./internal/ui/
 func TestStress(t *testing.T) {
 	out := os.Getenv("STRESS")
-	a, err := app.New(app.Options{Dir: t.TempDir(), ClientID: "c", NoMount: true})
+	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "c", NoMount: true})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"mpccloudsync.com/cloudsync/internal/fakegraph"
+	"mpccloudsync.com/cloudsync/internal/testdir"
 )
 
 func TestNewer(t *testing.T) {
@@ -44,7 +45,7 @@ func TestUpdateCheck(t *testing.T) {
 	fg := fakegraph.New()
 	fg.Start()
 	defer fg.Close()
-	a, err := New(Options{Dir: t.TempDir(), ClientID: "t", Authority: fg.URL(), Graph: fg.URL() + "/v1.0", NoMount: true, Logf: t.Logf,
+	a, err := New(Options{Dir: testdir.New(t), ClientID: "t", Authority: fg.URL(), Graph: fg.URL() + "/v1.0", NoMount: true, Logf: t.Logf,
 		Version: "1.0.1", UpdateURL: srv.URL, StatsURL: "-", UpdateFirst: time.Millisecond})
 	if err != nil {
 		t.Fatal(err)
@@ -118,7 +119,7 @@ func TestInstallCount(t *testing.T) {
 	latest := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"version":"1.2.0"}`)) }))
 	defer latest.Close()
 	count := func() int { mu.Lock(); defer mu.Unlock(); return len(got) }
-	dir := t.TempDir()
+	dir := testdir.New(t)
 	start := func() *App {
 		a, err := New(Options{Dir: dir, NoMount: true, Logf: t.Logf, Version: "1.2.0", UpdateURL: latest.URL,
 			StatsURL: stats.URL + "/formResponse?entry.1={id}&entry.2={v}&entry.3={a}", UpdateFirst: time.Millisecond})
@@ -175,7 +176,7 @@ func TestCheckNow(t *testing.T) {
 		w.Write([]byte(`{"version":"1.0.0"}`))
 	}))
 	defer srv.Close()
-	a, err := New(Options{Dir: t.TempDir(), NoMount: true, Logf: t.Logf, Version: "1.0.0", UpdateURL: srv.URL,
+	a, err := New(Options{Dir: testdir.New(t), NoMount: true, Logf: t.Logf, Version: "1.0.0", UpdateURL: srv.URL,
 		StatsURL: "-", UpdateFirst: time.Hour})
 	if err != nil {
 		t.Fatal(err)
@@ -195,7 +196,7 @@ func TestCheckNow(t *testing.T) {
 
 // The first run of a new version knows it was updated (and from which), once.
 func TestUpdatedFrom(t *testing.T) {
-	dir := t.TempDir()
+	dir := testdir.New(t)
 	os.WriteFile(filepath.Join(dir, "config.json"), []byte(`{"last_version":"1.2.6","roots":[],"config_version":1}`), 0o600)
 	a, err := New(Options{Dir: dir, NoMount: true, Logf: t.Logf, Version: "1.2.7", StatsURL: "-"})
 	if err != nil {
@@ -208,7 +209,7 @@ func TestUpdatedFrom(t *testing.T) {
 	if f := a.Snapshot().UpdatedFrom; f != "" {
 		t.Fatalf("second run says updated from %q", f)
 	}
-	a, _ = New(Options{Dir: t.TempDir(), NoMount: true, Logf: t.Logf, Version: "1.2.7", StatsURL: "-"})
+	a, _ = New(Options{Dir: testdir.New(t), NoMount: true, Logf: t.Logf, Version: "1.2.7", StatsURL: "-"})
 	if f := a.Snapshot().UpdatedFrom; f != "" {
 		t.Fatalf("a new install says updated from %q", f)
 	}

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"mpccloudsync.com/cloudsync/internal/device"
+	"mpccloudsync.com/cloudsync/internal/testdir"
 	"os"
 	"path/filepath"
 	"strings"
@@ -58,7 +59,7 @@ func TestHistoryShots(t *testing.T) {
 	if out == "" {
 		t.Skip("set HISTORY to a folder for the pictures")
 	}
-	a, err := app.New(app.Options{Dir: t.TempDir(), ClientID: "c", NoMount: true})
+	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "c", NoMount: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +105,7 @@ func TestHistoryShots(t *testing.T) {
 
 // The status pill and a folder's "changes waiting" open the waiting changes; tapping a chip filters.
 func TestWaitingOpensFilteredHistory(t *testing.T) {
-	a, err := app.New(app.Options{Dir: t.TempDir(), ClientID: "c", NoMount: true})
+	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "c", NoMount: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +160,7 @@ func TestManyAccountsShots(t *testing.T) {
 	if out == "" {
 		t.Skip("set HISTORY to a folder for the pictures")
 	}
-	a, err := app.New(app.Options{Dir: t.TempDir(), ClientID: "c", NoMount: true})
+	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "c", NoMount: true})
 	if err != nil {
 		t.Fatal(err)
 	}

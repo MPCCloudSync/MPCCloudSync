@@ -10,6 +10,7 @@ import (
 	"mpccloudsync.com/cloudsync/internal/device"
 	"mpccloudsync.com/cloudsync/internal/fakegdrive"
 	"mpccloudsync.com/cloudsync/internal/fakegraph"
+	"mpccloudsync.com/cloudsync/internal/testdir"
 	"mpccloudsync.com/cloudsync/internal/vault"
 )
 
@@ -19,10 +20,10 @@ import (
 func TestSignInAgainAfterPasswordChange(t *testing.T) {
 	for _, provider := range []string{"onedrive", "gdrive"} {
 		t.Run(provider, func(t *testing.T) {
-			drive := t.TempDir()
+			drive := testdir.New(t)
 			device.SetDrivesHook(func() []device.Drive { return []device.Drive{{Path: drive, Label: "SD", FS: "exfat"}} })
 			defer func() { device.SetDrivesHook(nil) }()
-			opt := Options{Dir: t.TempDir(), ClientID: "c", NoMount: true, PollEvery: 100 * time.Millisecond, Logf: t.Logf,
+			opt := Options{Dir: testdir.New(t), ClientID: "c", NoMount: true, PollEvery: 100 * time.Millisecond, Logf: t.Logf,
 				MountRoot: func(string) string { return drive }}
 			var revoke func()
 			var exists func(p string) bool

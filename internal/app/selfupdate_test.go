@@ -17,6 +17,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"mpccloudsync.com/cloudsync/internal/testdir"
 )
 
 // a release zip like build.sh makes: the Cloud Sync tile's folder. launch.sh records how it was run; the program
@@ -51,10 +53,10 @@ func sum(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:
 // Update now: downloads the newer version, checks its SHA-256 and that its program runs here, then, outside the app,
 // copies it over the Cloud Sync tile's folder and runs the tile's launch.sh (or the download's, with no tile folder).
 func TestUpdateNow(t *testing.T) {
-	dir, tmp := t.TempDir(), t.TempDir()
-	log := filepath.Join(t.TempDir(), "install.log")
+	dir, tmp := testdir.New(t), testdir.New(t)
+	log := filepath.Join(testdir.New(t), "install.log")
 	t.Setenv("LOG", log)
-	tile := filepath.Join(t.TempDir(), "Launchers", "Cloud Sync")
+	tile := filepath.Join(testdir.New(t), "Launchers", "Cloud Sync")
 	os.MkdirAll(tile, 0o755)
 	os.WriteFile(filepath.Join(tile, "launcher.json"), []byte(`{"name": "Cloud Sync"}`), 0o644)
 	os.WriteFile(filepath.Join(tile, "launch.sh"), []byte("echo old >> \"$LOG\"\n"), 0o644)
@@ -209,7 +211,7 @@ func TestUnpackRefusesEscapes(t *testing.T) {
 		w, _ := z.Create(name)
 		w.Write([]byte("x"))
 		z.Close()
-		dir := t.TempDir()
+		dir := testdir.New(t)
 		if _, err := unpack(b.Bytes(), dir, "MPCCloudSync-1.0.0"); err == nil {
 			t.Fatalf("%q was unpacked", name)
 		}

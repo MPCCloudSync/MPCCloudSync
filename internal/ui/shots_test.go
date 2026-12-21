@@ -13,6 +13,7 @@ import (
 	"mpccloudsync.com/cloudsync/internal/app"
 	"mpccloudsync.com/cloudsync/internal/device"
 	"mpccloudsync.com/cloudsync/internal/fakegraph"
+	"mpccloudsync.com/cloudsync/internal/testdir"
 	"mpccloudsync.com/cloudsync/internal/vault"
 )
 
@@ -89,7 +90,7 @@ func TestScreens(t *testing.T) {
 			os.WriteFile(filepath.Join(shots, name+".png"), b, 0o644)
 		}
 	}
-	base := t.TempDir()
+	base := testdir.New(t)
 	ssd := filepath.Join(base, "MPC-SSD")
 	sd := filepath.Join(base, "SDCARD")
 	internal := filepath.Join(base, "az01-internal")

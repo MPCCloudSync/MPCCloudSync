@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"mpccloudsync.com/cloudsync/internal/app"
+	"mpccloudsync.com/cloudsync/internal/testdir"
 )
 
 type tapScreen struct{ taps, draws int }
@@ -73,7 +74,7 @@ func TestSlidingTap(t *testing.T) {
 // Going back to MPC says so at once, takes no more taps, and is over when the screens open again.
 func TestReturningMessage(t *testing.T) {
 	u, s := fullscreenUI(t)
-	u.pageDir = t.TempDir()
+	u.pageDir = testdir.New(t)
 	before := u.fullFrame()
 	u.mu.Lock()
 	u.exitToMPC()

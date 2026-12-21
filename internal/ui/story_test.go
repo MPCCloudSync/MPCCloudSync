@@ -12,6 +12,7 @@ import (
 	"mpccloudsync.com/cloudsync/internal/app"
 	"mpccloudsync.com/cloudsync/internal/device"
 	"mpccloudsync.com/cloudsync/internal/fakegraph"
+	"mpccloudsync.com/cloudsync/internal/testdir"
 	"mpccloudsync.com/cloudsync/internal/vault"
 )
 
@@ -75,7 +76,7 @@ func TestStory(t *testing.T) {
 	fg.Mkdir("/Documents")
 	fg.Mkdir("/Pictures")
 
-	dir := filepath.Join(t.TempDir(), "addin")
+	dir := filepath.Join(testdir.New(t), "addin")
 	os.MkdirAll(dir, 0o755)
 	os.WriteFile(filepath.Join(dir, "config.json"), []byte(`{"device_name":"MPC Live III","free_up_days":30}`), 0o600)
 	mr := func(p string) string {

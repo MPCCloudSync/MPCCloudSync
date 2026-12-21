@@ -10,6 +10,7 @@ import (
 
 	"mpccloudsync.com/cloudsync/internal/device"
 	"mpccloudsync.com/cloudsync/internal/fakegdrive"
+	"mpccloudsync.com/cloudsync/internal/testdir"
 	"mpccloudsync.com/cloudsync/internal/vault"
 )
 
@@ -20,7 +21,7 @@ func TestRestartWithDamagedIndex(t *testing.T) {
 	gd := fakegdrive.New()
 	gd.Start()
 	defer gd.Close()
-	base := t.TempDir()
+	base := testdir.New(t)
 	dir := filepath.Join(base, "addin")
 	drive := filepath.Join(base, "SDCARD")
 	os.MkdirAll(drive, 0o755)
@@ -120,7 +121,7 @@ func TestStopLeavingFilesInTheCloud(t *testing.T) {
 	gd := fakegdrive.New()
 	gd.Start()
 	defer gd.Close()
-	base := t.TempDir()
+	base := testdir.New(t)
 	drive := filepath.Join(base, "SDCARD")
 	os.MkdirAll(drive, 0o755)
 	device.SetDrivesHook(func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} })

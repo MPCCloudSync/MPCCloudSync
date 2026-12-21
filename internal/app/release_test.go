@@ -9,6 +9,7 @@ import (
 
 	"mpccloudsync.com/cloudsync/internal/device"
 	"mpccloudsync.com/cloudsync/internal/fakegraph"
+	"mpccloudsync.com/cloudsync/internal/testdir"
 	"mpccloudsync.com/cloudsync/internal/vault"
 )
 
@@ -27,7 +28,7 @@ func TestReleaseAll(t *testing.T) {
 	fg.Start()
 	fg.Put("/Samples/pad.wav", []byte("PAD"))
 
-	base := t.TempDir()
+	base := testdir.New(t)
 	drive := filepath.Join(base, "drive")
 	os.MkdirAll(drive, 0o755)
 	device.SetDrivesHook(func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} })
@@ -177,7 +178,7 @@ func TestUninstallDownloadsThenRuns(t *testing.T) {
 	fg := fakegraph.New()
 	fg.Start()
 	defer fg.Close()
-	base := t.TempDir()
+	base := testdir.New(t)
 	drive := filepath.Join(base, "drive")
 	os.MkdirAll(drive, 0o755)
 	device.SetDrivesHook(func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} })
