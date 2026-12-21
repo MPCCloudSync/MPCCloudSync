@@ -48,8 +48,10 @@ func (a *App) arch() string {
 	return runtime.GOARCH
 }
 
-// PrepareUpdate downloads and checks the newer version; the UI asks before ApplyUpdate installs it.
-func (a *App) PrepareUpdate() error {
+// PrepareUpdate downloads and checks the newer version; ApplyUpdate installs it.
+func (a *App) PrepareUpdate() error { return a.prepareUpdate(nil) }
+
+func (a *App) prepareUpdate(ready func()) error {
 	a.mu.Lock()
 	l := a.latest
 	if a.inst != nil && a.inst.State != "error" {
@@ -71,6 +73,7 @@ func (a *App) PrepareUpdate() error {
 	a.notify()
 	go func() {
 		err := a.fetchUpdate(l.Version, d)
+		ok := false
 		a.mu.Lock()
 		if a.inst != nil && a.inst.State == "downloading" {
 			if err != nil {
@@ -78,12 +81,30 @@ func (a *App) PrepareUpdate() error {
 				a.inst.State, a.inst.Err = "error", err.Error()
 			} else {
 				a.inst.State = "ready"
+				ok = ready != nil
 			}
 		}
 		a.mu.Unlock()
 		a.notify()
+		if ok {
+			ready()
+		}
 	}()
 	return nil
+}
+
+// UpdateNow is PrepareUpdate and then, if everything checks out, ApplyUpdate: one tap updates Cloud Sync.
+func (a *App) UpdateNow() error {
+	return a.prepareUpdate(func() {
+		if err := a.ApplyUpdate(); err != nil {
+			a.mu.Lock()
+			if a.inst != nil {
+				a.inst.State, a.inst.Err = "error", err.Error()
+			}
+			a.mu.Unlock()
+			a.notify()
+		}
+	})
 }
 
 // CancelUpdate drops a prepared or failed update.

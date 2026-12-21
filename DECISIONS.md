@@ -42,6 +42,10 @@ remains readable. Open questions go at the end until they're settled.
 - **The name is "MPC Cloud Sync".** The tile says "Cloud Sync". File, repo and code names use `MPCCloudSync`, with no
   spaces in URLs. (Dec 2026)
 
+- **Ask first only when something is lost or stops.** Uninstalling, stopping a folder and signing out of an account that
+  has folders ask first. Free up space now, Update now, and signing out of an account without folders don't: nothing
+  is lost, and each can be undone or simply done again. (Dec 2026)
+
 ## Updates, stats and removal
 
 - **An update check at startup, on by default.** It can be turned off in Settings. (Dec 2026)
@@ -121,6 +125,12 @@ remains readable. Open questions go at the end until they're settled.
   Sync being uninstalled, a signal or a crash, and `launch.sh` starts it if the screen host didn't. The install
   command and Update now never show the screens. The framebuffer and touch screen aren't in the SDK; they're checked
   only on a first-generation MPC One. (Dec 2026)
+- **The screens open and respond quickly.** When syncing runs and the installed build is this tile's, a tap opens the
+  screens at once; the files' checksums are checked after MPC is back. The service hands the screen host raw pixels
+  (`frame.raw`), because packing and unpacking a PNG for every touch was slow, and the host copies only what changed to
+  the panel. A touched control lights up on the last picture, before anything is drawn again. MPC takes several seconds
+  to start and that can't be shortened from outside, so "Returning to MPC..." shows until MPC draws. Nothing can be
+  shown between the tap on the tile and MPC closing: a launcher has no screen until then. (Dec 2026)
 - **MPC's graphics cache is cleared before MPC starts again.** Each time MPC starts, it writes about 160 MB of
   graphics files under new names to `/var/tmp/filmstrips`, on `/data`. Akai's
   `/usr/lib/tmpfiles.d/acvs-filmstrips.conf` empties the folder only at power-on, so each visit to Cloud Sync would

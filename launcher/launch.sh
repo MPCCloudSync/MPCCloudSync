@@ -94,13 +94,62 @@ payload_ok() {
     [ -f "$P/SHA256SUMS" ] && (cd "$P" && sha256sum -c SHA256SUMS > /dev/null 2>&1)
 }
 
+# same_build: what is installed came from this folder's build (the recorded checksums are compared, not the files).
+same_build() {
+    [ -s "$P/SHA256SUMS" ] && [ -f "$D/installed.sha256" ] || return 1
+    while read -r sum; do grep -qxF "$sum" "$D/installed.sha256" || return 1; done < "$P/SHA256SUMS"
+}
+unit_ok() {
+    cmp -s "$SRC/$UNIT" "$UNITDIR/$UNIT" && [ "$(readlink "$UNITDIR/multi-user.target.wants/$UNIT")" = "../$UNIT" ]
+}
+record_dir() { # where this folder is, for Update now and Uninstall (only a real launcher folder, not an unpacked update)
+    case "$SRC" in
+    */Launchers/*) [ "$(cat "$D/launcher-dir" 2>/dev/null)" = "$SRC" ] || echo "$SRC" > "$D/launcher-dir" ;;
+    esac
+}
+# show_screens: tapped on the MPC, show Cloud Sync's screens and wait until MPC is back.
+show_screens() {
+    # The lock is for installing only: Update now runs this script again while the screens are open.
+    rm -rf "$LOCK"
+    trap - EXIT
+    log "showing Cloud Sync's screens: MPC stops until you return to it"
+    "${MPCCLOUDSYNC_SCREEN:-$D/mpccloudsync-screen}" 2>> "$LOG"
+    rc=$?
+    # MPC always comes back, whatever happened to the screens.
+    if ! systemctl is-active --quiet acvs; then
+        log "starting MPC"
+        systemctl start acvs
+    fi
+    case $rc in
+    0) log "back to MPC" ;;
+    2) log "the screens couldn't be shown, so MPC kept running (the lines above say why)" ;;
+    *) log "the screens ended with status $rc; MPC is running" ;;
+    esac
+}
+# The installer and Update now set MPCCLOUDSYNC_NO_SCREEN=1: they run in a terminal or a job, not from the tile.
+TAPPED=
+[ -z "${AZ0X_SCRIPT_SRCDIR:-}" ] || [ "${MPCCLOUDSYNC_NO_SCREEN:-}" = 1 ] || TAPPED=1
+
+# ---- 0. the usual tap: everything is in place and syncing runs, so open the screens at once ----
+if [ -n "$TAPPED" ] && [ "$WANT" = "$HAVE" ] && systemctl is-active --quiet "$UNIT" && unit_ok && same_build &&
+    [ -s "$D/mpccloudsync-screen" ]; then
+    record_dir
+    show_screens
+    # The files themselves are checked once MPC is back, so a tap never waits for it. VERSION is gone after an uninstall.
+    if [ -f "$D/VERSION" ] && ! installed_ok; then
+        log "an installed file is damaged: repairing"
+        MPCCLOUDSYNC_NO_SCREEN=1 sh "$SRC/launch.sh" "$ARCH"
+    fi
+    exit 0
+fi
+
 # ---- 1. the program ----
 why=
 if ! installed_ok; then
     why="the installed program is missing or damaged"
 elif newer "$WANT" "$HAVE"; then
     why="$WANT replaces $HAVE"
-elif [ "$WANT" = "$HAVE" ] && payload_ok && ! (cd "$D" && sha256sum -c "$P/SHA256SUMS" > /dev/null 2>&1); then
+elif [ "$WANT" = "$HAVE" ] && ! same_build && payload_ok; then
     why="this folder has a different build of $WANT" # a test build published again under the same version
 fi
 CHANGED=
@@ -120,21 +169,15 @@ if [ -n "$why" ]; then
     for f in $FILES uninstall-cloudsync.sh; do
         mv -f "$D/.$f.new" "$D/$f"
     done
-    (cd "$D" && sha256sum $FILES uninstall-cloudsync.sh > .installed.sha256.new) && mv -f "$D/.installed.sha256.new" "$D/installed.sha256"
+    (cd "$D" && sha256sum $FILES uninstall-cloudsync.sh | sed "s/ \*/  /" > .installed.sha256.new) && mv -f "$D/.installed.sha256.new" "$D/installed.sha256"
     echo "$WANT" > "$D/.VERSION.new" && mv -f "$D/.VERSION.new" "$D/VERSION"
     sync
     CHANGED=1
     log "installed $WANT"
 fi
-# Remember where this folder is, for Update now and Uninstall (only a real launcher folder, not an unpacked update).
-case "$SRC" in
-*/Launchers/*) [ "$(cat "$D/launcher-dir" 2>/dev/null)" = "$SRC" ] || echo "$SRC" > "$D/launcher-dir" ;;
-esac
+record_dir
 
 # ---- 2. the service file ----
-unit_ok() {
-    cmp -s "$SRC/$UNIT" "$UNITDIR/$UNIT" && [ "$(readlink "$UNITDIR/multi-user.target.wants/$UNIT")" = "../$UNIT" ]
-}
 # mount_of PATH: the options and mount point of the file system PATH is on ("rw,relatime /").
 mount_of() {
     awk -v p="$1" '{
@@ -208,24 +251,6 @@ else
 fi
 
 # ---- 4. the screens, when MPC ran this tile ----
-# The installer and Update now set MPCCLOUDSYNC_NO_SCREEN=1: they run in a terminal or a job, not from the tile.
-if [ -n "${AZ0X_SCRIPT_SRCDIR:-}" ] && [ "${MPCCLOUDSYNC_NO_SCREEN:-}" != 1 ]; then
-    # The lock is for installing only: Update now runs this script again while the screens are open.
-    rm -rf "$LOCK"
-    trap - EXIT
-    log "showing Cloud Sync's screens: MPC stops until you return to it"
-    "${MPCCLOUDSYNC_SCREEN:-$D/mpccloudsync-screen}" 2>> "$LOG"
-    rc=$?
-    # MPC always comes back, whatever happened to the screens.
-    if ! systemctl is-active --quiet acvs; then
-        log "starting MPC"
-        systemctl start acvs
-    fi
-    case $rc in
-    0) log "back to MPC" ;;
-    2) log "the screens couldn't be shown, so MPC kept running (the lines above say why)" ;;
-    *) log "the screens ended with status $rc; MPC is running" ;;
-    esac
-fi
+[ -z "$TAPPED" ] || show_screens
 [ -z "$UNIT_FAILED" ] || exit 1
 exit 0

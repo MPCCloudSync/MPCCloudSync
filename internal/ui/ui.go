@@ -5,12 +5,14 @@ package ui
 
 import (
 	"bytes"
+	"encoding/binary"
 	"image"
 	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"mpccloudsync.com/cloudsync/internal/app"
@@ -75,14 +77,19 @@ type UI struct {
 	version    int64
 	cond       *sync.Cond
 	shown      bool
-	canExit    bool // shown full-screen by mpccloudsync-screen, which hands the screen back to MPC when asked
+	canExit    bool      // shown full-screen by mpccloudsync-screen, which hands the screen back to MPC when asked
 	hostAt     time.Time // when the page host last said it shows the page ("size" comes every 2 s)
 	watchedAt  time.Time // when a frame was last waited for (the demo's web page)
-	noted      bool // the update notice has been shown since the service started
-	toldUpdate bool // "updated to ..." has been said
+	noted      bool      // the update notice has been shown since the service started
+	toldUpdate bool      // "updated to ..." has been said
 	lastOut    time.Time
 	pageDir    string
 	redraw     chan struct{}
+
+	leaving bool        // the screen goes back to MPC: a message until the page host has left
+	force   bool        // the page host just opened: write a picture even if nothing changed
+	base    *image.RGBA // the last full-screen picture, without the light on the pressed control
+	dirty   atomic.Bool // something other than the pressed control changed since base was drawn
 }
 
 type modal struct {
@@ -142,6 +149,14 @@ func (u *UI) Confirm(title, text, yes string, danger bool, onYes func()) {
 
 // Invalidate asks for a new frame.
 func (u *UI) Invalidate() {
+	u.dirty.Store(true)
+	u.wake()
+}
+
+// touchedOnly asks for a new frame that differs only in which control is lit: it needs no drawing.
+func (u *UI) touchedOnly() { u.wake() }
+
+func (u *UI) wake() {
 	select {
 	case u.redraw <- struct{}{}:
 	default:
@@ -178,8 +193,8 @@ func (u *UI) DoMsg(f func() (string, error)) {
 
 // ---- touches ----
 
-// Touch takes one event from the page host: "down", "drag", "up" (page pixels), "size", "enter", "leave", and
-// "fullscreen" (the host is mpccloudsync-screen, which leaves when the home screen's back arrow writes <page>/exit).
+// Touch takes one event from the page host: "down", "drag", "up" (page pixels), "size", "enter", "leave",
+// "leaving" (MPC is starting: say so), and "fullscreen" (the host is mpccloudsync-screen, which leaves when the home screen's back arrow writes <page>/exit).
 func (u *UI) Touch(kind string, x, y int) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -200,7 +215,10 @@ func (u *UI) Touch(kind string, x, y int) {
 			u.Invalidate()
 		}
 	case "enter":
-		u.shown = true
+		u.shown, u.leaving, u.force = true, false, true
+		u.Invalidate()
+	case "leaving":
+		u.leaving = true
 		u.Invalidate()
 	case "fullscreen":
 		// comes with "size" every 2 s, so it's known again after the service restarts (an update)
@@ -209,7 +227,7 @@ func (u *UI) Touch(kind string, x, y int) {
 			u.Invalidate()
 		}
 	case "leave":
-		u.shown, u.canExit = false, false
+		u.shown, u.canExit, u.leaving, u.base = false, false, false, nil
 	case "down":
 		if !u.shown { // a touch means the page is shown, whatever came before
 			u.shown = true
@@ -231,18 +249,26 @@ func (u *UI) Touch(kind string, x, y int) {
 		if u.downHit >= 0 && u.hits[u.downHit].press {
 			u.pressed = u.hits[u.downHit].r
 		}
-		u.Invalidate()
+		u.touchedOnly()
 	case "drag":
 		d := p.Sub(u.downAt)
-		if !u.moved && (d.Y*d.Y+d.X*d.X) > 14*14 {
+		if u.dragging == nil {
+			// not in a list: a finger may slide as long as it stays on the control
+			if u.downHit >= 0 && u.downHit < len(u.hits) && !p.In(u.hits[u.downHit].r.Inset(-12)) && !u.pressed.Empty() {
+				u.pressed = image.Rectangle{}
+				u.touchedOnly()
+			}
+			return
+		}
+		if !u.moved && (d.Y*d.Y+d.X*d.X) > 24*24 { // about 3 mm: more than a finger wobbles in a tap
 			u.moved = true
 			u.pressed = image.Rectangle{}
 		}
-		if u.moved && u.dragging != nil {
+		if u.moved {
 			u.dragging.offset = u.dragFrom - d.Y
 			u.dragging.clamp()
+			u.Invalidate()
 		}
-		u.Invalidate()
 	case "up":
 		hitIdx := u.downHit
 		u.downHit, u.dragging = -1, nil
@@ -272,9 +298,55 @@ func (u *UI) Render() []byte {
 }
 
 func (u *UI) renderLocked(s *app.Snapshot) []byte {
+	c := u.drawLocked(s)
+	if !u.pressed.Empty() {
+		u.overlay(c, u.pressed)
+	}
+	var buf bytes.Buffer
+	enc := png.Encoder{CompressionLevel: png.BestSpeed}
+	enc.Encode(&buf, c.Img)
+	u.frame = buf.Bytes()
+	u.version++
+	u.cond.Broadcast()
+	return u.frame
+}
+
+// fullFrame is the picture for the full-screen page host. A touch that only lights a control reuses the last picture,
+// so the light comes at once; what the tap does is drawn after it.
+func (u *UI) fullFrame() *image.RGBA {
+	light := func() *image.RGBA {
+		if u.pressed.Empty() {
+			return u.base
+		}
+		c := &Canvas{Img: &image.RGBA{Pix: bytes.Clone(u.base.Pix), Stride: u.base.Stride, Rect: u.base.Rect}}
+		u.overlay(c, u.pressed)
+		return c.Img
+	}
+	u.mu.Lock()
+	if !u.dirty.Swap(false) && u.base != nil {
+		defer u.mu.Unlock()
+		return light()
+	}
+	u.mu.Unlock()
+	snap := u.App.Snapshot()
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.base = u.drawLocked(&snap).Img
+	return light()
+}
+
+// drawLocked draws the current screen, without the light on the pressed control.
+func (u *UI) drawLocked(s *app.Snapshot) *Canvas {
 	c := newCanvas(u.w, u.h)
 	u.hits = u.hits[:0]
 	c.Fill(c.Img.Rect, cBG)
+	if u.leaving {
+		m := u.h/2 - 40
+		c.logo(image.Rect(u.w/2-70, m-150, u.w/2+70, m-30), cAccent)
+		c.TextCenter(image.Rect(40, m, u.w-40, m+60), "Returning to MPC...", 40, true, cText)
+		c.TextCenter(image.Rect(40, m+70, u.w-40, m+110), "This takes a few seconds. Syncing continues in the background.", 24, false, cDim)
+		return c
+	}
 
 	// first run: choose a drive before anything else
 	if s.NeedsStorage {
@@ -304,16 +376,7 @@ func (u *UI) renderLocked(s *app.Snapshot) []byte {
 	if u.modal != nil {
 		u.drawModal(c)
 	}
-	if !u.pressed.Empty() {
-		u.overlay(c, u.pressed)
-	}
-	var buf bytes.Buffer
-	enc := png.Encoder{CompressionLevel: png.BestSpeed}
-	enc.Encode(&buf, c.Img)
-	u.frame = buf.Bytes()
-	u.version++
-	u.cond.Broadcast()
-	return u.frame
+	return c
 }
 
 func (u *UI) overlay(c *Canvas, r image.Rectangle) {
@@ -586,7 +649,7 @@ func (u *UI) watched() bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if u.canExit && time.Since(u.hostAt) > 10*time.Second {
-		u.shown, u.canExit = false, false
+		u.shown, u.canExit, u.leaving, u.base = false, false, false, nil
 	}
 	return u.shown || time.Since(u.watchedAt) < 30*time.Second
 }
@@ -597,18 +660,33 @@ func (u *UI) Run(pageDir string, stop <-chan struct{}) {
 	u.pageDir = pageDir
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
-	var last []byte
+	var last, lastFull []byte
 	for {
 		select {
 		case <-stop:
 			return
 		case <-u.redraw:
 		case <-u.App.Changed():
+			u.dirty.Store(true)
 		case <-tick.C:
+			u.dirty.Store(true)
 		}
 		if last != nil && !u.watched() {
 			continue
 		}
+		u.mu.Lock()
+		full, force := u.canExit, u.force
+		u.force = false
+		u.mu.Unlock()
+		if full && pageDir != "" {
+			// the tile's page host takes the pixels as they are: a PNG took longer to pack and unpack than to draw
+			if img := u.fullFrame(); force || !bytes.Equal(img.Pix, lastFull) {
+				writeRaw(pageDir, img)
+				lastFull = img.Pix
+			}
+			continue
+		}
+		lastFull = nil
 		frame := u.Render()
 		u.mu.Lock()
 		shown := u.shown
@@ -629,6 +707,28 @@ func (u *UI) exitToMPC() {
 	}
 	if err := os.WriteFile(filepath.Join(u.pageDir, "exit"), nil, 0o644); err != nil {
 		u.Toast("Couldn't return to MPC. Details: " + err.Error())
+		return
+	}
+	u.leaving, u.pressed = true, image.Rectangle{}
+	u.Invalidate()
+}
+
+// writeRaw writes frame.raw for mpccloudsync-screen: "MCSF", width, height and 0 (little-endian), then RGBA pixels.
+func writeRaw(dir string, img *image.RGBA) {
+	head := make([]byte, 16)
+	copy(head, "MCSF")
+	binary.LittleEndian.PutUint32(head[4:], uint32(img.Rect.Dx()))
+	binary.LittleEndian.PutUint32(head[8:], uint32(img.Rect.Dy()))
+	tmp := filepath.Join(dir, ".frame.raw.new")
+	os.Remove(tmp)
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err != nil {
+		return
+	}
+	_, err1 := f.Write(head)
+	_, err2 := f.Write(img.Pix)
+	if f.Close() == nil && err1 == nil && err2 == nil {
+		os.Rename(tmp, filepath.Join(dir, "frame.raw"))
 	}
 }
 

@@ -87,7 +87,7 @@ func TestUpdateNotice(t *testing.T) {
 	}
 }
 
-// Update now: the notice offers it, the screen downloads and checks the new version, asks, then hands the install
+// Update now: the notice offers it, one tap downloads and checks the new version, then hands the install
 // off to the Cloud Sync tile's launch.sh.
 func TestUpdateNowScreen(t *testing.T) {
 	var zb bytes.Buffer
@@ -155,11 +155,7 @@ func TestUpdateNowScreen(t *testing.T) {
 			os.WriteFile(filepath.Join(s, name+".png"), b, 0o644)
 		}
 	}
-	shot("15-update-now")
-	tap(u, 80+150, 800-90) // Update now
-	waitUntil(t, "ready", func() bool { i := a.Snapshot().Update.Install; return i != nil && i.State == "ready" })
-	shot("16-update-ready")
-	tap(u, 80+150, 800-90) // Install
+	// one tap was enough: it downloads, checks and installs
 	select {
 	case s := <-ran:
 		if b, _ := os.ReadFile(s); !strings.Contains(string(b), "/launch.sh\" armv7\n") {

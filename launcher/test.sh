@@ -51,7 +51,7 @@ cat > "$T/bin/mount" <<'EOF'
 echo "mount $*" >> "$STATE/calls"
 [ ! -f "$STATE/mount-fails" ]
 EOF
-printf '#!/bin/sh\nexit 0\n' > "$T/bin/sleep"
+printf '#!/bin/sh\necho "sleep $*" >> "$STATE/calls"\n' > "$T/bin/sleep"
 if ! { ln -s x "$T/l" 2>/dev/null && [ -L "$T/l" ]; }; then
     # no symbolic links here: a "link" is a file holding its target
     printf '#!/bin/sh\nfor a; do t=$l; l=$a; done\nprintf %%s "$t" > "$l"\n' > "$T/bin/ln"
@@ -199,12 +199,24 @@ check "exits 0" screentap
 check "showed the screens" grep -q "^screen" "$STATE/calls"
 check "after releasing the lock (Update now runs launch.sh meanwhile)" sh -c '! grep -q "screen saw the lock" "$STATE/calls"'
 check "MPC started again" called "systemctl start acvs"
+check "a tap while syncing runs" screentap
+check "at once: no waiting when syncing already runs" notcalled "sleep"
+check "and the service isn't touched" sh -c '! grep -q "^systemctl .*start mpccloudsync" "$STATE/calls"'
 check "the screens' messages are in the log" grep -q "screen says hello" "$D/launcher.log"
 export SCREEN_RC=2
 check "exits 0 when they can't be shown" screentap
 check "and MPC, never stopped, isn't started" notcalled "systemctl start acvs"
 check "says so" grep -q "couldn't be shown" "$D/launcher.log"
 unset SCREEN_RC
+echo broken > "$D/mpccloudsync-nsmount"
+check "a damaged file doesn't hold up the screens" screentap
+check "and is repaired once MPC is back" cmp -s "$L/armv7/mpccloudsync-nsmount" "$D/mpccloudsync-nsmount"
+printf '#!/bin/sh\nrm -rf "%s"\n' "$D" > "$T/bin/uninstalled"
+chmod +x "$T/bin/uninstalled"
+cp -R "$D" "$T/kept"
+MPCCLOUDSYNC_NO_SCREEN= MPCCLOUDSYNC_SCREEN="$T/bin/uninstalled" AZ0X_SCRIPT_SRCDIR=$L sh "$L/launch32.sh" 2> /dev/null
+check "uninstalled from the screens: not installed again" test ! -e "$D"
+mv "$T/kept" "$D"
 : > "$STATE/calls"
 check "the installer and Update now (not run by MPC) don't show them" sh -c 'MPCCLOUDSYNC_NO_SCREEN= MPCCLOUDSYNC_SCREEN="$0" sh "$1/launch.sh" armv7 2>/dev/null && ! grep -q "^screen" "$STATE/calls"' "$T/bin/screen" "$L"
 : > "$STATE/calls"

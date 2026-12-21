@@ -544,8 +544,9 @@ func (a *accountScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snap
 		u.button(c, image.Rect(28, body.Max.Y-100, 28+bw, body.Max.Y-28), "Sign in again", true, func() { u.Push(&signInScreen{provider: acc.Provider}) })
 	}
 	id := a.id
-	hasBacked := false
+	hasBacked, hasAny := false, false
 	for _, r := range s.Roots {
+		hasAny = hasAny || r.Account == id
 		hasBacked = hasBacked || r.Account == id && r.Kind != string(vault.KindBackup)
 	}
 	u.button(c, image.Rect(u.w-28-bw, body.Max.Y-100, u.w-28, body.Max.Y-28), "Sign out", false, func() {
@@ -553,10 +554,15 @@ func (a *accountScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snap
 			u.Push(&stopScreen{account: id, label: acc.Label})
 			return
 		}
-		u.Confirm("Sign out of "+acc.Label+"?", "Its folders are removed from the MPC's Browser. Nothing is deleted from "+providerName(acc.Provider)+".", "Sign out", true, func() {
+		out := func() {
 			u.Do(func() error { return u.App.RemoveAccount(id, false) }, "Signed out.")
 			u.Home()
-		})
+		}
+		if !hasAny { // nothing stops, and signing in again brings it back
+			out()
+			return
+		}
+		u.Confirm("Sign out of "+acc.Label+"?", "Its Backup Folders are no longer copied. The files on the MPC and in "+providerName(acc.Provider)+" remain.", "Sign out", true, out)
 	})
 }
 
@@ -1145,9 +1151,7 @@ func (f *folderScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snaps
 			})
 		ay += 108
 		u.button(c, image.Rect(x0, ay, x1, ay+72), "Free up space now", false, func() {
-			u.Confirm("Free up space now?", "Every file in "+rv.Label+" that's safely in the cloud is removed from the MPC. The files remain in the Browser and download when you open them.", "Free up", false, func() {
-				u.DoMsg(func() (string, error) { return "Freed up " + formatBytes(u.App.FreeUpNow(id)) + ".", nil })
-			})
+			u.DoMsg(func() (string, error) { return "Freed up " + formatBytes(u.App.FreeUpNow(id)) + ".", nil })
 		})
 		ay += 92
 	} else {
@@ -1237,7 +1241,7 @@ func (st *settingsScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sn
 	if upd.Newer != "" {
 		c.Text(r.Min.X+28, yy, "Update available: "+upd.Newer, 22, true, cAccent)
 		yy += 22
-		u.button(c, image.Rect(r.Min.X+28, yy, r.Min.X+28+240, yy+64), "Update now", true, func() { u.Push(&updateScreen{}) })
+		u.button(c, image.Rect(r.Min.X+28, yy, r.Min.X+28+240, yy+64), "Update now", true, u.updateNow)
 		yy += 64 + 40
 	} else if upd.On {
 		status := "Up to date"

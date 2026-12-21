@@ -97,8 +97,8 @@ const (
 	helpUpdates = "Once a day, Cloud Sync checks mpccloudsync.com for a newer version and tells you when one is " +
 		"available. The check also adds this MPC to an anonymous install count: a random number, the version and the chip " +
 		"type. Nothing about you, your accounts or your files is sent. Turn this off to stop both."
-	helpUpdateNow = "Downloads the new version, checks it against its SHA-256 checksum and asks before it installs " +
-		"anything. Check now looks for a new version right away."
+	helpUpdateNow = "Downloads the new version, checks it against its SHA-256 checksum and installs it. " +
+		"Cloud Sync then restarts, and syncing continues. Check now looks for a new version right away."
 	helpDrive = "The drive that keeps files you open from the cloud. A folder named Cloud appears on it in the Browser. " +
 		"Only SD cards and USB drives are supported. You can change the drive only if you have no folders that started in the cloud."
 	helpMirror = "Off by default, so deleting a file on the MPC leaves its copy in the cloud. When it's on, deleting a " +
@@ -253,7 +253,7 @@ func (u *UI) updateNotice(s *app.Snapshot) {
 	}
 	m := &modal{title: title, text: text + "\n\nYou can turn update checks off in Settings.", yes: "Got it"}
 	if up.Newer != "" && up.CanUpdate {
-		m.yes, m.no, m.onYes = "Update now", "Later", func() { u.Push(&updateScreen{}) }
+		m.yes, m.no, m.onYes = "Update now", "Later", u.updateNow
 	}
 	u.modal = m
 }

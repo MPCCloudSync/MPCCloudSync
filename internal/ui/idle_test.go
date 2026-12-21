@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -17,7 +19,8 @@ func TestIdleDrawsNothing(t *testing.T) {
 	u := New(a, "1.3.0")
 	stop := make(chan struct{})
 	defer close(stop)
-	go u.Run(t.TempDir(), stop)
+	page := t.TempDir()
+	go u.Run(page, stop)
 	version := func() int64 { _, v := u.Frame(); return v }
 	waitUntil(t, "the first frame", func() bool { return version() > 0 })
 	time.Sleep(300 * time.Millisecond) // let a pending redraw finish
@@ -29,7 +32,10 @@ func TestIdleDrawsNothing(t *testing.T) {
 
 	u.Touch("enter", 0, 0)
 	u.Touch("fullscreen", 0, 0)
-	waitUntil(t, "a frame once shown", func() bool { return version() > v })
+	waitUntil(t, "a picture once shown", func() bool {
+		b, _ := os.ReadFile(filepath.Join(page, "frame.raw"))
+		return len(b) == 16+1280*800*4 && string(b[:4]) == "MCSF"
+	})
 
 	// the host went away without "leave": counted as gone once its "size" stops coming
 	u.mu.Lock()

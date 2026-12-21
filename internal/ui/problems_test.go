@@ -161,7 +161,10 @@ func TestSyncNowJustSyncs(t *testing.T) {
 	u.mu.Lock()
 	screens := len(u.stack)
 	u.mu.Unlock()
-	tap(u, 668+150, 80+24+36) // Sync now
+	// Sync now, looked at before anything is drawn again: a quick pass is over by then, and drawing clears syncAt
+	u.Render()
+	u.Touch("down", 668+150, 80+24+36)
+	u.Touch("up", 668+150, 80+24+36)
 	u.mu.Lock()
 	syncing := !u.top().(*folderScreen).syncAt.IsZero()
 	u.mu.Unlock()

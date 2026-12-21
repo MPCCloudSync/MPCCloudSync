@@ -6,7 +6,7 @@
 // again when it ends. Syncing isn't affected: it runs in its own service the whole time.
 //
 // It is the page host for mpccloudsyncd: it sends "size W H", "enter", "fullscreen", "down/drag/up X Y" and "leave"
-// datagrams to <page-dir>/input.sock and shows <page-dir>/frame.png. Drawing uses the kernel's framebuffer
+// datagrams to <page-dir>/input.sock and shows <page-dir>/frame.raw (16-byte header "MCSF", width, height, 0; then RGBA). Drawing uses the kernel's framebuffer
 // (/dev/fb0) and touches come from the touch screen's evdev device. The SDK documents neither, so both are found and
 // checked before MPC is stopped.
 //
@@ -26,9 +26,7 @@ import (
 	"encoding/binary"
 	"flag"
 	"fmt"
-	"image"
-	"image/draw"
-	"image/png"
+	"io"
 	"log"
 	"net"
 	"os"
@@ -80,16 +78,28 @@ func main() {
 		os.Exit(2)
 	}
 	exitFile := filepath.Join(*pageDir, "exit")
+	frame := filepath.Join(*pageDir, "frame.raw")
 	os.Remove(exitFile)
+	os.Remove(frame) // the last visit's final picture
+	portrait, ccw := fb.v.Yres > fb.v.Xres, *rotate == "ccw"
 
+	stopped := false // MPC has given up the screen, so it's ours to draw on
 	var once sync.Once
 	finish := func(why string) {
 		once.Do(func() {
 			log.Printf("back to MPC: %s", why)
-			send(*pageDir, "leave")
-			if !*noStop {
-				startMPC()
+			started := make(chan struct{})
+			go func() { // MPC takes seconds to draw, so it starts while the message is put up
+				defer close(started)
+				if !*noStop {
+					startMPC()
+				}
+			}()
+			if stopped {
+				sayLeaving(*pageDir, frame, fb, portrait, ccw)
 			}
+			send(*pageDir, "leave")
+			<-started
 		})
 	}
 	defer finish("ended")
@@ -104,24 +114,23 @@ func main() {
 	signal.Notify(sig, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)
 	go func() { s := <-sig; done <- "signal " + s.String() }()
 
-	if !*noStop {
-		if !stopMPC() {
-			finish("MPC didn't stop")
-			return
-		}
-	}
-	log.Printf("framebuffer %dx%d (virtual %dx%d, offset %d,%d) %d bpp, line %d bytes",
-		fb.v.Xres, fb.v.Yres, fb.v.XresVirtual, fb.v.YresVirtual, fb.v.Xoffset, fb.v.Yoffset, fb.v.BitsPerPixel, fb.lineLen)
-	fb.pan()
-	ccw := *rotate == "ccw"
-	portrait := fb.v.Yres > fb.v.Xres
-
 	hello := func() {
 		send(*pageDir, fmt.Sprintf("size %d %d", pageW, pageH))
 		send(*pageDir, "fullscreen")
 	}
 	hello()
 	send(*pageDir, "enter")
+	// the service draws its first picture while MPC stops
+	if !*noStop {
+		if !stopMPC() {
+			finish("MPC didn't stop")
+			return
+		}
+	}
+	stopped = true
+	log.Printf("framebuffer %dx%d (virtual %dx%d, offset %d,%d) %d bpp, line %d bytes",
+		fb.v.Xres, fb.v.Yres, fb.v.XresVirtual, fb.v.YresVirtual, fb.v.Xoffset, fb.v.Yoffset, fb.v.BitsPerPixel, fb.lineLen)
+	fb.pan()
 	go func() {
 		// the service expects "size" every 2 s while its page is shown, and after it restarts (an update) it learns
 		// again from "fullscreen" that it's shown here
@@ -141,12 +150,9 @@ func main() {
 		send(*pageDir, fmt.Sprintf("%s %d %d", kind, px, py))
 	}, int(fb.v.Xres), int(fb.v.Yres))
 
-	// show frame.png whenever it changes; leave when asked, when idle, or when Cloud Sync is uninstalled
-	frame := filepath.Join(*pageDir, "frame.png")
-	var lastMod time.Time
-	var lastSize int64
+	// show the picture whenever it changes; leave when asked, when idle, or when Cloud Sync is uninstalled
 	gone := 0
-	tick := time.NewTicker(40 * time.Millisecond)
+	tick := time.NewTicker(12 * time.Millisecond)
 	defer tick.Stop()
 	for n := 0; ; n++ {
 		select {
@@ -164,7 +170,7 @@ func main() {
 			finish(fmt.Sprintf("no touch for %v", *idle))
 			return
 		}
-		if n%25 == 0 { // once a second
+		if n%80 == 0 { // about once a second
 			if _, err := os.Stat(*program); os.IsNotExist(err) {
 				if gone++; gone >= 2 {
 					finish("Cloud Sync was uninstalled")
@@ -174,20 +180,18 @@ func main() {
 				gone = 0
 			}
 		}
-		st, err := os.Stat(frame)
-		if err != nil || (st.ModTime().Equal(lastMod) && st.Size() == lastSize) {
-			continue
-		}
-		b, err := os.ReadFile(frame)
-		if err != nil {
-			continue
-		}
-		img, err := png.Decode(bytes.NewReader(b))
-		if err != nil {
-			continue
-		}
-		lastMod, lastSize = st.ModTime(), st.Size()
-		fb.show(img, portrait, ccw)
+		fb.showFile(frame, portrait, ccw)
+	}
+}
+
+// sayLeaving has the service draw "Returning to MPC" and shows it: it stays on the screen while MPC starts.
+func sayLeaving(pageDir, frame string, fb *framebuffer, portrait, ccw bool) {
+	if send(pageDir, "leaving") != nil {
+		return // the service is gone (uninstalled)
+	}
+
+	for end := time.Now().Add(400 * time.Millisecond); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		fb.showFile(frame, portrait, ccw)
 	}
 }
 
@@ -213,8 +217,8 @@ func stopMPC() bool {
 	if out, err := exec.Command("systemctl", "stop", "acvs").CombinedOutput(); err != nil {
 		log.Printf("systemctl stop acvs: %v %s", err, out)
 	}
-	for i := 0; i < 50 && pidof("MPC") != ""; i++ {
-		time.Sleep(200 * time.Millisecond)
+	for i := 0; i < 200 && pidof("MPC") != ""; i++ {
+		time.Sleep(50 * time.Millisecond)
 	}
 	if p := pidof("MPC"); p != "" {
 		log.Printf("MPC is still running (process %s)", p)
@@ -282,7 +286,11 @@ type framebuffer struct {
 	f       *os.File
 	v       fbVar
 	lineLen int
-	buf     []byte
+	buf     []byte // what the panel shows
+
+	ino      uint64 // the picture file last shown (each new picture is a new file)
+	pic, was []byte // the picture, and the one before it
+	w, h     int    // their size
 }
 
 const (
@@ -337,39 +345,121 @@ func (fb *framebuffer) pan() {
 	}
 }
 
-// show draws img (landscape) on the panel, turned when the panel is portrait. Pixels are XRGB8888, little-endian.
-func (fb *framebuffer) show(img image.Image, portrait, ccw bool) {
-	src, ok := img.(*image.RGBA)
-	if !ok {
-		r := image.NewRGBA(img.Bounds())
-		draw.Draw(r, r.Bounds(), img, img.Bounds().Min, draw.Src)
-		src = r
+// showFile shows the service's picture if it's a new one. Each picture is a new file (written aside, then renamed).
+func (fb *framebuffer) showFile(path string, portrait, ccw bool) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
 	}
-	W, H := int(fb.v.Xres), int(fb.v.Yres)
-	sw, sh := src.Bounds().Dx(), src.Bounds().Dy()
-	for py := 0; py < H; py++ {
-		row := fb.buf[py*fb.lineLen:]
-		for px := 0; px < W; px++ {
-			var sx, sy int
-			if portrait {
-				if ccw { // page top is at the panel's left
-					sx, sy = H-1-py, px
-				} else { // page top is at the panel's right
-					sx, sy = py, W-1-px
-				}
-			} else {
-				sx, sy = px, py
-			}
-			o := px * 4
-			if sx < 0 || sy < 0 || sx >= sw || sy >= sh {
-				row[o], row[o+1], row[o+2], row[o+3] = 0, 0, 0, 0
-				continue
-			}
-			i := sy*src.Stride + sx*4
-			row[o], row[o+1], row[o+2], row[o+3] = src.Pix[i+2], src.Pix[i+1], src.Pix[i], 0xff
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return false
+	}
+	ino := st.Sys().(*syscall.Stat_t).Ino
+	if ino == fb.ino {
+		return false
+	}
+	var head [16]byte
+	if _, err := io.ReadFull(f, head[:]); err != nil || string(head[:4]) != "MCSF" {
+		return false
+	}
+	w, h := int(binary.LittleEndian.Uint32(head[4:])), int(binary.LittleEndian.Uint32(head[8:]))
+	if w <= 0 || h <= 0 || w > 4096 || h > 4096 {
+		return false
+	}
+	next := fb.was
+	if len(next) != w*h*4 {
+		next = make([]byte, w*h*4)
+	}
+	if _, err := io.ReadFull(f, next); err != nil {
+		return false
+	}
+	fb.ino = ino
+	same := w == fb.w && h == fb.h
+	fb.was, fb.pic, fb.w, fb.h = fb.pic, next, w, h
+	x0, y0, x1, y1 := 0, 0, w, h
+	if same {
+		if x0, y0, x1, y1 = changed(fb.was, fb.pic, w, h); x0 >= x1 {
+			return true
 		}
 	}
-	fb.f.WriteAt(fb.buf, 0)
+	lo, hi := fb.turn(x0, y0, x1, y1, portrait, ccw)
+	if !same {
+		lo, hi = 0, int(fb.v.Yres) // the first picture: everything MPC left on the panel goes
+	}
+	fb.f.WriteAt(fb.buf[lo*fb.lineLen:hi*fb.lineLen], int64(lo*fb.lineLen))
+	return true
+}
+
+// changed is the smallest rectangle that holds every difference between two pictures (x0 >= x1 when there's none).
+func changed(a, b []byte, w, h int) (x0, y0, x1, y1 int) {
+	x0, y0 = w, h
+	line := w * 4
+	for y := 0; y < h; y++ {
+		p, q := a[y*line:(y+1)*line], b[y*line:(y+1)*line]
+		if bytes.Equal(p, q) {
+			continue
+		}
+		y0, y1 = min(y0, y), y+1
+		l, r := 0, line
+		for l < x0*4 && p[l] == q[l] {
+			l++
+		}
+		for r > x1*4 && p[r-1] == q[r-1] {
+			r--
+		}
+		x0, x1 = min(x0, l/4), max(x1, (r+3)/4)
+	}
+	return
+}
+
+// turn copies the picture's rectangle x0,y0..x1,y1 (landscape) to the panel's buffer, turned when the panel is
+// portrait, and returns the panel rows it touched. Pixels go from RGBA to XRGB8888, little-endian. It works in small
+// squares: turned, neighbours on one side are far apart in memory on the other, and squares keep both sides cached.
+func (fb *framebuffer) turn(x0, y0, x1, y1 int, portrait, ccw bool) (lo, hi int) {
+	W, H := int(fb.v.Xres), int(fb.v.Yres)
+	if portrait { // the picture's x runs along the panel's height
+		x1, y1 = min(x1, H), min(y1, W)
+	} else {
+		x1, y1 = min(x1, W), min(y1, H)
+	}
+	if x0 >= x1 || y0 >= y1 {
+		return 0, 0
+	}
+	src := unsafe.Slice((*uint32)(unsafe.Pointer(&fb.pic[0])), len(fb.pic)/4)
+	dst := unsafe.Slice((*uint32)(unsafe.Pointer(&fb.buf[0])), len(fb.buf)/4)
+	line := fb.lineLen / 4
+	const n = 16
+	for by := y0; by < y1; by += n {
+		for bx := x0; bx < x1; bx += n {
+			ex, ey := min(bx+n, x1), min(by+n, y1)
+			for y := by; y < ey; y++ {
+				row := src[y*fb.w:]
+				var o, step int
+				switch {
+				case !portrait:
+					o, step = y*line+bx, 1
+				case ccw: // the picture's top is at the panel's left
+					o, step = (H-1-bx)*line+y, -line
+				default: // the picture's top is at the panel's right
+					o, step = bx*line+W-1-y, line
+				}
+				for x := bx; x < ex; x++ {
+					v := row[x]
+					dst[o] = 0xff000000 | v&0xff<<16 | v&0xff00 | v>>16&0xff
+					o += step
+				}
+			}
+		}
+	}
+	switch {
+	case !portrait:
+		return y0, y1
+	case ccw:
+		return H - x1, H - x0
+	}
+	return x0, x1
 }
 
 // panelToPage turns a panel position into the landscape page's, the inverse of show.
