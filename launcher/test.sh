@@ -129,6 +129,17 @@ check "exits 0" tap
 check "now $V" test "$(cat "$D/VERSION")" = "$V"
 check "restarted" called "systemctl restart mpccloudsync.service"
 
+echo "== another build of the same version (a test build published again): installed"
+cp "$L/armv7/mpccloudsyncd" "$T/build1"
+printf "\nbuild 2\n" >> "$L/armv7/mpccloudsyncd"
+sum=$(sha256sum < "$L/armv7/mpccloudsyncd" | cut -d" " -f1)
+sed -i "s/^[0-9a-f]*  mpccloudsyncd\$/$sum  mpccloudsyncd/" "$L/armv7/SHA256SUMS"
+check "exits 0" tap
+check "installed" cmp -s "$L/armv7/mpccloudsyncd" "$D/mpccloudsyncd"
+check "restarted" called "systemctl restart mpccloudsync.service"
+check "the next tap has nothing to do" tap
+check "not restarted" notcalled "systemctl restart"
+
 echo "== an incomplete tile folder with nothing installed: refused, nothing changed"
 mv "$D" "$T/saved"
 cp "$L/armv7/mpccloudsyncd" "$T/good"

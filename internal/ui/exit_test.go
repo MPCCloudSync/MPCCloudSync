@@ -47,3 +47,32 @@ func TestBackToMPC(t *testing.T) {
 		t.Fatal("asked to leave after the host left")
 	}
 }
+
+// The first time, the drive question is all there is: its back arrow returns to MPC too, rather than to a home screen
+// that would only ask again.
+func TestFirstRunBackToMPC(t *testing.T) {
+	a, err := app.New(app.Options{Dir: t.TempDir(), ClientID: "c", NoMount: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := New(a, "1.3.0")
+	u.pageDir = t.TempDir()
+	exit := filepath.Join(u.pageDir, "exit")
+	s := &app.Snapshot{NeedsStorage: true}
+	tapBack := func() {
+		u.mu.Lock()
+		u.renderLocked(s)
+		u.mu.Unlock()
+		u.Touch("down", 40, 38)
+		u.Touch("up", 40, 38)
+	}
+	u.Touch("enter", 0, 0)
+	u.Touch("fullscreen", 0, 0)
+	tapBack()
+	if topName(u) != "drive" {
+		t.Fatalf("on %s, not the drive question", topName(u))
+	}
+	if _, err := os.Stat(exit); err != nil {
+		t.Fatal("no way back to MPC before a drive is chosen")
+	}
+}

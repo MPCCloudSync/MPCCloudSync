@@ -568,6 +568,16 @@ type driveScreen struct {
 
 func (d *driveScreen) Title() string { return "Choose a drive for cloud files" }
 
+// Back: the first time, there's no home screen behind this one yet (it would ask for the drive again), so with the
+// screens shown by the tile, the back arrow returns to MPC.
+func (d *driveScreen) Back(u *UI) bool {
+	if d.firstRun && u.canExit {
+		u.exitToMPC()
+		return true
+	}
+	return false
+}
+
 func (d *driveScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapshot) {
 	y := c.Paragraph(28, body.Min.Y+50, u.w-56, "Cloud Sync keeps files you open from the cloud on this drive, and a folder named Cloud appears on it in the Browser. Only SD cards and USB drives are supported, not the MPC's internal drive. You can change this later only if you have no folders that started in the cloud.", 24, false, cDim, 34)
 	y += 20

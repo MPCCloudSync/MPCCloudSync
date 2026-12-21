@@ -7,7 +7,8 @@
 # root in its own systemd unit, with AZ0X_SCRIPT_SRCDIR set to this folder (mpc-sdk: features/code/launchers/docs/
 # launching.md). The one-line installer and Update now run it the same way, as  sh launch.sh [armv7|aarch64].
 #
-# 1. Copy the program into /data/mpc-addins/mpccloudsync when it's missing, damaged, or older than this folder's copy.
+# 1. Copy the program into /data/mpc-addins/mpccloudsync when it's missing, damaged, older than this folder's copy, or a
+#    different build of the same version.
 # 2. Put mpccloudsync.service in /usr/lib/systemd/system when it's missing or different. A firmware update removes it.
 #    systemd reads unit files before /etc is mounted (/etc is an overlay kept on /data), so a unit in /etc wouldn't start
 #    at power-on. The system files are read-only: they're made writable only while the two files are written.
@@ -99,6 +100,8 @@ if ! installed_ok; then
     why="the installed program is missing or damaged"
 elif newer "$WANT" "$HAVE"; then
     why="$WANT replaces $HAVE"
+elif [ "$WANT" = "$HAVE" ] && payload_ok && ! (cd "$D" && sha256sum -c "$P/SHA256SUMS" > /dev/null 2>&1); then
+    why="this folder has a different build of $WANT" # a test build published again under the same version
 fi
 CHANGED=
 if [ -n "$why" ]; then

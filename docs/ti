@@ -11,7 +11,7 @@ main() {
 set -e
 VERSION=1.3.0
 URL=https://github.com/MPCCloudSync/MPCCloudSync/releases/download/test/MPCCloudSync-1.3.0.zip
-SHA=5250d9ad0afb8b461cf2408bd76e33c2bc9ffd3625b9460b41000fc5df823b5c
+SHA=e2c1435bf21932c91ee8c99d7a43f27a5602c90fc4c9f6871a499c5a05d13704
 WHAT="the MPC Cloud Sync test build"
 
 die() { echo "$*" >&2; exit 1; }
