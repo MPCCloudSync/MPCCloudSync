@@ -29,7 +29,7 @@ func TestNSMount(t *testing.T) {
 	if os.Geteuid() != 0 {
 		t.Skip("root only")
 	}
-	helper, _ := filepath.Abs("../../helper/mpccloudsync-nsmount-amd64")
+	helper, _ := filepath.Abs("../../helper/mpc-cloud-nsmount-amd64")
 	if _, err := os.Stat(helper); err != nil {
 		t.Skip("helper not built")
 	}

@@ -85,6 +85,11 @@ remains readable. Open questions go at the end until they're settled.
   CHANGELOG.md, stripped of personal details and old URLs. The old repo is deleted once everything has moved.
   (Dec 2026)
 - **Secrets are never committed.** The Google client secret is added at build time only. (Dec 2026)
+- **GitHub Actions makes the release builds.** The Google client ID and secret are the repository's Actions secrets, so
+  they aren't on anyone's computer. A build starts only when a `build-<version>` tag is pushed, never for a pull request.
+  It runs all the tests on Linux and makes a draft release, which someone tries on an MPC and then publishes. The secret
+  can still be read from the finished program, as in any app that runs on people's own devices. What protects files is
+  each account's token, which stays on the MPC. (Dec 2026)
 
 ## MPC 3.11 and the official SDK
 

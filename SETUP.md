@@ -29,6 +29,28 @@ The build writes `dist/MPCCloudSync-<version>.zip`. Its one folder is the Cloud 
 
 On an MPC, the `client_id`, `google_client_id` and `google_client_secret` settings in `/data/mpc-addins/mpccloudsync/config.json` override the built-in IDs. After you change them, restart the service with `systemctl restart mpccloudsync`.
 
+## Make a release build on GitHub
+
+Release builds are made by GitHub Actions (`.github/workflows/release.yml`), so the Google client secret doesn't have to be on anyone's computer. You need write access to the repository.
+
+1. Once per repository, save the Google client ID and secret as Actions secrets. Each command asks for the value:
+
+   ```
+   gh secret set MPCCLOUDSYNC_GOOGLE_CLIENT_ID
+   gh secret set MPCCLOUDSYNC_GOOGLE_CLIENT_SECRET
+   ```
+
+2. Push a build tag on the commit to build:
+
+   ```
+   git tag build-1.3.0
+   git push origin build-1.3.0
+   ```
+
+GitHub runs all the tests, including the FUSE tests, builds the zip, and attaches it to a draft release that only people with write access can see. Try the draft's zip on an MPC before you publish it. When you publish it, commit the files in the build's `website-files` artifact to `docs/` on `main`. They hold the zip's checksum for the installer and the update check.
+
+To build again after a fix, delete the build tag and push it on the new commit. The new draft replaces the old one. A published release is never replaced.
+
 ## Create a Microsoft registration
 
 For Microsoft's instructions, see [Register an application](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app) and [the device code flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-device-code).
