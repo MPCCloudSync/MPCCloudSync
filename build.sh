@@ -3,8 +3,6 @@
 # and later) for both builds of MPC: armv7 for first-generation MPCs and Force, aarch64 for second-generation MPCs,
 # MPC Live III and MPC XL.
 #   ./build.sh [VERSION]          a release: also writes docs/get.sh, docs/i and docs/latest.json
-#   ./build.sh --test [VERSION]   a test build: also writes docs/ti, the test installer (MPCCLOUDSYNC_TEST_URL: where
-#                                 its zip is; default: the "test" pre-release on GitHub)
 # Environment:
 #   MPCCLOUDSYNC_MS_CLIENT_ID           Microsoft app (client) ID, built in (SETUP.md); config.json's client_id overrides it
 #   MPCCLOUDSYNC_GOOGLE_CLIENT_ID       Google OAuth client ("TVs and Limited Input devices") and its secret,
@@ -14,8 +12,6 @@
 # built from the same source, are used. Go dependencies are vendored (vendor/), so no network is needed.
 set -eu
 cd "$(dirname "$0")"
-TEST=
-if [ "${1:-}" = --test ]; then TEST=1; shift; fi
 VERSION=${1:-1.3.0}
 CLIENT_ID=${MPCCLOUDSYNC_MS_CLIENT_ID-9f63e653-16af-4d94-af00-cbf1e3802864}
 [ -n "$CLIENT_ID" ] || echo "note: no MPCCLOUDSYNC_MS_CLIENT_ID; put client_id in /data/mpc-addins/mpccloudsync/config.json on the MPC (SETUP.md)" >&2
@@ -81,22 +77,13 @@ rm -f "$Z"
 go run ./cmd/mkzip "$Z" "$BUILD" "$TOP"
 SHA=$(sha256 "$Z")
 REPO=https://github.com/MPCCloudSync/MPCCloudSync
-if [ -n "$TEST" ]; then
-    # docs/ti, the test installer: this zip from the "test" pre-release (or MPCCLOUDSYNC_TEST_URL). The release
-    # installer and latest.json stay as they are, so nobody else gets the test build.
-    URL=${MPCCLOUDSYNC_TEST_URL:-$REPO/releases/download/test/$TOP.zip}
-    sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHA@/$SHA/" -e "s|@URL@|$URL|" -e "s/@WHAT@/the MPC Cloud Sync test build/" \
-        packaging/get.sh.in > docs/ti
-    echo "docs/ti downloads $URL"
-else
-    # docs/get.sh, the one-line installer on the website, and docs/i, the same script at a short address for typing
-    URL=$REPO/releases/download/v$VERSION/$TOP.zip
-    sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHA@/$SHA/" -e "s|@URL@|$URL|" -e "s/@WHAT@/MPC Cloud Sync/" \
-        packaging/get.sh.in > docs/get.sh
-    cp docs/get.sh docs/i
-    # docs/latest.json, what Update now reads (edit packaging/latest.json.in for a message, or a notice for older
-    # versions: {"text": "...", "before": "2.0.0"})
-    sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHA@/$SHA/" packaging/latest.json.in > docs/latest.json
-fi
+# docs/get.sh, the one-line installer on the website, and docs/i, the same script at a short address for typing
+URL=$REPO/releases/download/v$VERSION/$TOP.zip
+sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHA@/$SHA/" -e "s|@URL@|$URL|" -e "s/@WHAT@/MPC Cloud Sync/" \
+    packaging/get.sh.in > docs/get.sh
+cp docs/get.sh docs/i
+# docs/latest.json, what Update now reads (edit packaging/latest.json.in for a message, or a notice for older
+# versions: {"text": "...", "before": "2.0.0"})
+sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHA@/$SHA/" packaging/latest.json.in > docs/latest.json
 ls -la "$Z"
 echo "SHA-256 $SHA"

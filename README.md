@@ -87,7 +87,7 @@ MPCCLOUDSYNC_GOOGLE_CLIENT_ID=<Google client id> MPCCLOUDSYNC_GOOGLE_CLIENT_SECR
 ./build.sh 1.3.0
 ```
 
-This command makes `dist/MPCCloudSync-1.3.0.zip`. Its one folder is the Cloud Sync tile for both builds of MPC: `armv7` for first-generation MPCs and the Force, and `aarch64` for second-generation MPCs, the MPC Live III and the MPC XL. It also writes `docs/get.sh`, the one-line installer with this zip's checksum, a copy at `docs/i`, the short address, and `docs/latest.json`. `./build.sh --test 1.3.0` makes the same zip and writes only `docs/ti`, the test installer, which downloads it from the `test` pre-release. The build needs only Go. Go dependencies are vendored.
+This command makes `dist/MPCCloudSync-1.3.0.zip`. Its one folder is the Cloud Sync tile for both builds of MPC: `armv7` for first-generation MPCs and the Force, and `aarch64` for second-generation MPCs, the MPC Live III and the MPC XL. It also writes `docs/get.sh`, the one-line installer with this zip's checksum, a copy at `docs/i`, the short address, and `docs/latest.json`. The build needs only Go. Go dependencies are vendored.
 
 ## Tests
 

@@ -165,9 +165,9 @@ remains readable. Open questions go at the end until they're settled.
 - **Signing out of Google, and uninstalling, revoke the sign-in at Google.** A copy of the tokens made earlier then
   stops working too. Microsoft has no way to revoke one app's tokens (only to sign out everywhere), so the privacy
   page links to Microsoft's app-access page. (Dec 2026)
-- **A test installer at mpccloudsync.com/ti.** `./build.sh --test` writes `docs/ti`, the same installer with the test
-  zip's checksum, downloading from the `test` pre-release on GitHub. The release installer and `latest.json` don't
-  change, so Update now never offers a test build. (Dec 2026)
+- **Test builds are private draft releases.** GitHub Actions makes the draft, and its zip is copied to an MPC to try
+  before it's published. The public test installer at mpccloudsync.com/ti and the `test` pre-release are gone, because
+  anyone could install an old test build from them. (Dec 2026)
 
 ## Open questions
 

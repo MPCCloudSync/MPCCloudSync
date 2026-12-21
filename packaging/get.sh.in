@@ -1,7 +1,6 @@
 #!/bin/sh
 # MPC Cloud Sync one-line installer, run as root on the MPC. Over SSH, or typed in Developer Mode on the MPC:
 #   wget -qO- mpccloudsync.com/i | sh
-# mpccloudsync.com/ti is the same script for a test build (build.sh --test), downloaded from the "test" pre-release.
 # BusyBox wget doesn't check the website's certificate; the zip it then fetches is checked against its SHA-256.
 # Downloads the release, checks its SHA-256 and that its program runs on this MPC, puts the Cloud Sync tile's folder in
 # MPC Documents/Launchers on the internal drive, and runs the tile once: that installs the sync service and starts it.
