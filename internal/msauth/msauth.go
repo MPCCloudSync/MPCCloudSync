@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"mpccloudsync.com/cloudsync/internal/netclient"
 )
 
 // DefaultScopes: read and write the user's own OneDrive, stay signed in, and read their name.
@@ -73,7 +75,7 @@ func (c *Config) client() *http.Client {
 	if c.HTTP != nil {
 		return c.HTTP
 	}
-	return &http.Client{Timeout: 30 * time.Second}
+	return netclient.API(30 * time.Second)
 }
 
 // DeviceCode is what the device shows while the user signs in elsewhere.

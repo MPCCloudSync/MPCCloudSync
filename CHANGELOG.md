@@ -8,6 +8,7 @@ MPC Cloud Sync now works with MPC 3.11 and later. Its tile in the mode menu is a
 
 - **Cloud Sync tile:** Tapping **Cloud Sync** installs the sync service, repairs it, and starts it. After a firmware update, tap it once to bring syncing back, with your sign-ins and folders as they were. Launchers appear while **Preferences** > **Enhancements** > **Enable Enhancements** is on.
 - **Always running:** The service starts at power-on, restarts if it stops, and keeps running when MPC restarts.
+- **Quicker reconnecting:** When the network gives the MPC a new address, syncing carries on in about a minute. Before, it could stall for many minutes.
 - **Updates don't restart MPC.** **Update now** downloads, checks and installs the new version in one tap.
 - **Quicker screens:** Cloud Sync opens sooner, controls light up as soon as you touch them, and "Returning to MPC" shows while MPC starts.
 - **Fewer questions:** Free up space now, Update now, and signing out of an account that has no folders no longer ask first.

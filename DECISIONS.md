@@ -71,6 +71,9 @@ remains readable. Open questions go at the end until they're settled.
   `THIRD-PARTY-LICENSES.txt` with each license and copyright notice in full. (Dec 2026)
 - **Updates don't restart MPC.** Only the service restarts. MPC restarted before because the old tile
   code was loaded into MPC. (Dec 2026)
+- **Dead connections close after 30 seconds without an answer** (`internal/netclient`, TCP_USER_TIMEOUT). Without it,
+  requests kept using a connection from the MPC's old address until the kernel gave up on it, about 15 minutes later.
+  Every client that talks to a cloud comes from this package. (Dec 2026)
 
 ## Identity, hosting and accounts
 

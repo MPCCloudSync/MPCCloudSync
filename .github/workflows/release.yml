@@ -35,10 +35,10 @@ jobs:
         shell: bash
         run: |
           sudo env "PATH=$PATH" go test -race -v ./... > test.log 2>&1 && code=0 || code=$?
-          grep -E '^(ok|FAIL|panic:)|^ *--- (FAIL|SKIP)' test.log || true
+          grep -E '^(ok|FAIL|panic:)|^ *--- (FAIL|SKIP)|netclient_test.go' test.log || true
           if [ "$code" != 0 ]; then echo "::group::Full test output"; cat test.log; echo "::endgroup::"; exit "$code"; fi
-          if grep -E 'needs? root|root only|no FUSE|no /dev/fuse' test.log; then
-            echo "::error::The FUSE tests were skipped"; exit 1
+          if grep -E 'needs? root|root only|no FUSE|no /dev/fuse|no iptables|iptables:' test.log; then
+            echo "::error::Tests that need root, FUSE or iptables were skipped"; exit 1
           fi
 
   build:
