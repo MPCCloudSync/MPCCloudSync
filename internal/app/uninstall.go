@@ -89,13 +89,13 @@ func joinNames(n []string) string {
 	return fmt.Sprintf("%s and %s more", n[0], plural(len(n)-1, "folder", "folders"))
 }
 
-// UninstallScript is the add-in's uninstaller: it stops the service, makes every folder a plain folder (ReleaseAll),
-// removes the add-in and restarts MPC.
+// UninstallScript is the uninstaller launch.sh installs: it stops the service, makes every folder a plain folder
+// (ReleaseAll), and removes the service, the Cloud Sync tile and the program. MPC keeps running.
 const UninstallScript = "uninstall-cloudsync.sh"
 
 // Uninstall removes Cloud Sync from the MPC. It first downloads the files in the cloud only of the folders in
 // download, then starts the uninstaller in its own unit, so it outlives this process: every folder stops syncing and
-// becomes a plain folder with every file that's on the MPC (ReleaseAll), the add-in is removed and MPC restarts.
+// becomes a plain folder with every file that's on the MPC (ReleaseAll), and Cloud Sync is removed. MPC keeps running.
 // Nothing is deleted from the cloud. If a download fails, nothing is uninstalled.
 func (a *App) Uninstall(download map[string]bool) error {
 	script := filepath.Join(a.opt.Dir, UninstallScript)
@@ -124,7 +124,7 @@ func (a *App) Uninstall(download map[string]bool) error {
 			return fmt.Errorf("Couldn't download %s, so nothing was uninstalled. Details: %w", p, err)
 		}
 	}
-	a.setBusy("Uninstalling Cloud Sync. The MPC restarts in a moment.", 1)
+	a.setBusy("Uninstalling Cloud Sync.", 1)
 	sh := filepath.Join(os.TempDir(), "mpccloudsync-uninstall.sh")
 	if err := os.WriteFile(sh, []byte("#!/bin/sh\nexec sh '"+script+"' -y\n"), 0o755); err != nil {
 		a.setBusy("", 0)

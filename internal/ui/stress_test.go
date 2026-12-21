@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"mpccloudsync.com/cloudsync/internal/app"
+	"mpccloudsync.com/cloudsync/internal/testdir"
 	"mpccloudsync.com/cloudsync/internal/vault"
 )
 
@@ -20,11 +21,12 @@ import (
 // pictures as well: STRESS=/tmp/stress go test -run TestStress ./internal/ui/
 func TestStress(t *testing.T) {
 	out := os.Getenv("STRESS")
-	a, err := app.New(app.Options{Dir: t.TempDir(), ClientID: "c", NoMount: true})
+	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "c", NoMount: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	u := New(a, "1.2.18")
+	u.Touch("fullscreen", 0, 0) // as the tile shows it: the home screen has the back arrow to MPC
 	long := "A Very Extremely Long Sample Library Folder Name 2026"
 	accts := []app.AccountView{
 		{ID: "od-1", Label: "OneDrive - contoso-music-production-studio.onmicrosoft.com", Email: "music.production.team@contoso-music-production-studio.onmicrosoft.com", Provider: "onedrive", DriveType: "business", State: "signin", Detail: "Sign in again", Used: 912e9, Total: 1e12, Folders: 3},

@@ -9,6 +9,7 @@ import (
 
 	"mpccloudsync.com/cloudsync/internal/device"
 	"mpccloudsync.com/cloudsync/internal/fakegraph"
+	"mpccloudsync.com/cloudsync/internal/testdir"
 	"mpccloudsync.com/cloudsync/internal/vault"
 )
 
@@ -27,11 +28,11 @@ func TestReleaseAll(t *testing.T) {
 	fg.Start()
 	fg.Put("/Samples/pad.wav", []byte("PAD"))
 
-	base := t.TempDir()
+	base := testdir.New(t)
 	drive := filepath.Join(base, "drive")
 	os.MkdirAll(drive, 0o755)
-	device.DrivesHook = func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} }
-	defer func() { device.DrivesHook = nil }()
+	device.SetDrivesHook(func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} })
+	defer func() { device.SetDrivesHook(nil) }()
 	a, cancel := newApp(t, fg, filepath.Join(base, "addin"), drive)
 	defer cancel()
 	if err := a.SetStorageDrive(drive); err != nil {
@@ -103,6 +104,7 @@ func TestReleaseAll(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Logf("took %v:\n%s", time.Since(start), strings.Join(lines, "\n"))
+	a.ForgetPrivate() // the rest of an uninstall (mpccloudsyncd --restore): sign-ins and the history, sealed on the drive
 	if time.Since(start) > 75*time.Second {
 		t.Fatal("waited too long offline")
 	}
@@ -176,11 +178,11 @@ func TestUninstallDownloadsThenRuns(t *testing.T) {
 	fg := fakegraph.New()
 	fg.Start()
 	defer fg.Close()
-	base := t.TempDir()
+	base := testdir.New(t)
 	drive := filepath.Join(base, "drive")
 	os.MkdirAll(drive, 0o755)
-	device.DrivesHook = func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} }
-	defer func() { device.DrivesHook = nil }()
+	device.SetDrivesHook(func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} })
+	defer func() { device.SetDrivesHook(nil) }()
 	addin := filepath.Join(base, "addin")
 	a, cancel := newApp(t, fg, addin, drive)
 	defer func() { cancel(); a.Stop(); time.Sleep(300 * time.Millisecond) }()

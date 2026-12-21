@@ -1,16 +1,21 @@
 # MPC Cloud Sync
 
-MPC Cloud Sync adds OneDrive and Google Drive to a standalone Akai MPC. It runs as a startup add-in with its own **Cloud Sync** tile in **Menu**.
+MPC Cloud Sync adds OneDrive and Google Drive to a standalone Akai MPC. Syncing runs in its own system service, which starts at power-on and keeps running while you use MPC. A **Cloud Sync** tile in the mode menu installs the service, repairs it, and shows Cloud Sync's screens.
 
 **Website, setup guide and user manual: https://mpccloudsync.com** · [Download](https://github.com/MPCCloudSync/MPCCloudSync/releases/latest) · [Privacy policy](https://mpccloudsync.com/privacy.html)
 
 ## Install
 
-Turn on Developer Mode: on the MPC, go to **Preferences** > **Enhancements**, and turn on **Enable Enhancements** and then **Developer Panel**. Then, in Developer Mode on the MPC or over SSH, which Developer Mode turns on, enter this command. Over SSH, sign in as `root`; by default, there's no password.
+You need MPC 3.11 or later, with **Preferences** > **Enhancements** > **Enable Enhancements** turned on. That shows launchers, such as the Cloud Sync tile, in the mode menu.
 
-```
-wget -qO- mpccloudsync.com/i | sh
-```
+- **From a USB drive or SD card** Unzip the release, and copy the folder in it into a folder named `Launchers` at the root of the drive. Put the drive in the MPC, press **Menu**, and tap **Cloud Sync**.
+- **Over SSH** Sign in as `root` and enter this command. It puts the Cloud Sync tile in `MPC Documents/Launchers` on the internal drive and runs it once.
+
+  ```
+  wget -qO- mpccloudsync.com/i | sh
+  ```
+
+After a firmware update, press **Menu** and tap **Cloud Sync** once. That brings syncing back, with your sign-ins and folders as they were.
 
 ## Features
 
@@ -19,9 +24,9 @@ wget -qO- mpccloudsync.com/i | sh
 - **Sign in with a QR code** You never type on the MPC. Personal, work and school Microsoft accounts and any Google account are supported, several at a time.
 - **Conflicts keep both versions** The MPC's version is saved as `name (MPC conflict <date>).ext`.
 - **Files that can't sync** A file the cloud refuses, such as a name OneDrive doesn't allow, is never renamed. It's listed with the reason, and you can stop syncing it so it remains on the MPC only.
-- **MPC OS 3.10.1 only** The installer checks the MPC's build and installs nothing on other builds, and the service doesn't start on them.
+- **Always running** The service starts at power-on, restarts if it stops, and keeps running when MPC restarts. It stops only when you uninstall Cloud Sync.
 - **Update check and install count** Once a day, Cloud Sync checks the website's `latest.json` for a newer version and tells you on the MPC when one is available. It also sends a random install number, the version and the chip type to a Google Form whose sheet counts installations by version. Nothing else is sent. Both are on by default, and one switch in **Settings** turns both off.
-- **SD cards and USB drives only** The MPC's internal drive is never used.
+- **SD cards and USB drives only** The MPC's internal drive is never used for your files.
 
 Google Drive supports MPC folders only. When an app signs in to Google with a code on another device, Google allows only the `drive.file` permission, so Cloud Sync sees only the files it creates and can't list folders already in someone's Drive.
 
@@ -30,59 +35,67 @@ To build MPC Cloud Sync with your own app registrations, see **[SETUP.md](SETUP.
 ## How it fits on the MPC
 
 ```
-MPC process ── LD_PRELOAD modeslot.so (open-mpc's mode slot shim, multi-tile)
-   │             ├─ MENU tile "Cloud Sync" in a free mode slot (0x2090/0x2092/0x2099)
-   │             ├─ page: /run/openmpc-page/slots/mpccloudsync/frame.png  ◀── drawn by mpccloudsyncd
-   │             ├─ touches ──▶ /run/openmpc-page/slots/mpccloudsync/input.sock
-   │             └─ at start: runs mpccloudsync-start.sh ──▶ systemd-run --unit=mpccloudsync mpccloudsyncd
-   └─ browser ── <drive>/Cloud/<account>/<folder>  (FUSE, served by mpccloudsyncd)
-                 <drive>/Projects                   (Cloud Sync Folder: FUSE over the same path)
+Mode menu ── Cloud Sync tile (an MPC launcher: <drive>/Launchers/Cloud Sync, or MPC Documents/Launchers)
+   │           tap ──▶ launch32.sh or launch64.sh ──▶ launch.sh, as root, in its own systemd unit
+   │                     1. program ──▶ /data/mpc-addins/mpccloudsync (if missing, damaged or older)
+   │                     2. mpccloudsync.service ──▶ /usr/lib/systemd/system (if missing: a firmware update removes it)
+   │                     3. systemctl start mpccloudsync, and check it runs
+   │                     4. mpccloudsync-screen: stops MPC, shows the service's page full-screen, starts MPC again
+   │
+systemd ── mpccloudsync.service (multi-user.target, Restart=always) ──▶ mpccloudsyncd
+   │
+MPC process ── browser ── <drive>/Cloud/<account>/<folder>  (FUSE, served by mpccloudsyncd)
+                          <drive>/Projects                   (Cloud Sync Folder: FUSE over the same path)
 
 mpccloudsyncd (Go, static)
    accounts ── device-code sign-in (Microsoft, Google), tokens; change feeds (Graph root delta, Drive changes) every 60 s
    folders  ── index + local copies; downloads on open (resumable, checked with QuickXorHash or MD5); uploads after a
                quiet period (OneDrive: PUT or upload session, If-Match; Drive: multipart or resumable, version check); deletes/moves/mkdirs; free-up; conflicts
-   UI       ── 1280×800 frames for the tile, and its touches
+   UI       ── 1280×800 frames in /run/mpccloudsync/page, and touches from its input.sock
    helper   ── mpccloudsync-nsmount: mounts inside MPC's own mount namespace when MPC can't see a mount (Gen2)
 ```
+
+The unit file is in `/usr/lib/systemd/system`, not `/etc/systemd/system`, because systemd reads its unit files before `/etc` (an overlay kept on `/data`) is mounted. A firmware update replaces the system files and removes the unit. The program, sign-ins and settings in `/data` remain, so one tap on the tile puts the unit back. [DECISIONS.md](DECISIONS.md) has the reasons.
 
 ## Repository
 
 | Path | What |
 |---|---|
-| `cmd/mpccloudsyncd` | The daemon. `go run -tags demo ./cmd/mpccloudsyncd --demo` runs it against a built-in fake OneDrive and shows the screens in a web browser at localhost:8791. Release builds leave out the demo. |
+| `cmd/mpccloudsyncd` | The service. `go run -tags demo ./cmd/mpccloudsyncd --demo` runs it against a built-in fake OneDrive and shows the screens in a web browser at localhost:8791. Release builds leave out the demo. |
+| `launcher/` | The Cloud Sync tile: `launcher.json`, `launch.sh` (install and repair), the unit file, the uninstaller, and `test.sh`, their tests |
+| `cmd/mpccloudsync-screen` | Shows the screens full-screen when the tile is tapped: the framebuffer, the touch screen, and stopping and starting MPC |
 | `internal/msauth` | Device code flow and token refresh |
 | `internal/onedrive` | Microsoft Graph client for items, children, root delta, ranged downloads, uploads, mkdir, move and delete |
 | `internal/qxhash` | QuickXorHash, OneDrive's content hash |
 | `internal/vault` | One synced folder: index, local copies, FUSE file system, push and pull, conflicts, free-up and backup scanning |
-| `internal/app` | Accounts, folders, mounts, drives and settings, as used by the UI |
+| `internal/app` | Accounts, folders, mounts, drives, settings, Update now and Uninstall, as used by the UI |
 | `internal/device` | The MPC's drives, the MPC process's PID and mount namespace, and FUSE |
-| `internal/ui` | The tile's screens |
+| `internal/ui` | Cloud Sync's screens |
+| `internal/glyph` | The logo, and the tile's `button.png` |
+| `internal/tokenbox` | Sealing sign-ins and the history with the MPC's key (AES-256-GCM) |
 | `internal/web` | The screens in a web browser, for `--demo` only |
-| `internal/firmware` | The supported MPC builds, matching the shim's profiles by build ID |
 | `internal/fakegraph`, `internal/fakegdrive` | In-memory stand-ins for Microsoft and Google sign-in, OneDrive and Google Drive, for tests and `--demo` |
-| `helper/nsmount.c` | The namespace mount helper |
-| `shim/` | The mode slot shim, vendored from open-mpc/plugin-manager with two changes. One shim can show several tiles, and another add-in's `page.png` is no longer taken for the Plugin Manager's. |
-| `upstream/` | Those two changes as patches for open-mpc/plugin-manager, to apply in order with `git am upstream/*.patch` |
-| `packaging/` | The add-in manifest, tile registration, and start and uninstall scripts |
+| `helper/nsmount.c` | The namespace mount helper, and copies built from it for each chip |
+| `packaging/` | Templates for the one-line installer and `latest.json` |
+| `cmd/mkassets`, `cmd/mkzip` | Build tools: the tile's icon, and the release zip |
 
 ## Build
 
 ```
 MPCCLOUDSYNC_MS_CLIENT_ID=<Microsoft app id> \
 MPCCLOUDSYNC_GOOGLE_CLIENT_ID=<Google client id> MPCCLOUDSYNC_GOOGLE_CLIENT_SECRET=<Google client secret> \
-MPC_VST=../mpc-vst-plugins ./build.sh 1.2.18
+./build.sh 1.3.0
 ```
 
-This command makes `dist/MPCCloudSync-1.2.18-mpc-armv7.zip` for first-generation MPCs and the Force, and `-mpc-aarch64.zip` for second-generation MPCs. It also writes `docs/get.sh`, the one-line installer with this version's checksums, and a copy at `docs/i`, the short address. Both zips are packaged and checked with open-mpc's `tools/release_addin.py` and `tools/catalog_check.py`, so they're ready for the catalog. Go dependencies are vendored.
+This command makes `dist/MPCCloudSync-1.3.0.zip`. Its one folder is the Cloud Sync tile for both builds of MPC: `armv7` for first-generation MPCs and the Force, and `aarch64` for second-generation MPCs, the MPC Live III and the MPC XL. It also writes `docs/get.sh`, the one-line installer with this zip's checksum, a copy at `docs/i`, the short address, and `docs/latest.json`. `./build.sh --test 1.3.0` makes the same zip and writes only `docs/ti`, the test installer, which downloads it from the `test` pre-release. The build needs only Go. Go dependencies are vendored.
 
 ## Tests
 
 ```
-go test -race ./...                                          # host: includes real FUSE mounts (root, /dev/fuse)
+go test -race ./...                                          # Linux: includes real FUSE mounts (root, /dev/fuse)
 GOARCH=arm GOARM=7 go test -exec qemu-arm-static ./internal/...   # 32-bit ARM (Gen1, Force)
 GOARCH=arm64 go test -exec qemu-aarch64-static ./internal/...     # Gen2
-shim/test.sh                                                 # the shim's hooks on both architectures
+./build.sh && sh launcher/test.sh                            # the tile's install, repair and uninstall
 SHOTS=/tmp/shots go test -run TestScreens ./internal/ui/     # every screen as a PNG
 ```
 
@@ -99,18 +112,21 @@ All tests run offline. They cover:
   changes made while it was stopped arrive), bringing a Cloud Sync Folder back, folders waiting for their drive, and
   uninstalling offline (nothing downloaded, cloud-only files listed, unsent edits kept).
 - **Namespace helper** A fake "MPC" in a private mount namespace sees the mount, and nothing leaks into ours.
-- **Shim** Two tiles' names, registrations, Menu list, icons, pages, frames and touches; switching between them; slot
-  files; two copies loaded together.
+- **The tile** In a folder standing in for the MPC's `/`: a first install, a tap with nothing to do, a tap after a firmware
+  update removed the unit, a damaged or older program, a newer program kept, an incomplete tile folder, two taps at
+  once, read-only system files, a service that won't start, showing the screens (MPC always started again), and
+  uninstalling.
 
 ## Tested on hardware
 
-- **MPC One, first generation, MPC OS 3.10.1** Installation, the Cloud Sync tile in **Menu**, QR code sign-in to OneDrive and Google Drive, OneDrive folders, and MPC folders on OneDrive.
-- **Not yet tested on a device** Second-generation MPCs such as the Live III, the Force, and MPC folders on Google Drive. They pass the same tests in emulation.
+- **MPC One, first generation, MPC OS 3.10.1** Version 1.2.18: installation, QR code sign-in to OneDrive and Google Drive, OneDrive folders, and MPC folders on OneDrive.
+- **Not yet tested on a device** Version 1.3.0 and its tile, second-generation MPCs such as the Live III, the Force, and MPC folders on Google Drive. They pass the same tests in emulation.
 
 ## Limits
 
+- **MPC closes while Cloud Sync is open** A launcher gets no screen inside MPC, so the tile stops MPC while it shows Cloud Sync's screens and starts it again afterward. Save your project first. The screens are checked only on a first-generation MPC One. What each tap did is in `/data/mpc-addins/mpccloudsync/launcher.log`.
+- **MPC 3.11 or later, with enhancements on** Launchers are a beta enhancement in MPC 3.11. They appear only while **Enable Enhancements** is on.
 - **SD cards and USB drives only** Cloud files, the Cloud folder and synced folders never use the MPC's own storage: Akai's partitions under `/media`, including `az01-*`, `acvs-*` and internal storage, the second-generation NVMe drive, `/sdcard` and `/data`. That storage isn't offered and can't be chosen. A folder set up there by an earlier version waits, untouched. An SSD you installed in a Live or X counts as an external drive.
 - **Google Drive supports MPC folders only** Google's device sign-in grants access only to files the app creates, so folders already in someone's Drive can't appear in the Browser.
 - **Whole-file downloads** A file downloads completely when opened. Downloads resume after interruptions, and their content is checked.
-- **MPC OS 3.10.1 only** These are the builds the shim has profiles for: first-generation MPC, Force, and second-generation 3.10.1.12.
 - **Names OneDrive refuses** Names with `" * : < > ? / \ |` or a trailing period are listed as files that can't sync. Cloud Sync doesn't rename them, because renaming breaks projects.

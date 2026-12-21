@@ -97,8 +97,8 @@ const (
 	helpUpdates = "Once a day, Cloud Sync checks mpccloudsync.com for a newer version and tells you when one is " +
 		"available. The check also adds this MPC to an anonymous install count: a random number, the version and the chip " +
 		"type. Nothing about you, your accounts or your files is sent. Turn this off to stop both."
-	helpUpdateNow = "Downloads the new version, checks it against its SHA-256 checksum and asks before it installs " +
-		"anything. Check now looks for a new version right away."
+	helpUpdateNow = "Downloads the new version, checks it against its SHA-256 checksum and installs it. " +
+		"Cloud Sync then restarts, and syncing continues. Check now looks for a new version right away."
 	helpDrive = "The drive that keeps files you open from the cloud. A folder named Cloud appears on it in the Browser. " +
 		"Only SD cards and USB drives are supported. You can change the drive only if you have no folders that started in the cloud."
 	helpMirror = "Off by default, so deleting a file on the MPC leaves its copy in the cloud. When it's on, deleting a " +
@@ -124,7 +124,8 @@ func (h *homeScreen) Help() []helpTopic {
 	t = append(t, helpStatuses...)
 	return append(t,
 		helpTopic{"Conflicts", helpConflicts},
-		helpTopic{"Top right", "The list icon opens Recent activity. The gear opens Settings."})
+		helpTopic{"Top right", "The list icon opens Recent activity. The gear opens Settings."},
+		helpTopic{"Back to MPC", "The arrow at the top left returns to MPC. Syncing carries on in the background. Cloud Sync also returns to MPC after 10 minutes without a touch. To open Cloud Sync again, press Menu and tap Cloud Sync."})
 }
 
 func (p *providerScreen) Help() []helpTopic {
@@ -207,7 +208,7 @@ func (us *uninstallScreen) Help() []helpTopic {
 	return []helpTopic{
 		{"What remains", "Every file on the MPC remains where it is. A Backup Folder remains as it is. A Cloud Sync Folder becomes a plain folder in the same place in the Browser. Its files in the cloud only remain there, and a file in the folder lists them. Nothing is deleted from OneDrive or Google Drive."},
 		{"Download", "Downloads a folder's files in the cloud only before uninstalling, so every file is on the MPC. It's offered only when the files fit on the drive, with room to spare. Download all turns it on for every folder that fits."},
-		{"Uninstall", "Downloads what you chose, then removes Cloud Sync. The MPC restarts. If a download fails, nothing is uninstalled. To use Cloud Sync again, install it again and add your folders."},
+		{"Uninstall", "Downloads what you chose, then removes Cloud Sync, including its tile in the mode menu. If a download fails, nothing is uninstalled. To use Cloud Sync again, install it again and add your folders."},
 	}
 }
 
@@ -252,7 +253,7 @@ func (u *UI) updateNotice(s *app.Snapshot) {
 	}
 	m := &modal{title: title, text: text + "\n\nYou can turn update checks off in Settings.", yes: "Got it"}
 	if up.Newer != "" && up.CanUpdate {
-		m.yes, m.no, m.onYes = "Update now", "Later", func() { u.Push(&updateScreen{}) }
+		m.yes, m.no, m.onYes = "Update now", "Later", u.updateNow
 	}
 	u.modal = m
 }

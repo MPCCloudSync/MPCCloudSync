@@ -15,7 +15,7 @@ func TestWatchRemoved(t *testing.T) {
 	gone := make(chan struct{})
 	go watchRemoved(exe, 20*time.Millisecond, gone)
 
-	for i := 0; i < 10; i++ { // updates, as install.sh does them: write .new, rename over
+	for i := 0; i < 10; i++ { // updates, as launch.sh does them: write .new, rename over
 		os.WriteFile(exe+".new", []byte("v2"), 0o755)
 		os.Rename(exe+".new", exe)
 		time.Sleep(15 * time.Millisecond)

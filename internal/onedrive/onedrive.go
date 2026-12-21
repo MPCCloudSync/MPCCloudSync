@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"mpccloudsync.com/cloudsync/internal/cloud"
+	"mpccloudsync.com/cloudsync/internal/netclient"
 	"mpccloudsync.com/cloudsync/internal/qxhash"
 )
 
@@ -59,20 +60,14 @@ func (c *Client) api() *http.Client {
 	if c.HTTP != nil {
 		return c.HTTP
 	}
-	return &http.Client{Timeout: 60 * time.Second}
+	return netclient.API(60 * time.Second)
 }
 
 func (c *Client) bulk() *http.Client {
 	if c.Bulk != nil {
 		return c.Bulk
 	}
-	return &http.Client{Transport: &http.Transport{
-		Proxy:                 http.ProxyFromEnvironment,
-		DialContext:           (&net.Dialer{Timeout: 20 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
-		TLSHandshakeTimeout:   20 * time.Second,
-		ResponseHeaderTimeout: 60 * time.Second,
-		IdleConnTimeout:       90 * time.Second,
-	}}
+	return netclient.Bulk()
 }
 
 func (c *Client) sleep(ctx context.Context, d time.Duration) error {

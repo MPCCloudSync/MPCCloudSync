@@ -6,7 +6,6 @@ import (
 	"context"
 	"crypto/sha1"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -101,6 +100,7 @@ type App struct {
 	activity    []vault.Event
 	actSaved    time.Time // when the history was last saved
 	actDirty    bool      // and it has changed since
+	priv        privateState
 	busy        string
 	busyDone    float64
 	fuseErr     string
@@ -132,9 +132,7 @@ func New(opt Options) (*App, error) {
 	if a.cfg.DeviceName == "" {
 		a.cfg.DeviceName = device.Name()
 	}
-	if loadJSON(a.activityFile(), &a.activity) == nil && len(a.activity) > KeepActivity {
-		a.activity = a.activity[len(a.activity)-KeepActivity:]
-	}
+	a.loadActivityFromDrive()
 	if opt.Version != "" && a.cfg.LastVersion != opt.Version {
 		if a.cfg.LastVersion != "" || len(a.cfg.Roots) > 0 {
 			a.updatedFrom = a.cfg.LastVersion // an update
@@ -177,7 +175,7 @@ func (a *App) authFor(provider string) *msauth.Config {
 		}
 		c := msauth.Google(id, secret, msauth.GoogleScopes)
 		if a.opt.GoogleAuth != "" {
-			c.DeviceURL, c.TokenURL = a.opt.GoogleAuth+"/device/code", a.opt.GoogleAuth+"/token"
+			c.DeviceURL, c.TokenURL, c.RevokeURL = a.opt.GoogleAuth+"/device/code", a.opt.GoogleAuth+"/token", a.opt.GoogleAuth+"/revoke"
 		}
 		return c
 	}
@@ -207,24 +205,19 @@ func (a *App) newProvider(provider string, src *msauth.Source) cloud.Provider {
 // KeepActivity is how many history entries are kept (all folders together), across restarts and updates.
 const KeepActivity = 2000
 
-func (a *App) activityFile() string { return filepath.Join(a.opt.Dir, "activity.json") }
-
-// saveActivity writes the history now. It's kept in a file so a restart or an update doesn't empty it.
+// saveActivity writes the history now, sealed on the drive for cloud files (private.go), so a restart or an update
+// doesn't empty it. While the drive is out it stays in memory and is saved once the drive is back.
 func (a *App) saveActivity() {
+	a.loadActivityFromDrive()
 	a.mu.Lock()
 	ev := append([]vault.Event(nil), a.activity...)
 	a.actSaved, a.actDirty = time.Now(), false
 	a.mu.Unlock()
-	b, err := json.Marshal(ev)
-	if err != nil {
-		return
+	if !a.sealActivity(ev) {
+		a.mu.Lock()
+		a.actDirty = true
+		a.mu.Unlock()
 	}
-	tmp := a.activityFile() + ".new"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		a.logf("saving the history: %v", err)
-		return
-	}
-	os.Rename(tmp, a.activityFile())
 }
 
 func (a *App) emit(e vault.Event) {
@@ -234,7 +227,9 @@ func (a *App) emit(e vault.Event) {
 		a.activity = append([]vault.Event(nil), a.activity[len(a.activity)-KeepActivity:]...)
 	}
 	a.actDirty = true
-	due := time.Since(a.actSaved) > 5*time.Second // at most one save every few seconds, however busy; Stop saves the rest
+	// at most one save every 15 seconds, however busy, to spare the card's flash: Stop saves the rest, so only a power
+	// cut loses anything, and then at most about 15 seconds of entries
+	due := time.Since(a.actSaved) > 15*time.Second
 	a.mu.Unlock()
 	if due {
 		a.saveActivity()
@@ -261,7 +256,13 @@ func (a *App) Start(ctx context.Context) error {
 			a.logf("account %s: %v", f, err)
 			continue
 		}
-		a.addAccount(af)
+		ready := a.withToken(&af)
+		ac := a.addAccount(af)
+		if !ready {
+			a.mu.Lock()
+			ac.state, ac.detail = "nodrive", "Connect the drive for cloud files"
+			a.mu.Unlock()
+		}
 	}
 	a.mu.Lock()
 	specs := append([]vault.Spec(nil), a.cfg.Roots...)
@@ -272,7 +273,9 @@ func (a *App) Start(ctx context.Context) error {
 		}
 	}
 	for _, ac := range a.accountList() {
-		a.runAccount(ac)
+		if !a.accountWaiting(ac.file.ID) { // the others start when the drive with their sign-in is back
+			a.runAccount(ac)
+		}
 	}
 	if !a.opt.NoMount {
 		go a.watchMPC(ctx)
@@ -341,7 +344,7 @@ func (a *App) addAccount(af AccountFile) *account {
 		ac.file.Token = t
 		f := ac.file
 		a.mu.Unlock()
-		if err := saveJSON(a.accountFile(f.ID), f, 0o600); err != nil {
+		if err := a.saveAccount(f); err != nil {
 			a.logf("saving tokens: %v", err)
 		}
 	})
@@ -461,7 +464,7 @@ func (a *App) pollAccount(ctx context.Context, ac *account) error {
 		ac.file.Cursor = c
 		f := ac.file
 		a.mu.Unlock()
-		saveJSON(a.accountFile(f.ID), f, 0o600)
+		a.saveAccountMeta(f)
 	}
 	if cursor == "" {
 		c, err := ac.prov.LatestCursor(ctx)
@@ -574,6 +577,13 @@ func (a *App) watchDrives(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+		}
+		a.retryPrivate() // sign-ins and the history on the drive for cloud files, if it's back
+		a.mu.Lock()
+		late := a.actDirty && time.Since(a.actSaved) > 15*time.Second // entries left unsaved when things went quiet
+		a.mu.Unlock()
+		if late {
+			a.saveActivity()
 		}
 		a.mu.Lock()
 		var ready []vault.Spec
@@ -689,6 +699,7 @@ func (a *App) mount(rt *rootRT) {
 		rt.mountErr = "can't make " + dir + ": " + err.Error()
 		return
 	}
+	a.dropOldNote(dir, s)
 	// Anything MPC saved into the folder while it wasn't mounted goes into the root first.
 	if n, err := a.takeStray(rt.r, dir); err != nil {
 		rt.mountErr = err.Error()

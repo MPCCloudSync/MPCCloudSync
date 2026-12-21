@@ -1,5 +1,5 @@
-// Package web serves the phone page: the same screen as the MENU tile, as a live picture you can tap, on the MPC's
-// network address. It is the way in when the tile can't be shown (a firmware the tile shim doesn't know yet).
+// Package web serves the screens as a live picture you can tap, on a network address. Only the demo build (--demo)
+// uses it.
 package web
 
 import (

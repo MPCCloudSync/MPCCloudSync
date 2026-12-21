@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 )
 
@@ -92,13 +93,22 @@ func isSystemMount(dir string) bool {
 	return (strings.HasPrefix(base, "az01-") || strings.HasPrefix(base, "acvs-")) && !strings.HasPrefix(base, "az01-internal")
 }
 
-// DrivesHook replaces Drives in tests and screenshots.
-var DrivesHook func() []Drive
+var drivesHook atomic.Pointer[func() []Drive]
+
+// SetDrivesHook replaces Drives in tests and screenshots, until it's set to nil. An app that is still stopping may be
+// calling Drives at that moment, so the change is atomic.
+func SetDrivesHook(f func() []Drive) {
+	if f == nil {
+		drivesHook.Store(nil)
+		return
+	}
+	drivesHook.Store(&f)
+}
 
 // Drives lists the drives MPC shows: removable drives under /media, the internal storage and (Gen2) the internal NVMe.
 func Drives() []Drive {
-	if DrivesHook != nil {
-		return DrivesHook()
+	if f := drivesHook.Load(); f != nil {
+		return (*f)()
 	}
 	ms, err := Mounts("self")
 	if err != nil {

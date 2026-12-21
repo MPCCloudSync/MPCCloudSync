@@ -6,8 +6,10 @@ remains readable. Open questions go at the end until they're settled.
 
 ## Product and scope
 
-- **An add-in with a tile in Menu, not a VST plugin.** Cloud Sync is a service that runs alongside MPC and appears as
-  a Cloud Sync tile in the Menu. A plugin lives on a track, which is the wrong place for storage. (Nov 2026)
+- **A service with a tile in the mode menu, not a VST plugin.** Cloud Sync is a service that runs alongside MPC and
+  has a Cloud Sync tile in the mode menu. A plugin lives on a track, which is the wrong place for storage. MPC also
+  loads a plugin only when someone picks it, so a plugin can't start syncing at power-on (mpc-sdk
+  `features/code/plugins/docs/host-behaviour.md`). (Nov 2026; the tile is a launcher since Dec 2026, see below)
 - **Sign in with a QR code.** The MPC screen is too small for typing passwords, so sign-in uses the device-code flow:
   scan a QR code with a phone and finish there. (Nov 2026)
 - **OneDrive first, then Google Drive.** OneDrive works with personal and work or school accounts, and the user can
@@ -40,8 +42,15 @@ remains readable. Open questions go at the end until they're settled.
 - **The name is "MPC Cloud Sync".** The tile says "Cloud Sync". File, repo and code names use `MPCCloudSync`, with no
   spaces in URLs. (Dec 2026)
 
+- **Ask first only when something is lost or stops.** Uninstalling, stopping a folder and signing out of an account that
+  has folders ask first. Free up space now, Update now, and signing out of an account without folders don't: nothing
+  is lost, and each can be undone or simply done again. (Dec 2026)
+
 ## Updates, stats and removal
 
+- **The list left in a folder that stops syncing is for the MPC only.** It names the files that stayed in the cloud. When
+  the folder syncs with the same place again, it's deleted first, and a Backup Folder never copies it. A file of that
+  name that isn't Cloud Sync's list isn't deleted. (Dec 2026)
 - **An update check at startup, on by default.** It can be turned off in Settings. (Dec 2026)
 - **Install counts only.** Cloud Sync sends a random install ID, its version and the processor type, nothing else.
   (Dec 2026)
@@ -51,15 +60,20 @@ remains readable. Open questions go at the end until they're settled.
 
 ## Install
 
-- **One install command:** `wget -qO- mpccloudsync.com/i | sh`. It picks the build for the MPC and checks its
-  SHA-256 checksum. The MPC must be online; there is no offline install, because Cloud Sync needs the internet
-  anyway. (Dec 2026)
-- **No dependency on open-mpc's Plugin Manager or Addin Restore.** open-mpc's projects were a reference, not a
-  requirement. The docs don't mention either. Whether second-generation MPCs need something to load add-ins after a
-  restart is untested. (Dec 2026)
-- **Third-party code is used under its license and credited.** The tile code comes from open-mpc/plugin-manager and
-  the installer scripts from open-mpc/mpc-vst-plugins, both MIT. NOTICE.md credits them, and from 1.2.19 every
-  release zip has `THIRD-PARTY-LICENSES.txt` with each license and copyright notice in full. (Dec 2026)
+- **One install command:** `wget -qO- mpccloudsync.com/i | sh`. It checks the zip's SHA-256 checksum, puts the
+  Cloud Sync tile in `MPC Documents/Launchers` and runs it once. The MPC must be online; there is no offline install,
+  because Cloud Sync needs the internet anyway. Copying the tile's folder to `Launchers` on a USB drive or SD card and
+  tapping it works too. (Dec 2026)
+- **No dependency on open-mpc.** open-mpc's projects were a reference, not a requirement. Up to 1.2.18 the tile code
+  came from open-mpc/plugin-manager and the installer scripts from open-mpc/mpc-vst-plugins. From 1.3.0 neither is
+  used: the tile is an MPC launcher, and the tile's own `launch.sh` installs Cloud Sync. (Dec 2026)
+- **Third-party code is used under its license and credited.** NOTICE.md credits it, and every release zip has
+  `THIRD-PARTY-LICENSES.txt` with each license and copyright notice in full. (Dec 2026)
+- **Updates don't restart MPC.** Only the service restarts. MPC restarted before because the old tile
+  code was loaded into MPC. (Dec 2026)
+- **Dead connections close after 30 seconds without an answer** (`internal/netclient`, TCP_USER_TIMEOUT). Without it,
+  requests kept using a connection from the MPC's old address until the kernel gave up on it, about 15 minutes later.
+  Every client that talks to a cloud comes from this package. (Dec 2026)
 
 ## Identity, hosting and accounts
 
@@ -74,6 +88,11 @@ remains readable. Open questions go at the end until they're settled.
   CHANGELOG.md, stripped of personal details and old URLs. The old repo is deleted once everything has moved.
   (Dec 2026)
 - **Secrets are never committed.** The Google client secret is added at build time only. (Dec 2026)
+- **GitHub Actions makes the release builds.** The Google client ID and secret are the repository's Actions secrets, so
+  they aren't on anyone's computer. A build starts only when a `build-<version>` tag is pushed, never for a pull request.
+  It runs all the tests on Linux and makes a draft release, which someone tries on an MPC and then publishes. The secret
+  can still be read from the finished program, as in any app that runs on people's own devices. What protects files is
+  each account's token, which stays on the MPC. (Dec 2026)
 
 ## MPC 3.11 and the official SDK
 
@@ -81,13 +100,75 @@ remains readable. Open questions go at the end until they're settled.
   ([inmusic-software/mpc-sdk](https://github.com/inmusic-software/mpc-sdk), `features/code/launchers`). Cloud Sync
   moves to them instead of the tile code that hooks into MPC, which stops working with every new MPC build. The
   installer is rebuilt around this. (Dec 2026)
+- **No firmware check.** Up to 1.2.18, Cloud Sync refused any MPC build its tile code didn't know. Launchers are an
+  official feature, so 1.3.0 checks only that its program runs on the MPC. It needs MPC 3.11 or later, with
+  **Enable Enhancements** on (mpc-sdk `features/code/launchers/docs/enabling.md`). (Dec 2026)
+- **Syncing runs in its own systemd service, installed and repaired by the tile.** `mpccloudsync.service` is wanted by
+  `multi-user.target`, so it starts at power-on, and `Restart=always` restarts it if it stops. It doesn't depend on
+  MPC, so it keeps running when MPC restarts. It stops only when Cloud Sync is uninstalled. The SDK gives launchers
+  no start-up hook: they run only when tapped (mpc-sdk `features/code/launchers/docs/launching.md`), so the tap
+  installs the service and systemd starts it from then on. Each tap runs `launch.sh` as root in its own unit. It
+  takes a lock, because every tap starts a new copy. Then it copies the program into `/data/mpc-addins/mpccloudsync`
+  when it's missing, damaged (SHA-256) or older than the tile's copy, puts the unit file back when it's missing or
+  different, and starts the service. Sign-ins and settings are never touched. What it did goes to `launcher.log`
+  there, because a launcher has no screen. (Dec 2026)
+- **The unit file is in `/usr/lib/systemd/system`, not `/etc/systemd/system`.** On the MPC, `/etc` is an overlay kept
+  on `/data`, and it's mounted after systemd has read its unit files. A unit there isn't loaded at power-on. This is
+  what stopped 1.2.18 after the 3.11 update: its startup file in `/etc` was still there, but systemd hadn't loaded it.
+  The system files are read-only, so the tile makes them writable only while it writes the unit and its
+  `multi-user.target.wants` link, then makes them read-only again. A firmware update replaces the system files and
+  removes the unit. The program and settings on `/data` remain, so one tap on the tile puts the unit back. If the
+  system files can't be made writable, the tap starts syncing anyway until the next restart, and says so. (Dec 2026)
+- **One zip for both builds of MPC.** `launcher.json` names `launch32.sh` (`file32`) and `launch64.sh` (`file64`), and
+  each runs `launch.sh` with its chip, armv7 or aarch64 (mpc-sdk `features/code/launchers/docs/launcher-format.md`).
+  Update now and the install command use the same zip. (Dec 2026)
+- **The build needs only Go.** The C helper is built from `helper/nsmount.c` when the cross compilers are there, and
+  otherwise the copies in `helper/`, built from the same source, are used. The tile's icon is drawn by
+  `internal/glyph`, which has no Linux-only code. (Dec 2026)
+- **The tile shows Cloud Sync full-screen, and MPC closes meanwhile.** A launcher gets no screen inside MPC, and the
+  screens are the only way to sign in, add folders and uninstall. After installing or repairing, a tap from the mode
+  menu runs `mpccloudsync-screen`. It stops MPC (`sync; systemctl stop acvs`, as mpc-sdk
+  `features/code/launchers/docs/launching.md` describes), draws the service's page on the framebuffer, passes touches
+  from the touch screen, and starts MPC again. Unsaved work in MPC is lost, so the docs say to save first. The service
+  isn't affected: syncing carries on while the screens are shown and after. The screen host checks everything it needs
+  (the service answering, the framebuffer, the touch screen) before it stops MPC, and gives up without stopping it
+  otherwise. MPC is started again in every case: the home screen's back arrow, 10 minutes without a touch, Cloud
+  Sync being uninstalled, a signal or a crash, and `launch.sh` starts it if the screen host didn't. The install
+  command and Update now never show the screens. The framebuffer and touch screen aren't in the SDK; they're checked
+  only on a first-generation MPC One. (Dec 2026)
+- **The screens open and respond quickly.** When syncing runs and the installed build is this tile's, a tap opens the
+  screens at once; the files' checksums are checked after MPC is back. The service hands the screen host raw pixels
+  (`frame.raw`), because packing and unpacking a PNG for every touch was slow, and the host copies only what changed to
+  the panel. A touched control lights up on the last picture, before anything is drawn again. MPC takes several seconds
+  to start and that can't be shortened from outside, so "Returning to MPC..." shows until MPC draws. Nothing can be
+  shown between the tap on the tile and MPC closing: a launcher has no screen until then. (Dec 2026)
+- **MPC's graphics cache is cleared before MPC starts again.** Each time MPC starts, it writes about 160 MB of
+  graphics files under new names to `/var/tmp/filmstrips`, on `/data`. Akai's
+  `/usr/lib/tmpfiles.d/acvs-filmstrips.conf` empties the folder only at power-on, so each visit to Cloud Sync would
+  leave another 160 MB until then. While MPC is stopped, the screen host removes the old files, as a power-on would.
+  MPC doesn't keep them open, and the SDK doesn't mention them. (Dec 2026)
+- **Sign-ins and the sync history are sealed on the drive for cloud files, with a key kept on the MPC.** Everything
+  that runs code on an MPC runs as root (MPC, plugins, launchers, SSH), and root can read any file and any key on
+  the MPC, so no encryption with a key on the MPC keeps out a program running there. A key from the unit's serial
+  number was rejected: the serial is printed on the unit and has few possible values, so a lost card could be
+  opened by trying them. Instead the key is 32 random bytes in `token.key` in the service's folder, and the tokens
+  and the history are sealed with AES-256-GCM in `<drive>/.mpccloudsync/mpc-<key id>/` (`internal/tokenbox`,
+  `internal/app/private.go`). Neither half is useful alone: a lost card can't be read, an MPC given away without
+  its card has no sign-ins, another MPC can't open the card's files, and uninstalling deletes the key. Account names
+  and emails stay on the MPC, so the screens can show which account waits for the drive. While the drive is out,
+  accounts show "Drive not connected" and start when it's back. The history is kept in memory then, never on the
+  MPC, and merged into the drive's history when it's back; losing it doesn't matter. (Dec 2026)
+- **Signing out of Google, and uninstalling, revoke the sign-in at Google.** A copy of the tokens made earlier then
+  stops working too. Microsoft has no way to revoke one app's tokens (only to sign out everywhere), so the privacy
+  page links to Microsoft's app-access page. (Dec 2026)
+- **A test installer at mpccloudsync.com/ti.** `./build.sh --test` writes `docs/ti`, the same installer with the test
+  zip's checksum, downloading from the `test` pre-release on GitHub. The release installer and `latest.json` don't
+  change, so Update now never offers a test build. (Dec 2026)
 
 ## Open questions
 
-- **How Cloud Sync shows its screens under 3.11.** A launcher gets no screen inside MPC. The plan is for the tile to
-  stop MPC, show Cloud Sync full-screen, then start MPC again. This needs a check of the MPC's screen and touch
-  devices, and users must save first.
-- **How syncing starts at power-on.** Launchers run only when tapped. Options: a small startup service installed
-  with Cloud Sync, or a tap on the tile after each power-on.
+- **A switch to pause syncing.** The service stops only when Cloud Sync is uninstalled. A pause switch would need the
+  service to stay stopped across restarts until the user turns syncing back on.
+- **Second-generation MPCs.** The 64-bit build and its tile are untested on a device.
 - **Install counts form.** The Google Form for install counts still belongs to the old project Google account. It
   has to move to the project Gmail before that account is deleted.

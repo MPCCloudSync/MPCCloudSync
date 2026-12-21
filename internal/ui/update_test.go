@@ -17,6 +17,7 @@ import (
 
 	"mpccloudsync.com/cloudsync/internal/app"
 	"mpccloudsync.com/cloudsync/internal/device"
+	"mpccloudsync.com/cloudsync/internal/testdir"
 )
 
 // A newer version shows once, on the home screen, only while the page is on screen; Settings says so too.
@@ -25,13 +26,13 @@ func TestUpdateNotice(t *testing.T) {
 		w.Write([]byte(`{"version":"1.2.0","message":"Uploads resume after a power cut.","notices":[{"text":"1.0.x: if a cloud-backed folder shows as waiting, open Cloud Sync once.","before":"1.1.0"}]}`))
 	}))
 	defer srv.Close()
-	ssd := filepath.Join(t.TempDir(), "MPC-SSD")
+	ssd := filepath.Join(testdir.New(t), "MPC-SSD")
 	os.MkdirAll(ssd, 0o755)
-	device.DrivesHook = func() []device.Drive {
+	device.SetDrivesHook(func() []device.Drive {
 		return []device.Drive{{Path: ssd, Label: "MPC-SSD", FS: "exfat", Free: 4e11, Total: 5e11}}
-	}
-	defer func() { device.DrivesHook = nil }()
-	a, err := app.New(app.Options{Dir: t.TempDir(), ClientID: "t", NoMount: true, Logf: t.Logf, Version: "1.0.1",
+	})
+	defer func() { device.SetDrivesHook(nil) }()
+	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "t", NoMount: true, Logf: t.Logf, Version: "1.0.1",
 		UpdateURL: srv.URL, StatsURL: "-", UpdateFirst: time.Millisecond, MountRoot: func(string) string { return ssd }})
 	if err != nil {
 		t.Fatal(err)
@@ -87,12 +88,12 @@ func TestUpdateNotice(t *testing.T) {
 	}
 }
 
-// Update now: the notice offers it, the screen downloads and checks the new version, asks, then hands the install
-// off; with a new tile shim it warns that MPC restarts.
+// Update now: the notice offers it, one tap downloads and checks the new version, then hands the install
+// off to the Cloud Sync tile's launch.sh.
 func TestUpdateNowScreen(t *testing.T) {
 	var zb bytes.Buffer
 	z := zip.NewWriter(&zb)
-	for name, body := range map[string]string{"install.sh": "", "mpccloudsyncd": "#!/bin/sh\necho supported\n", "modeslot.so": "new shim"} {
+	for name, body := range map[string]string{"launcher.json": "{}", "launch.sh": "", "VERSION": "1.2.0\n", "armv7/mpccloudsyncd": "#!/bin/sh\necho 1.2.0\n"} {
 		w, _ := z.Create("MPCCloudSync-1.2.0/" + name)
 		w.Write([]byte(body))
 	}
@@ -109,17 +110,16 @@ func TestUpdateNowScreen(t *testing.T) {
 	}))
 	srvURL = srv.URL
 	defer srv.Close()
-	dir := t.TempDir()
-	os.WriteFile(filepath.Join(dir, "modeslot.so"), []byte("old shim"), 0o644)
+	dir := testdir.New(t)
 	ran := make(chan string, 1)
-	ssd := filepath.Join(t.TempDir(), "MPC-SSD")
+	ssd := filepath.Join(testdir.New(t), "MPC-SSD")
 	os.MkdirAll(ssd, 0o755)
-	device.DrivesHook = func() []device.Drive {
+	device.SetDrivesHook(func() []device.Drive {
 		return []device.Drive{{Path: ssd, Label: "MPC-SSD", FS: "exfat", Free: 4e11, Total: 5e11}}
-	}
-	defer func() { device.DrivesHook = nil }()
+	})
+	defer func() { device.SetDrivesHook(nil) }()
 	a, err := app.New(app.Options{Dir: dir, ClientID: "t", NoMount: true, Logf: t.Logf, Version: "1.1.0",
-		UpdateURL: srv.URL + "/latest.json", StatsURL: "-", UpdateFirst: time.Millisecond, UpdateTmp: t.TempDir(), Arch: "armv7",
+		UpdateURL: srv.URL + "/latest.json", StatsURL: "-", UpdateFirst: time.Millisecond, UpdateTmp: testdir.New(t), Arch: "armv7",
 		MountRoot: func(string) string { return ssd }, RunDetached: func(script string) error { ran <- script; return nil }})
 	if err != nil {
 		t.Fatal(err)
@@ -156,17 +156,10 @@ func TestUpdateNowScreen(t *testing.T) {
 			os.WriteFile(filepath.Join(s, name+".png"), b, 0o644)
 		}
 	}
-	shot("15-update-now")
-	tap(u, 80+150, 800-90) // Update now
-	waitUntil(t, "ready", func() bool { i := a.Snapshot().Update.Install; return i != nil && i.State == "ready" })
-	if !a.Snapshot().Update.Install.RestartsMPC {
-		t.Fatal("a new shim should restart MPC")
-	}
-	shot("16-update-ready")
-	tap(u, 80+150, 800-90) // Install
+	// one tap was enough: it downloads, checks and installs
 	select {
 	case s := <-ran:
-		if b, _ := os.ReadFile(s); !strings.Contains(string(b), "sh ./install.sh -y\n") {
+		if b, _ := os.ReadFile(s); !strings.Contains(string(b), "/launch.sh\" armv7\n") {
 			t.Fatalf("script:\n%s", b)
 		}
 	case <-time.After(10 * time.Second):

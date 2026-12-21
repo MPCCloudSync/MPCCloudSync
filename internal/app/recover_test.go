@@ -10,6 +10,7 @@ import (
 
 	"mpccloudsync.com/cloudsync/internal/device"
 	"mpccloudsync.com/cloudsync/internal/fakegdrive"
+	"mpccloudsync.com/cloudsync/internal/testdir"
 	"mpccloudsync.com/cloudsync/internal/vault"
 )
 
@@ -20,12 +21,12 @@ func TestRestartWithDamagedIndex(t *testing.T) {
 	gd := fakegdrive.New()
 	gd.Start()
 	defer gd.Close()
-	base := t.TempDir()
+	base := testdir.New(t)
 	dir := filepath.Join(base, "addin")
 	drive := filepath.Join(base, "SDCARD")
 	os.MkdirAll(drive, 0o755)
-	device.DrivesHook = func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} }
-	defer func() { device.DrivesHook = nil }()
+	device.SetDrivesHook(func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} })
+	defer func() { device.SetDrivesHook(nil) }()
 	start := func() (*App, context.CancelFunc) {
 		a, err := New(Options{Dir: dir, ClientID: "ms", GoogleID: "g", GoogleSecret: "gs", GoogleAuth: gd.URL(), GoogleAPI: gd.URL(),
 			PollEvery: 100 * time.Millisecond, Logf: t.Logf, MountRoot: func(string) string { return drive }})
@@ -120,11 +121,11 @@ func TestStopLeavingFilesInTheCloud(t *testing.T) {
 	gd := fakegdrive.New()
 	gd.Start()
 	defer gd.Close()
-	base := t.TempDir()
+	base := testdir.New(t)
 	drive := filepath.Join(base, "SDCARD")
 	os.MkdirAll(drive, 0o755)
-	device.DrivesHook = func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} }
-	defer func() { device.DrivesHook = nil }()
+	device.SetDrivesHook(func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} })
+	defer func() { device.SetDrivesHook(nil) }()
 	a, err := New(Options{Dir: filepath.Join(base, "addin"), ClientID: "ms", GoogleID: "g", GoogleSecret: "gs", GoogleAuth: gd.URL(),
 		GoogleAPI: gd.URL(), PollEvery: 100 * time.Millisecond, Logf: t.Logf, MountRoot: func(string) string { return drive }})
 	if err != nil {

@@ -1,0 +1,18 @@
+# MPC Cloud Sync's sync service. The Cloud Sync tile (launch.sh) puts this file in /usr/lib/systemd/system, with a
+# link in multi-user.target.wants, and puts it back after a firmware update removes it. It isn't in /etc/systemd/system
+# because systemd reads its unit files before /etc (an overlay kept on /data) is mounted, so a unit there doesn't start
+# at power-on.
+[Unit]
+Description=MPC Cloud Sync
+RequiresMountsFor=/data/mpc-addins/mpccloudsync
+# Uninstalled (the program is gone): stay stopped rather than fail and restart forever.
+ConditionPathExists=/data/mpc-addins/mpccloudsync/mpccloudsyncd
+
+[Service]
+ExecStart=/data/mpc-addins/mpccloudsync/mpccloudsyncd --dir /data/mpc-addins/mpccloudsync
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

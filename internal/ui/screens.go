@@ -46,8 +46,13 @@ func (h *homeScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapsho
 		cc.TextIn(image.Rect(r.Min.X+84, r.Min.Y+48, r.Max.X-16, r.Min.Y+76), a.Email, 20, false, cDim)
 		st, col := accountState(a)
 		cc.Circle(r.Min.X+92, r.Min.Y+98, 6, col)
-		cc.TextIn(image.Rect(r.Min.X+106, r.Min.Y+84, r.Max.X-150, r.Min.Y+112), st, 20, true, cDim)
-		if a.Total > 0 {
+		// the storage used sits right of the status; without the drive it isn't known, and the status has the whole line
+		used, stRight := a.Total > 0 && a.State != "nodrive", r.Max.X-16
+		if used {
+			stRight = r.Max.X - 150
+		}
+		cc.TextIn(image.Rect(r.Min.X+106, r.Min.Y+84, stRight, r.Min.Y+112), st, 20, true, cDim)
+		if used {
 			bar := image.Rect(r.Max.X-140, r.Min.Y+94, r.Max.X-20, r.Min.Y+104)
 			progressBar(cc, bar, float64(a.Used)/float64(a.Total), cDim)
 			cc.TextRight(image.Rect(r.Max.X-200, r.Min.Y+104, r.Max.X-20, r.Min.Y+128), formatBytes(a.Used)+" of "+formatBytes(a.Total), 16, false, cFaint)
@@ -125,9 +130,12 @@ func (h *homeScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapsho
 }
 
 // folderStats is a folder card's bar and its words: how many files are on the MPC (Cloud Sync Folder) or backed up
-// (Backup Folder).
+// (Backup Folder). While the folder's drive is out nothing is known about its files, so there is no bar.
 func folderStats(rv app.RootView) (float64, string) {
 	st := rv.Status
+	if st.State == "waiting" {
+		return 0, ""
+	}
 	if st.Files == 0 {
 		return 0, "No files yet"
 	}
@@ -208,6 +216,8 @@ func kindIcon(c *Canvas, cx, cy int, k string) {
 
 func accountState(a app.AccountView) (string, color.Color) {
 	switch a.State {
+	case "nodrive":
+		return "Drive not connected", cWarn
 	case "ok":
 		return "Connected", cGood
 	case "offline":
@@ -542,8 +552,9 @@ func (a *accountScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snap
 		u.button(c, image.Rect(28, body.Max.Y-100, 28+bw, body.Max.Y-28), "Sign in again", true, func() { u.Push(&signInScreen{provider: acc.Provider}) })
 	}
 	id := a.id
-	hasBacked := false
+	hasBacked, hasAny := false, false
 	for _, r := range s.Roots {
+		hasAny = hasAny || r.Account == id
 		hasBacked = hasBacked || r.Account == id && r.Kind != string(vault.KindBackup)
 	}
 	u.button(c, image.Rect(u.w-28-bw, body.Max.Y-100, u.w-28, body.Max.Y-28), "Sign out", false, func() {
@@ -551,10 +562,15 @@ func (a *accountScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snap
 			u.Push(&stopScreen{account: id, label: acc.Label})
 			return
 		}
-		u.Confirm("Sign out of "+acc.Label+"?", "Its folders are removed from the MPC's Browser. Nothing is deleted from "+providerName(acc.Provider)+".", "Sign out", true, func() {
+		out := func() {
 			u.Do(func() error { return u.App.RemoveAccount(id, false) }, "Signed out.")
 			u.Home()
-		})
+		}
+		if !hasAny { // nothing stops, and signing in again brings it back
+			out()
+			return
+		}
+		u.Confirm("Sign out of "+acc.Label+"?", "Its Backup Folders are no longer copied. The files on the MPC and in "+providerName(acc.Provider)+" remain.", "Sign out", true, out)
 	})
 }
 
@@ -565,6 +581,16 @@ type driveScreen struct {
 }
 
 func (d *driveScreen) Title() string { return "Choose a drive for cloud files" }
+
+// Back: the first time, there's no home screen behind this one yet (it would ask for the drive again), so with the
+// screens shown by the tile, the back arrow returns to MPC.
+func (d *driveScreen) Back(u *UI) bool {
+	if d.firstRun && u.canExit {
+		u.exitToMPC()
+		return true
+	}
+	return false
+}
 
 func (d *driveScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapshot) {
 	y := c.Paragraph(28, body.Min.Y+50, u.w-56, "Cloud Sync keeps files you open from the cloud on this drive, and a folder named Cloud appears on it in the Browser. Only SD cards and USB drives are supported, not the MPC's internal drive. You can change this later only if you have no folders that started in the cloud.", 24, false, cDim, 34)
@@ -1020,6 +1046,11 @@ func (f *folderScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snaps
 		line("In the Browser", rv.Where, 2)
 	}
 	line("In the cloud", strings.TrimPrefix(strings.ReplaceAll(rv.RemotePath, "/", " › "), " › "), 2) // the account is in the line above
+	// with the drive out its counts aren't known
+	if st.State == "waiting" {
+		c.ParagraphMax(r.Min.X+32, y+10, full, "Syncing continues when you connect the drive.", 22, false, cDim, 30, 3)
+		limit = 0 // line draws nothing from here on
+	}
 	line("Files", commas(st.Files)+" in "+formatBytes(st.AllBytes), 1)
 	line("Waiting", commas(st.Pending), 1)
 	if st.Left > 0 { // tap it for the list, to sync any of them again
@@ -1133,9 +1164,7 @@ func (f *folderScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snaps
 			})
 		ay += 108
 		u.button(c, image.Rect(x0, ay, x1, ay+72), "Free up space now", false, func() {
-			u.Confirm("Free up space now?", "Every file in "+rv.Label+" that's safely in the cloud is removed from the MPC. The files remain in the Browser and download when you open them.", "Free up", false, func() {
-				u.DoMsg(func() (string, error) { return "Freed up " + formatBytes(u.App.FreeUpNow(id)) + ".", nil })
-			})
+			u.DoMsg(func() (string, error) { return "Freed up " + formatBytes(u.App.FreeUpNow(id)) + ".", nil })
 		})
 		ay += 92
 	} else {
@@ -1225,7 +1254,7 @@ func (st *settingsScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sn
 	if upd.Newer != "" {
 		c.Text(r.Min.X+28, yy, "Update available: "+upd.Newer, 22, true, cAccent)
 		yy += 22
-		u.button(c, image.Rect(r.Min.X+28, yy, r.Min.X+28+240, yy+64), "Update now", true, func() { u.Push(&updateScreen{}) })
+		u.button(c, image.Rect(r.Min.X+28, yy, r.Min.X+28+240, yy+64), "Update now", true, u.updateNow)
 		yy += 64 + 40
 	} else if upd.On {
 		status := "Up to date"

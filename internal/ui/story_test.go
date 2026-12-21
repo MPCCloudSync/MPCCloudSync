@@ -12,6 +12,7 @@ import (
 	"mpccloudsync.com/cloudsync/internal/app"
 	"mpccloudsync.com/cloudsync/internal/device"
 	"mpccloudsync.com/cloudsync/internal/fakegraph"
+	"mpccloudsync.com/cloudsync/internal/testdir"
 	"mpccloudsync.com/cloudsync/internal/vault"
 )
 
@@ -49,14 +50,14 @@ func TestStory(t *testing.T) {
 	os.MkdirAll(filepath.Join(sd, "Expansions", "Lo-Fi Keys"), 0o755)
 	os.WriteFile(filepath.Join(sd, "Expansions", "Lo-Fi Keys", "Keys.xpm"), big(20000), 0o644)
 	os.MkdirAll(ssd, 0o755)
-	device.DrivesHook = func() []device.Drive {
+	device.SetDrivesHook(func() []device.Drive {
 		return []device.Drive{
 			{Path: ssd, Label: "MPC-SSD", FS: "exfat", Free: 412e9, Total: 480e9},
 			{Path: sd, Label: "SDCARD", FS: "exfat", Free: 58e9, Total: 64e9},
 			{Path: internal, Label: "Internal", FS: "ext4", Free: 9e9, Total: 16e9, Internal: true},
 		}
-	}
-	defer func() { device.DrivesHook = nil }()
+	})
+	defer func() { device.SetDrivesHook(nil) }()
 
 	fg := fakegraph.New()
 	fg.PendingPolls = 1000000
@@ -75,7 +76,7 @@ func TestStory(t *testing.T) {
 	fg.Mkdir("/Documents")
 	fg.Mkdir("/Pictures")
 
-	dir := filepath.Join(t.TempDir(), "addin")
+	dir := filepath.Join(testdir.New(t), "addin")
 	os.MkdirAll(dir, 0o755)
 	os.WriteFile(filepath.Join(dir, "config.json"), []byte(`{"device_name":"MPC Live III","free_up_days":30}`), 0o600)
 	mr := func(p string) string {

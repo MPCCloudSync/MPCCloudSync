@@ -12,6 +12,7 @@ import (
 	"mpccloudsync.com/cloudsync/internal/app"
 	"mpccloudsync.com/cloudsync/internal/device"
 	"mpccloudsync.com/cloudsync/internal/fakegraph"
+	"mpccloudsync.com/cloudsync/internal/testdir"
 	"mpccloudsync.com/cloudsync/internal/vault"
 )
 
@@ -20,12 +21,12 @@ func TestProblemsScreen(t *testing.T) {
 	fg := fakegraph.New()
 	fg.Start()
 	defer fg.Close()
-	drive := t.TempDir()
-	device.DrivesHook = func() []device.Drive {
+	drive := testdir.New(t)
+	device.SetDrivesHook(func() []device.Drive {
 		return []device.Drive{{Path: drive, Label: "SD", FS: "exfat", Free: 1e10, Total: 2e10}}
-	}
-	defer func() { device.DrivesHook = nil }()
-	a, err := app.New(app.Options{Dir: t.TempDir(), ClientID: "c", Authority: fg.URL(), Graph: fg.URL() + "/v1.0", NoMount: true,
+	})
+	defer func() { device.SetDrivesHook(nil) }()
+	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "c", Authority: fg.URL(), Graph: fg.URL() + "/v1.0", NoMount: true,
 		PollEvery: 100 * time.Millisecond, Logf: t.Logf, StatsURL: "-", MountRoot: func(string) string { return drive }})
 	if err != nil {
 		t.Fatal(err)
@@ -126,12 +127,12 @@ func TestSyncNowJustSyncs(t *testing.T) {
 	fg := fakegraph.New()
 	fg.Start()
 	defer fg.Close()
-	drive := t.TempDir()
-	device.DrivesHook = func() []device.Drive {
+	drive := testdir.New(t)
+	device.SetDrivesHook(func() []device.Drive {
 		return []device.Drive{{Path: drive, Label: "SD", FS: "exfat", Free: 1e10, Total: 2e10}}
-	}
-	defer func() { device.DrivesHook = nil }()
-	a, err := app.New(app.Options{Dir: t.TempDir(), ClientID: "c", Authority: fg.URL(), Graph: fg.URL() + "/v1.0", NoMount: true,
+	})
+	defer func() { device.SetDrivesHook(nil) }()
+	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "c", Authority: fg.URL(), Graph: fg.URL() + "/v1.0", NoMount: true,
 		PollEvery: time.Hour, Logf: t.Logf, StatsURL: "-", MountRoot: func(string) string { return drive }})
 	if err != nil {
 		t.Fatal(err)
@@ -161,7 +162,10 @@ func TestSyncNowJustSyncs(t *testing.T) {
 	u.mu.Lock()
 	screens := len(u.stack)
 	u.mu.Unlock()
-	tap(u, 668+150, 80+24+36) // Sync now
+	// Sync now, looked at before anything is drawn again: a quick pass is over by then, and drawing clears syncAt
+	u.Render()
+	u.Touch("down", 668+150, 80+24+36)
+	u.Touch("up", 668+150, 80+24+36)
 	u.mu.Lock()
 	syncing := !u.top().(*folderScreen).syncAt.IsZero()
 	u.mu.Unlock()
