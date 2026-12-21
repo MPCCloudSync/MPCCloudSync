@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -14,7 +15,7 @@ import (
 )
 
 // NoteName is the file left in a cloud-backed folder, when it's released, listing what stayed in the cloud.
-const NoteName = "In the cloud only - MPC Cloud Sync.txt"
+const NoteName = vault.NoteName
 
 // RescueDir is where a released cloud folder's changes that never reached the cloud are put, under the drive.
 const RescueDir = "MPC Cloud Sync - not uploaded"
@@ -148,6 +149,32 @@ func (a *App) cloudWhere(s vault.Spec) string {
 		}
 	}
 	return strings.Join(parts, " › ")
+}
+
+// noteFor starts the list; dropOldNote knows the file by it.
+const noteFor = "\" no longer syncs with MPC Cloud Sync. It's a plain folder again"
+
+// dropOldNote removes the list left in dir when it stopped syncing, now that it syncs with that same place in the cloud
+// again: every file it names is back. A file that isn't Cloud Sync's list, or is about another place, is left alone.
+func (a *App) dropOldNote(dir string, s vault.Spec) {
+	p := filepath.Join(dir, NoteName)
+	fi, err := os.Lstat(p)
+	if err != nil || !fi.Mode().IsRegular() {
+		return
+	}
+	f, err := os.Open(p)
+	if err != nil {
+		return
+	}
+	head, _ := io.ReadAll(io.LimitReader(f, 4096))
+	f.Close()
+	first, rest, _ := strings.Cut(string(head), "\n")
+	if !strings.HasPrefix(first, "\"") || !strings.Contains(first, noteFor) || !strings.Contains(rest, "\n    "+a.cloudWhere(s)+"\n") {
+		return
+	}
+	if err := os.Remove(p); err != nil {
+		a.logf("removing the old list %s: %v", p, err)
+	}
 }
 
 func cloudNote(label, where string, files []vault.CloudFile) string {

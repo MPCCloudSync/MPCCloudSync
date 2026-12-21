@@ -699,6 +699,7 @@ func (a *App) mount(rt *rootRT) {
 		rt.mountErr = "can't make " + dir + ": " + err.Error()
 		return
 	}
+	a.dropOldNote(dir, s)
 	// Anything MPC saved into the folder while it wasn't mounted goes into the root first.
 	if n, err := a.takeStray(rt.r, dir); err != nil {
 		rt.mountErr = err.Error()

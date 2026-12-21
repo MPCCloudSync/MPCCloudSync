@@ -11,8 +11,15 @@ import (
 	"github.com/fsnotify/fsnotify"
 )
 
-// skipName: files never synced (hidden files, editor and OS litter, our own store).
+// NoteName is Cloud Sync's own list, left in a folder that stopped syncing, of the files that stayed in the cloud. It's for
+// whoever opens that folder on the MPC, so it's never backed up.
+const NoteName = "In the cloud only - MPC Cloud Sync.txt"
+
+// skipName: files never synced (hidden files, editor and OS litter, our own store and list).
 func skipName(name string) bool {
+	if name == NoteName {
+		return true
+	}
 	if strings.HasPrefix(name, ".") || strings.HasPrefix(name, "~$") {
 		return true
 	}

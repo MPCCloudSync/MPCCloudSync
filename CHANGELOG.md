@@ -11,6 +11,7 @@ MPC Cloud Sync now works with MPC 3.11 and later. Its tile in the mode menu is a
 - **Updates don't restart MPC.** **Update now** downloads, checks and installs the new version in one tap.
 - **Quicker screens:** Cloud Sync opens sooner, controls light up as soon as you touch them, and "Returning to MPC" shows while MPC starts.
 - **Fewer questions:** Free up space now, Update now, and signing out of an account that has no folders no longer ask first.
+- **The list of files that stayed in the cloud**, left in a folder that stopped syncing, no longer goes to the cloud when you add the folder again.
 - **Sign-ins are encrypted and kept on your drive for cloud files**, with the sync history. Only this MPC can read them, and only with that drive in it. Signing out of a Google account also ends the sign-in at Google, and so does uninstalling.
 - **Full-screen:** Tapping **Cloud Sync** shows its screens. MPC closes while they're shown, so save your project first. To return to MPC, tap the arrow at the top left of the home screen. Syncing carries on in the background.
 - **MPC 3.10.1 isn't supported** by this version. It has no launchers.

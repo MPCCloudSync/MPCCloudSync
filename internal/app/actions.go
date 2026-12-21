@@ -590,6 +590,7 @@ func (a *App) convert(id, acct, name, remote, local, mountRoot string) error {
 	if _, err := os.Stat(files); err == nil {
 		return errors.New("Cloud Sync's storage for this folder already exists at " + files + ".")
 	}
+	a.dropOldNote(local, spec)
 	if err := os.Rename(local, files); err != nil {
 		return fmt.Errorf("Couldn't move the folder. Close any project from it and try again. Details: %w", err)
 	}

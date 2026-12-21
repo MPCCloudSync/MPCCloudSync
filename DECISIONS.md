@@ -48,6 +48,9 @@ remains readable. Open questions go at the end until they're settled.
 
 ## Updates, stats and removal
 
+- **The list left in a folder that stops syncing is for the MPC only.** It names the files that stayed in the cloud. When
+  the folder syncs with the same place again, it's deleted first, and a Backup Folder never copies it. A file of that
+  name that isn't Cloud Sync's list isn't deleted. (Dec 2026)
 - **An update check at startup, on by default.** It can be turned off in Settings. (Dec 2026)
 - **Install counts only.** Cloud Sync sends a random install ID, its version and the processor type, nothing else.
   (Dec 2026)
