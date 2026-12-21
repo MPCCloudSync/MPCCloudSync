@@ -84,10 +84,10 @@ The unit file is in `/usr/lib/systemd/system`, not `/etc/systemd/system`, becaus
 ```
 MPCCLOUDSYNC_MS_CLIENT_ID=<Microsoft app id> \
 MPCCLOUDSYNC_GOOGLE_CLIENT_ID=<Google client id> MPCCLOUDSYNC_GOOGLE_CLIENT_SECRET=<Google client secret> \
-./build.sh 1.3.0
+./build.sh 1.3.1
 ```
 
-This command makes `dist/MPCCloudSync-1.3.0.zip`. Its one folder is the Cloud Sync tile for both builds of MPC: `armv7` for first-generation MPCs and the Force, and `aarch64` for second-generation MPCs, the MPC Live III and the MPC XL. It also writes `docs/get.sh`, the one-line installer with this zip's checksum, a copy at `docs/i`, the short address, and `docs/latest.json`. The build needs only Go. Go dependencies are vendored.
+This command makes `dist/MPCCloudSync-1.3.1.zip`. Its one folder is the Cloud Sync tile for both builds of MPC: `armv7` for first-generation MPCs and the Force, and `aarch64` for second-generation MPCs, the MPC Live III and the MPC XL. It also writes `docs/get.sh`, the one-line installer with this zip's checksum, a copy at `docs/i`, the short address, and `docs/latest.json`. The build needs only Go. Go dependencies are vendored.
 
 ## Tests
 
@@ -120,7 +120,7 @@ All tests run offline. They cover:
 ## Tested on hardware
 
 - **MPC One, first generation, MPC OS 3.10.1** Version 1.2.18: installation, QR code sign-in to OneDrive and Google Drive, OneDrive folders, and MPC folders on OneDrive.
-- **Not yet tested on a device** Version 1.3.0 and its tile, second-generation MPCs such as the Live III, the Force, and MPC folders on Google Drive. They pass the same tests in emulation.
+- **Not yet tested on a device** Second-generation MPCs, such as the Live III, and the Force. They pass the same tests in emulation.
 
 ## Limits
 

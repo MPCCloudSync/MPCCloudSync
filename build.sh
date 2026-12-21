@@ -12,7 +12,7 @@
 # built from the same source, are used. Go dependencies are vendored (vendor/), so no network is needed.
 set -eu
 cd "$(dirname "$0")"
-VERSION=${1:-1.3.0}
+VERSION=${1:-1.3.1}
 CLIENT_ID=${MPCCLOUDSYNC_MS_CLIENT_ID-9f63e653-16af-4d94-af00-cbf1e3802864}
 [ -n "$CLIENT_ID" ] || echo "note: no MPCCLOUDSYNC_MS_CLIENT_ID; put client_id in /data/mpc-addins/mpccloudsync/config.json on the MPC (SETUP.md)" >&2
 GOOGLE_ID=${MPCCLOUDSYNC_GOOGLE_CLIENT_ID-}

@@ -1,6 +1,6 @@
 # Builds a release: runs the tests, builds the zip, and attaches it to a draft release that only people with write
 # access can see. Nothing is public until someone publishes the draft.
-# It runs only when a build tag is pushed:   git tag build-1.3.0 && git push origin build-1.3.0
+# It runs only when a build tag is pushed:   git tag build-1.3.1 && git push origin build-1.3.1
 # The Google client ID and secret come from the repository's Actions secrets (SETUP.md).
 name: Release build
 
@@ -58,7 +58,7 @@ jobs:
       - name: Read the version from the tag
         run: |
           v=${GITHUB_REF_NAME#build-}
-          echo "$v" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' || { echo "::error::Name the tag build-<version>, such as build-1.3.0"; exit 1; }
+          echo "$v" | grep -Eqx '[0-9]+\.[0-9]+\.[0-9]+' || { echo "::error::Name the tag build-<version>, such as build-1.3.1"; exit 1; }
           echo "VERSION=$v" >> "$GITHUB_ENV"
       - name: Build
         env: # only this step gets them

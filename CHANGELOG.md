@@ -2,6 +2,12 @@
 
 What changed in each version of MPC Cloud Sync, newest first. To install or update, see the [setup guide](https://mpccloudsync.com/setup.html).
 
+## 1.3.1
+
+A small update.
+
+- **Install count:** The anonymous install count now goes to a form owned by the MPC Cloud Sync project. It still sends only a random install number, the version and the chip type. To turn it off, go to **Settings** and turn off **Check for updates**.
+
 ## 1.3.0
 
 MPC Cloud Sync now works with MPC 3.11 and later. Its tile in the mode menu is an MPC launcher, and syncing runs in its own system service.

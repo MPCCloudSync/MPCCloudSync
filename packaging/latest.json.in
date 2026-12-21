@@ -1,6 +1,6 @@
 {
   "version": "@VERSION@",
-  "message": "Cloud Sync is now a tile in the mode menu, for MPC 3.11 and later. Syncing runs in its own service: it starts at power-on, and one tap on Cloud Sync brings it back after a firmware update.",
+  "message": "A small update: the anonymous install count now goes to a form owned by the MPC Cloud Sync project. What it sends is the same. Cloud Sync needs MPC 3.11 or later.",
   "notices": [],
   "downloads": {
     "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v@VERSION@/MPCCloudSync-@VERSION@.zip", "sha256": "@SHA@"},

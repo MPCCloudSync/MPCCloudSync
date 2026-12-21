@@ -22,7 +22,7 @@ You need:
 MPCCLOUDSYNC_MS_CLIENT_ID=...          # default: the release registration above
 MPCCLOUDSYNC_GOOGLE_CLIENT_ID=... \
 MPCCLOUDSYNC_GOOGLE_CLIENT_SECRET=... \
-  ./build.sh 1.3.0
+  ./build.sh 1.3.1
 ```
 
 The build writes `dist/MPCCloudSync-<version>.zip`. Its one folder is the Cloud Sync tile, for first- and second-generation MPCs. To test the tile's install, repair and uninstall, enter `sh launcher/test.sh`. To run the other tests on Linux, enter `go test -race ./...`. The FUSE tests need root and `/dev/fuse`.
@@ -43,8 +43,8 @@ Release builds are made by GitHub Actions (`.github/workflows/release.yml`), so 
 2. Push a build tag on the commit to build:
 
    ```
-   git tag build-1.3.0
-   git push origin build-1.3.0
+   git tag build-1.3.1
+   git push origin build-1.3.1
    ```
 
 GitHub runs all the tests, including the FUSE tests, builds the zip, and attaches it to a draft release that only people with write access can see. Try the draft's zip on an MPC before you publish it. When you publish it, commit the files in the build's `website-files` artifact to `docs/` on `main`. They hold the zip's checksum for the installer and the update check.
