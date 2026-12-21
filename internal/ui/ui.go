@@ -76,6 +76,8 @@ type UI struct {
 	cond       *sync.Cond
 	shown      bool
 	canExit    bool // shown full-screen by mpccloudsync-screen, which hands the screen back to MPC when asked
+	hostAt     time.Time // when the page host last said it shows the page ("size" comes every 2 s)
+	watchedAt  time.Time // when a frame was last waited for (the demo's web page)
 	noted      bool // the update notice has been shown since the service started
 	toldUpdate bool // "updated to ..." has been said
 	lastOut    time.Time
@@ -182,6 +184,9 @@ func (u *UI) Touch(kind string, x, y int) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	p := image.Pt(x, y)
+	if kind != "leave" {
+		u.hostAt = time.Now()
+	}
 	switch kind {
 	case "size":
 		if x >= 320 && y >= 240 && x <= 4096 && y <= 4096 && (x != u.w || y != u.h) {
@@ -565,6 +570,7 @@ func (u *UI) Frame() ([]byte, int64) {
 func (u *UI) WaitFrame(v int64, timeout time.Duration) ([]byte, int64) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
+	u.watchedAt = time.Now()
 	deadline := time.Now().Add(timeout)
 	t := time.AfterFunc(timeout, func() { u.mu.Lock(); u.cond.Broadcast(); u.mu.Unlock() })
 	defer t.Stop()
@@ -574,7 +580,19 @@ func (u *UI) WaitFrame(v int64, timeout time.Duration) ([]byte, int64) {
 	return u.frame, u.version
 }
 
-// Run draws frames whenever something changes and writes them for the page host while the tile is shown.
+// watched says whether anyone sees the page: the page host shows it, or the demo's web page waits for frames. A host that
+// ended without saying "leave" (a crash) counts as gone after 10 s without its "size".
+func (u *UI) watched() bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.canExit && time.Since(u.hostAt) > 10*time.Second {
+		u.shown, u.canExit = false, false
+	}
+	return u.shown || time.Since(u.watchedAt) < 30*time.Second
+}
+
+// Run draws frames whenever something changes and writes them for the page host while the tile is shown. While nobody
+// sees the page, nothing is drawn after the first frame: drawing one every second took 14% of a core on an MPC One.
 func (u *UI) Run(pageDir string, stop <-chan struct{}) {
 	u.pageDir = pageDir
 	tick := time.NewTicker(time.Second)
@@ -587,6 +605,9 @@ func (u *UI) Run(pageDir string, stop <-chan struct{}) {
 		case <-u.redraw:
 		case <-u.App.Changed():
 		case <-tick.C:
+		}
+		if last != nil && !u.watched() {
+			continue
 		}
 		frame := u.Render()
 		u.mu.Lock()
