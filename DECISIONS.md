@@ -55,8 +55,8 @@ remains readable. Open questions go at the end until they're settled.
 - **Install counts only.** Cloud Sync sends a random install ID, its version and the processor type, nothing else.
   (Dec 2026)
 - **Install counts go to a Google Form owned by the project Gmail.** The form "MPC Cloud Sync installs" and its sheet
-  belong to mpccloudsync@gmail.com, and releases after 1.3.0 post to it. Older installs post to the old form, so the
-  old project Google account remains until most installs have updated. SETUP.md has the steps and the formulas for
+  belong to mpccloudsync@gmail.com, and 1.3.1 and later post to it. The old form went with the old project Google
+  account, so installs of 1.3.0 and earlier still sync but aren't counted. SETUP.md has the steps and the formulas for
   reading the counts. (Dec 2026)
 - **Uninstall is in the app.** Settings › Uninstall Cloud Sync. It never leaves files hidden: every folder becomes a
   plain folder first, after downloading files if the user chooses. Nothing is deleted from the cloud. The website
