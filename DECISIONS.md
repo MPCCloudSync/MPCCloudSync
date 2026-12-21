@@ -54,6 +54,10 @@ remains readable. Open questions go at the end until they're settled.
 - **An update check at startup, on by default.** It can be turned off in Settings. (Dec 2026)
 - **Install counts only.** Cloud Sync sends a random install ID, its version and the processor type, nothing else.
   (Dec 2026)
+- **Install counts go to a Google Form owned by the project Gmail.** The form "MPC Cloud Sync installs" and its sheet
+  belong to mpccloudsync@gmail.com, and releases after 1.3.0 post to it. Older installs post to the old form, so the
+  old project Google account remains until most installs have updated. SETUP.md has the steps and the formulas for
+  reading the counts. (Dec 2026)
 - **Uninstall is in the app.** Settings › Uninstall Cloud Sync. It never leaves files hidden: every folder becomes a
   plain folder first, after downloading files if the user chooses. Nothing is deleted from the cloud. The website
   documents no uninstall command. (Dec 2026)
@@ -170,5 +174,3 @@ remains readable. Open questions go at the end until they're settled.
 - **A switch to pause syncing.** The service stops only when Cloud Sync is uninstalled. A pause switch would need the
   service to stay stopped across restarts until the user turns syncing back on.
 - **Second-generation MPCs.** The 64-bit build and its tile are untested on a device.
-- **Install counts form.** The Google Form for install counts still belongs to the old project Google account. It
-  has to move to the project Gmail before that account is deleted.
