@@ -46,8 +46,13 @@ func (h *homeScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapsho
 		cc.TextIn(image.Rect(r.Min.X+84, r.Min.Y+48, r.Max.X-16, r.Min.Y+76), a.Email, 20, false, cDim)
 		st, col := accountState(a)
 		cc.Circle(r.Min.X+92, r.Min.Y+98, 6, col)
-		cc.TextIn(image.Rect(r.Min.X+106, r.Min.Y+84, r.Max.X-150, r.Min.Y+112), st, 20, true, cDim)
-		if a.Total > 0 {
+		// the storage used sits right of the status; without the drive it isn't known, and the status has the whole line
+		used, stRight := a.Total > 0 && a.State != "nodrive", r.Max.X-16
+		if used {
+			stRight = r.Max.X - 150
+		}
+		cc.TextIn(image.Rect(r.Min.X+106, r.Min.Y+84, stRight, r.Min.Y+112), st, 20, true, cDim)
+		if used {
 			bar := image.Rect(r.Max.X-140, r.Min.Y+94, r.Max.X-20, r.Min.Y+104)
 			progressBar(cc, bar, float64(a.Used)/float64(a.Total), cDim)
 			cc.TextRight(image.Rect(r.Max.X-200, r.Min.Y+104, r.Max.X-20, r.Min.Y+128), formatBytes(a.Used)+" of "+formatBytes(a.Total), 16, false, cFaint)
@@ -125,9 +130,12 @@ func (h *homeScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapsho
 }
 
 // folderStats is a folder card's bar and its words: how many files are on the MPC (Cloud Sync Folder) or backed up
-// (Backup Folder).
+// (Backup Folder). While the folder's drive is out nothing is known about its files, so there is no bar.
 func folderStats(rv app.RootView) (float64, string) {
 	st := rv.Status
+	if st.State == "waiting" {
+		return 0, ""
+	}
 	if st.Files == 0 {
 		return 0, "No files yet"
 	}
@@ -1038,6 +1046,11 @@ func (f *folderScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snaps
 		line("In the Browser", rv.Where, 2)
 	}
 	line("In the cloud", strings.TrimPrefix(strings.ReplaceAll(rv.RemotePath, "/", " › "), " › "), 2) // the account is in the line above
+	// with the drive out its counts aren't known
+	if st.State == "waiting" {
+		c.ParagraphMax(r.Min.X+32, y+10, full, "Syncing continues when you connect the drive.", 22, false, cDim, 30, 3)
+		limit = 0 // line draws nothing from here on
+	}
 	line("Files", commas(st.Files)+" in "+formatBytes(st.AllBytes), 1)
 	line("Waiting", commas(st.Pending), 1)
 	if st.Left > 0 { // tap it for the list, to sync any of them again
