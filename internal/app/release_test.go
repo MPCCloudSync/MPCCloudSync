@@ -30,8 +30,8 @@ func TestReleaseAll(t *testing.T) {
 	base := t.TempDir()
 	drive := filepath.Join(base, "drive")
 	os.MkdirAll(drive, 0o755)
-	device.DrivesHook = func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} }
-	defer func() { device.DrivesHook = nil }()
+	device.SetDrivesHook(func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} })
+	defer func() { device.SetDrivesHook(nil) }()
 	a, cancel := newApp(t, fg, filepath.Join(base, "addin"), drive)
 	defer cancel()
 	if err := a.SetStorageDrive(drive); err != nil {
@@ -180,8 +180,8 @@ func TestUninstallDownloadsThenRuns(t *testing.T) {
 	base := t.TempDir()
 	drive := filepath.Join(base, "drive")
 	os.MkdirAll(drive, 0o755)
-	device.DrivesHook = func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} }
-	defer func() { device.DrivesHook = nil }()
+	device.SetDrivesHook(func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} })
+	defer func() { device.SetDrivesHook(nil) }()
 	addin := filepath.Join(base, "addin")
 	a, cancel := newApp(t, fg, addin, drive)
 	defer func() { cancel(); a.Stop(); time.Sleep(300 * time.Millisecond) }()

@@ -99,14 +99,14 @@ func TestScreens(t *testing.T) {
 	os.WriteFile(filepath.Join(internal, "MPC Documents", "Projects", "Night Drive", "Night Drive.xpj"), []byte("p"), 0o644)
 	os.MkdirAll(filepath.Join(ssd, "Projects", "Beat Tape"), 0o755)
 	os.WriteFile(filepath.Join(ssd, "Projects", "Beat Tape", "Beat Tape.xpj"), []byte("p"), 0o644)
-	device.DrivesHook = func() []device.Drive {
+	device.SetDrivesHook(func() []device.Drive {
 		return []device.Drive{
 			{Path: ssd, Label: "MPC-SSD", FS: "exfat", Free: 412e9, Total: 480e9},
 			{Path: sd, Label: "SDCARD", FS: "exfat", Free: 58e9, Total: 64e9},
 			{Path: internal, Label: "Internal", FS: "ext4", Free: 9e9, Total: 16e9, Internal: true},
 		}
-	}
-	defer func() { device.DrivesHook = nil }()
+	})
+	defer func() { device.SetDrivesHook(nil) }()
 
 	fg := fakegraph.New()
 	fg.PendingPolls = 1000000 // approve by hand below

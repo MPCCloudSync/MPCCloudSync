@@ -27,10 +27,10 @@ func TestUpdateNotice(t *testing.T) {
 	defer srv.Close()
 	ssd := filepath.Join(t.TempDir(), "MPC-SSD")
 	os.MkdirAll(ssd, 0o755)
-	device.DrivesHook = func() []device.Drive {
+	device.SetDrivesHook(func() []device.Drive {
 		return []device.Drive{{Path: ssd, Label: "MPC-SSD", FS: "exfat", Free: 4e11, Total: 5e11}}
-	}
-	defer func() { device.DrivesHook = nil }()
+	})
+	defer func() { device.SetDrivesHook(nil) }()
 	a, err := app.New(app.Options{Dir: t.TempDir(), ClientID: "t", NoMount: true, Logf: t.Logf, Version: "1.0.1",
 		UpdateURL: srv.URL, StatsURL: "-", UpdateFirst: time.Millisecond, MountRoot: func(string) string { return ssd }})
 	if err != nil {
@@ -113,10 +113,10 @@ func TestUpdateNowScreen(t *testing.T) {
 	ran := make(chan string, 1)
 	ssd := filepath.Join(t.TempDir(), "MPC-SSD")
 	os.MkdirAll(ssd, 0o755)
-	device.DrivesHook = func() []device.Drive {
+	device.SetDrivesHook(func() []device.Drive {
 		return []device.Drive{{Path: ssd, Label: "MPC-SSD", FS: "exfat", Free: 4e11, Total: 5e11}}
-	}
-	defer func() { device.DrivesHook = nil }()
+	})
+	defer func() { device.SetDrivesHook(nil) }()
 	a, err := app.New(app.Options{Dir: dir, ClientID: "t", NoMount: true, Logf: t.Logf, Version: "1.1.0",
 		UpdateURL: srv.URL + "/latest.json", StatsURL: "-", UpdateFirst: time.Millisecond, UpdateTmp: t.TempDir(), Arch: "armv7",
 		MountRoot: func(string) string { return ssd }, RunDetached: func(script string) error { ran <- script; return nil }})

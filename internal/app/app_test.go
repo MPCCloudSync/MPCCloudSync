@@ -61,8 +61,8 @@ func TestAppEndToEnd(t *testing.T) {
 	dir := filepath.Join(base, "addin")
 	drive := filepath.Join(base, "drive") // one "drive": cache, Cloud folder and the working folder
 	os.MkdirAll(drive, 0o755)
-	device.DrivesHook = func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} }
-	defer func() { device.DrivesHook = nil }()
+	device.SetDrivesHook(func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} })
+	defer func() { device.SetDrivesHook(nil) }()
 
 	a, cancel := newApp(t, fg, dir, drive)
 	if s := a.Snapshot(); !s.NeedsStorage || !s.ClientIDSet {
@@ -239,10 +239,10 @@ func TestInternalDriveRefused(t *testing.T) {
 	for _, d := range []string{filepath.Join(internal, "MPC Documents", "Projects"), filepath.Join(card, "Projects")} {
 		os.MkdirAll(d, 0o755)
 	}
-	device.DrivesHook = func() []device.Drive {
+	device.SetDrivesHook(func() []device.Drive {
 		return []device.Drive{{Path: card, Label: "SDCARD", FS: "exfat"}, {Path: internal, Label: "Internal", FS: "ext4", Internal: true}}
-	}
-	defer func() { device.DrivesHook = nil }()
+	})
+	defer func() { device.SetDrivesHook(nil) }()
 	mr := func(p string) string {
 		for _, d := range []string{internal, card} {
 			if p == d || strings.HasPrefix(p, d+"/") {
@@ -320,8 +320,8 @@ func TestGoogleDrive(t *testing.T) {
 	dir := filepath.Join(base, "addin")
 	drive := filepath.Join(base, "SDCARD")
 	os.MkdirAll(drive, 0o755)
-	device.DrivesHook = func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} }
-	defer func() { device.DrivesHook = nil }()
+	device.SetDrivesHook(func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} })
+	defer func() { device.SetDrivesHook(nil) }()
 	a, err := New(Options{Dir: dir, ClientID: "ms", GoogleID: "g", GoogleSecret: "gs", GoogleAuth: gd.URL(), GoogleAPI: gd.URL(),
 		PollEvery: 100 * time.Millisecond, Logf: t.Logf, MountRoot: func(string) string { return drive }})
 	if err != nil {
@@ -467,8 +467,8 @@ func TestOneDriveFoldersGoInDocuments(t *testing.T) {
 	fg.Start()
 	defer fg.Close()
 	drive := t.TempDir()
-	device.DrivesHook = func() []device.Drive { return []device.Drive{{Path: drive, Label: "SD", FS: "exfat"}} }
-	defer func() { device.DrivesHook = nil }()
+	device.SetDrivesHook(func() []device.Drive { return []device.Drive{{Path: drive, Label: "SD", FS: "exfat"}} })
+	defer func() { device.SetDrivesHook(nil) }()
 	a, err := New(Options{Dir: t.TempDir(), ClientID: "c", Authority: fg.URL(), Graph: fg.URL() + "/v1.0", NoMount: true,
 		PollEvery: 100 * time.Millisecond, Logf: t.Logf, MountRoot: func(string) string { return drive }})
 	if err != nil {

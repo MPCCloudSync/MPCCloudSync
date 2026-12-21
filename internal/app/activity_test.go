@@ -18,8 +18,8 @@ func privateDrive(t *testing.T) (dir, drive string, opt Options) {
 	base := t.TempDir()
 	dir, drive = filepath.Join(base, "service"), filepath.Join(base, "SDCARD")
 	os.MkdirAll(drive, 0o755)
-	device.DrivesHook = func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} }
-	t.Cleanup(func() { device.DrivesHook = nil })
+	device.SetDrivesHook(func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} })
+	t.Cleanup(func() { device.SetDrivesHook(nil) })
 	return dir, drive, Options{Dir: dir, ClientID: "c", NoMount: true, MountRoot: func(string) string { return drive }}
 }
 

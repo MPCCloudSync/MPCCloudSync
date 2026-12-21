@@ -21,10 +21,10 @@ func TestProblemsScreen(t *testing.T) {
 	fg.Start()
 	defer fg.Close()
 	drive := t.TempDir()
-	device.DrivesHook = func() []device.Drive {
+	device.SetDrivesHook(func() []device.Drive {
 		return []device.Drive{{Path: drive, Label: "SD", FS: "exfat", Free: 1e10, Total: 2e10}}
-	}
-	defer func() { device.DrivesHook = nil }()
+	})
+	defer func() { device.SetDrivesHook(nil) }()
 	a, err := app.New(app.Options{Dir: t.TempDir(), ClientID: "c", Authority: fg.URL(), Graph: fg.URL() + "/v1.0", NoMount: true,
 		PollEvery: 100 * time.Millisecond, Logf: t.Logf, StatsURL: "-", MountRoot: func(string) string { return drive }})
 	if err != nil {
@@ -127,10 +127,10 @@ func TestSyncNowJustSyncs(t *testing.T) {
 	fg.Start()
 	defer fg.Close()
 	drive := t.TempDir()
-	device.DrivesHook = func() []device.Drive {
+	device.SetDrivesHook(func() []device.Drive {
 		return []device.Drive{{Path: drive, Label: "SD", FS: "exfat", Free: 1e10, Total: 2e10}}
-	}
-	defer func() { device.DrivesHook = nil }()
+	})
+	defer func() { device.SetDrivesHook(nil) }()
 	a, err := app.New(app.Options{Dir: t.TempDir(), ClientID: "c", Authority: fg.URL(), Graph: fg.URL() + "/v1.0", NoMount: true,
 		PollEvery: time.Hour, Logf: t.Logf, StatsURL: "-", MountRoot: func(string) string { return drive }})
 	if err != nil {
