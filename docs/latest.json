@@ -1,9 +1,9 @@
 {
-  "version": "1.2.18",
-  "message": "Sync history shows each file's cloud and folder, with filters. Tap changes waiting to see them and why. The history now remains after restarts and updates. There are now two folder types: Cloud Sync Folder (both ways) and Backup Folder (one way).",
+  "version": "1.3.0",
+  "message": "Cloud Sync is now a tile in the mode menu, for MPC 3.11 and later. Syncing runs in its own service: it starts at power-on, and one tap on Cloud Sync brings it back after a firmware update.",
   "notices": [],
   "downloads": {
-    "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.2.18/MPCCloudSync-1.2.18-mpc-armv7.zip", "sha256": "ae514549488195e33421a87dbca9964375dee832400943a61ad14912fd0630d2"},
-    "aarch64": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.2.18/MPCCloudSync-1.2.18-mpc-aarch64.zip", "sha256": "19ceb59be9506c33f97ca4f8392b27a7c47c3286a0c05a30519698e71c7f6b81"}
+    "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.3.0/MPCCloudSync-1.3.0.zip", "sha256": "75fa3f82317e9d23a417695f82481f76d1c5e5e9cc5a14505a423dc18b82c7be"},
+    "aarch64": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.3.0/MPCCloudSync-1.3.0.zip", "sha256": "75fa3f82317e9d23a417695f82481f76d1c5e5e9cc5a14505a423dc18b82c7be"}
   }
 }
