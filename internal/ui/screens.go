@@ -846,7 +846,7 @@ func syncCardText(days int) string {
 	if days == 0 {
 		free = "By default, files remain on the MPC and are never removed."
 	}
-	return "Syncs both ways. Changes on the MPC go to the cloud, and changes in the cloud come to the MPC. " + free +
+	return "Syncs both ways, including files you delete. Changes on the MPC go to the cloud, and changes in the cloud come to the MPC. " + free +
 		" You can change this on the folder's screen. The folder remains in the same place in the Browser."
 }
 
@@ -938,7 +938,13 @@ func (w *workModeScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sna
 	case w.mode == "":
 		c.ParagraphMax(28, y, tw, "Choose the folder type.", 22, true, cWarn, 30, 2)
 	default:
-		ny := c.ParagraphMax(28, y, tw, "In the cloud: "+w.label+" › MPCCloudSync › "+s.DeviceName+" › "+filepath.Base(w.local), 22, false, cDim, 30, 2)
+		in := " › MPCCloudSync › "
+		for _, a := range s.Accounts {
+			if a.ID == w.acct && a.Provider == "onedrive" {
+				in = " › Documents" + in
+			}
+		}
+		ny := c.ParagraphMax(28, y, tw, "In the cloud: "+w.label+in+s.DeviceName+" › "+filepath.Base(w.local), 22, false, cDim, 30, 2)
 		if w.mode == vault.KindCloudBacked {
 			c.ParagraphMax(28, ny+8, tw, "Close any project from this folder first. Its files move to Cloud Sync's storage on the same drive, which takes only a moment.", 20, false, cWarn, 28, 3)
 		}

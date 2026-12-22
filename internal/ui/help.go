@@ -173,8 +173,8 @@ func (l *localBrowseScreen) Help() []helpTopic {
 func (w *workModeScreen) Help() []helpTopic {
 	return []helpTopic{
 		{"Sync to", "The account the folder syncs to. Every OneDrive and Google Drive account you've signed in to is listed. When there's more than one, choose the one you want. With more than three, tap the row to see the full list."},
-		{"Cloud Sync Folder", "Syncs both ways. Changes on the MPC go to the cloud, and changes in the cloud come to the MPC. Files you haven't opened for a while are removed from the MPC after they're safely in the cloud, and download when you open them. The folder remains in the same place in the Browser."},
-		{"Backup Folder", "Copies one way. Each change on the MPC is copied to the cloud. Nothing on the MPC is removed, and changes made in the cloud don't come back to it."},
+		{"Cloud Sync Folder", "Syncs both ways, including files you delete. Changes on the MPC go to the cloud, and changes in the cloud come to the MPC. Files you haven't opened for a while are removed from the MPC after they're safely in the cloud, and download when you open them. The folder remains in the same place in the Browser."},
+		{"Backup Folder", "Copies one way. Each change on the MPC is copied to the cloud. Nothing on the MPC is removed, and changes made in the cloud don't come back to it. A file you delete on the MPC remains in the cloud, unless you turn on Delete from the cloud too."},
 		{"Where it's stored", "In the cloud, the folder is in MPCCloudSync › this MPC's name › the folder's name. In OneDrive, that's inside Documents. Each MPC has its own folder, so files from different MPCs never mix."},
 	}
 }

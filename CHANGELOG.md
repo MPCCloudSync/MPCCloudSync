@@ -9,6 +9,8 @@ The folder screen is easier to read.
 - **Full width:** A folder's name and paths use the whole width of the screen, so long ones are no longer cut off.
 - **Clearer counts:** **All files**, **On the MPC**, **In the cloud only** and **Waiting to sync** are cards, and each one says what it means.
 - **Upload progress** is at the top, beside the status.
+- **Deleting files:** When you choose a folder type, Cloud Sync says that a Cloud Sync Folder syncs the files you delete too. It always did.
+- **The OneDrive path** on that screen includes your Documents folder.
 
 ## 1.4.0
 

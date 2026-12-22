@@ -79,6 +79,18 @@ remains readable. Open questions go at the end until they're settled.
   requests kept using a connection from the MPC's old address until the kernel gave up on it, about 15 minutes later.
   Every client that talks to a cloud comes from this package. (Dec 2026)
 
+## Screens and website
+
+- **A folder's screen uses full-width bands:** the name, status and paths, then the counts as cards, the settings side by
+  side, and the actions along the bottom. Names and paths were cut off in a card half the screen wide. Each card says
+  in plain words what it counts, because "Files" and "Cloud only" weren't clear to someone new. (Dec 2026)
+- **The website's pictures are drawn by the app** (`TestSitePictures`), from made-up accounts, so they match it. After a
+  change to a screen: `SITE=docs/assets go test -run TestSitePictures ./internal/ui/`. `go run ./cmd/mksite` builds the
+  pages. (Dec 2026)
+- **Say what can surprise people about their files:** deleting syncs both ways in a Cloud Sync Folder, and the folder
+  looks empty when Cloud Sync isn't running, because its files are in `.mpccloudsync` on the drive. The website also
+  says what was tested, and that Akai doesn't test or support launchers. (Dec 2026)
+
 ## Identity, hosting and accounts
 
 - **Nothing personal in the project.** No joncas.net or joncas.me, and no personal name anywhere except the GitHub
