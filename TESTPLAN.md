@@ -80,7 +80,7 @@ Add `Cloud Sync test` as a Cloud Sync Folder. Run every test with OneDrive, and 
 | B8. Resolve all | Make three conflicts. Tap **Resolve all**, and choose one side. | Every file has the version you chose. Every other version remains. No conflicts are left. |
 | B9. Renamed in the cloud | Tap **Pause**. Add a new file on the MPC. In the cloud, rename a different file to the new file's name. Tap **Resume**. | The renamed file has the name. The MPC's new file is beside it as a conflict copy. Each file is listed once. |
 | B10. Free up and download | Tap **Free up space now**. Open a file. | The files remain in the Browser. The file downloads and opens. |
-| B11. Offline | Disconnect the MPC. Change a file, and then connect again. | The status shows **Offline**, files on the MPC open, and the change uploads after you connect. |
+| B11. Offline | Save a file and let it upload. Disconnect the MPC right away. Save the file again, and replace another file by deleting it and copying a new one to the same name. Open a file that's only in the cloud. Look at the home screen, and then connect again. | The status shows **Offline**. Files on the MPC open. The file that's only in the cloud gives an error within a minute. After you connect, both changes upload, and no file is missing on the MPC or in the cloud. |
 | B12. Add again | Tap **Stop syncing**. Change one file on the MPC. Add the folder again, to the same account. | The file you changed is a conflict, with both versions kept. The other files don't upload again and have no extra copies. |
 
 ## C. Backup Folder
@@ -100,7 +100,7 @@ Add `Cloud Sync test` as a Backup Folder. Run every test with OneDrive, and then
 | Test | Steps | Expected |
 | --- | --- | --- |
 | D1. A folder in the cloud, OneDrive only | Tap **+ Add folder** > **A folder in the cloud**, and choose a folder in OneDrive. | Every file is listed with its size. A file downloads when you open it. Google Drive accounts show **Not supported**. |
-| D2. A name OneDrive doesn't allow | Add a file with `?` in its name to a folder that syncs with OneDrive. The SD card has to allow the name. | The status shows a file that can't sync, with the reason. The file isn't renamed. The other files sync. |
+| D2. A name OneDrive doesn't allow | Add a file named `CON.wav` to a folder that syncs with OneDrive. (SD cards usually don't allow `?` in a name.) | The status shows a file that can't sync, with the reason. The file isn't renamed. The other files sync. |
 
 ## E. Uninstall and rescue
 
@@ -144,39 +144,55 @@ earlier draft, say so. Don't include addresses, account names, serial numbers or
 
 ### 1.4.5, December 22, 2026
 
-First-generation MPC One, MPC 3.11.0. This plan was written after the release, from the tests that were run. **No
-record** means that nobody wrote down a result for 1.4.5. Several of those tests passed on earlier versions.
+First-generation MPC One, MPC 3.11.0. This plan was written after the release. A2 to A4, B4, B10, B11, C2, C3 with
+OneDrive, D1, D2 and G4 ran on the released version, after it was public.
 
 | Test | OneDrive | Google Drive |
 | --- | --- | --- |
 | B1. First sync | Passed | Passed |
 | B2. Quick saves | Passed on an earlier draft | Passed |
 | B3. Delete right after an upload | Passed on an earlier draft | Passed |
-| B4. Change in the cloud | No record | No record |
+| B4. Change in the cloud | Passed | Passed |
 | B5. Conflict | Passed | Passed |
 | B6. Use the MPC's version | Passed | Passed |
 | B7. Use the cloud's version | Passed | Passed |
 | B8. Resolve all | Passed | Passed on an earlier draft |
 | B9. Renamed in the cloud | Passed | Passed on an earlier draft |
-| B10. Free up and download | No record | No record |
-| B11. Offline | No record | No record |
+| B10. Free up and download | Passed | Passed |
+| B11. Offline | **Failed** | **Failed** |
 | B12. Add again | Passed | Passed, without changing a file first |
 | C1. First backup | Passed | Passed |
-| C2. Delete on the MPC | No record | No record |
-| C3. Add again, no changes | No record | Passed |
+| C2. Delete on the MPC | Passed | Passed |
+| C3. Add again, no changes | Passed | Passed |
 | C4. Add again, one change | Passed | Passed on an earlier draft |
 | C5. Changed in the cloud, then saved | Passed | Passed |
 
 | Test | Result |
 | --- | --- |
 | A1. Update with the draft | Passed. The draft was copied to the MPC over the network, not from an SD card. |
-| A2 to A4 | No record |
-| D1 and D2 | No record |
+| A2. Ask before opening | Passed. Cloud Sync was opened by a script that does what the tile does. Nobody checked the sound. |
+| A3. Open and return | Passed, in the same way. The pads weren't played while the MPC was paused. |
+| A4. Restart | Passed, with a restart instead of the power switch. |
+| D1. A folder in the cloud | Passed |
+| D2. A name OneDrive doesn't allow | Passed, with `CON.wav` and a name that starts with a space |
 | E1 to E3 | Not run. 1.4.5 changed the rescue command, so run E3 for the next release. |
 | G1. Public download | Passed |
 | G2. Website | Passed |
 | G3. Update now | Not run |
-| G4. Install command | Not run. The script and the zip downloaded to the MPC, and the checksum matched. |
+| G4. Install command | Passed, over the installed 1.4.5 |
 
-Known and not fixed: If you change a Backup Folder to a Cloud Sync Folder while it has a conflict copy, a second,
+B11 found three problems in the released version. None is fixed yet:
+
+- **A file can be lost.** If a file is uploaded, and then deleted and written again under the same name before Cloud Sync
+  has read its own upload back from the cloud, the new file is matched with the old one in the cloud. The waiting delete
+  then removes it from the cloud, and after that from the MPC. With different contents, the new file remains, but only as
+  a conflict copy. It happened to three test files after the MPC was offline, with both clouds. The files were written
+  with the MPC's `cp` command, which deletes the old file first. How MPC itself replaces a file when it saves wasn't
+  checked. An automated test that isn't in the repository yet reproduces it with OneDrive.
+- **A file that's only in the cloud doesn't say that the MPC is offline.** Opening one was still waiting after three
+  minutes.
+- **The status doesn't show Offline.** After about a minute offline, the home screen still showed the accounts as
+  connected and the folders as syncing.
+
+Also known and not fixed: If you change a Backup Folder to a Cloud Sync Folder while it has a conflict copy, a second,
 identical copy is added.
