@@ -10,6 +10,7 @@ False conflicts in Google Drive, and files changed or renamed in the cloud.
 - Fixed: In a Backup Folder, if you changed a file in the cloud, the next change on the MPC could replace your version. Your version is now always kept, and the MPC's version is saved beside it.
 - Fixed: After that, each time you saved the file on the MPC, another copy with "MPC conflict" in its name was added in the cloud. There's now one copy, and it's updated.
 - Fixed: If you renamed a file in OneDrive or Google Drive to the name of a file that was waiting to upload from the MPC, the file you renamed could show up twice on the MPC. Deleting one of the two then deleted the file in the cloud. It now shows up once, and a folder that already has this problem is repaired when Cloud Sync starts.
+- Fixed: For up to a minute after Cloud Sync found a conflict, the version from OneDrive or Google Drive couldn't be opened on the MPC.
 - When every file of a Cloud Sync Folder is on the MPC, **Stop syncing** no longer asks what to do with files that are only in the cloud.
 - Fixed: "Google Drive's version becomes" was cut off when you resolved a conflict.
 - Fixed: After the rescue command, the note *Where your files are.txt* could remain on the drive and name a place that no longer exists. The encrypted sign-ins and sync history of the removed Cloud Sync could remain too. The command now removes them.

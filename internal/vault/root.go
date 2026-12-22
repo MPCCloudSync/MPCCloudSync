@@ -1663,11 +1663,15 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	defer r.setTransfer(rel, 0, -1, true)
 	prog := func(n int64) { r.setTransfer(rel, n, fi.Size(), true) }
 	it, err := p.Upload(ctx, parentRID, name, f, fi.Size(), fi.ModTime(), rid, etag, prog)
-	if errors.Is(err, cloud.ErrPrecondition) && rid != "" && remoteHash != "" {
-		// a cloud can give a file a new version without a new content, for example when it's shared or renamed there:
-		// that isn't a change by someone else
-		if now, ierr := p.Item(ctx, rid); ierr == nil && now.Hash == remoteHash && now.ETag != etag {
-			it, err = p.Upload(ctx, parentRID, name, f, fi.Size(), fi.ModTime(), rid, now.ETag, prog)
+	var theirs *cloud.Item // the cloud's file, when it isn't the one we knew
+	if errors.Is(err, cloud.ErrPrecondition) && rid != "" {
+		if now, ierr := p.Item(ctx, rid); ierr == nil {
+			theirs = &now
+			// a cloud can give a file a new version without a new content, for example when it's shared or renamed there:
+			// that isn't a change by someone else
+			if remoteHash != "" && now.Hash == remoteHash && now.ETag != etag {
+				it, err = p.Upload(ctx, parentRID, name, f, fi.Size(), fi.ModTime(), rid, now.ETag, prog)
+			}
 		}
 	}
 	switch {
@@ -1701,6 +1705,9 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 				r.splitConflictLocked(rel, e)
 				if ne := r.ix.get(rel); ne != nil {
 					ne.Stale = true
+					if theirs != nil { // so it opens before the change feed has it; until then its size was the MPC's
+						ne.ETag, ne.Hash, ne.Size, ne.MTime = theirs.ETag, theirs.Hash, theirs.Size, theirs.ModTime
+					}
 				}
 			}
 			r.markDirty()
