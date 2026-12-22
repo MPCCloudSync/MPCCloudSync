@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"mpccloudsync.com/cloudsync/internal/cloud"
 )
@@ -133,7 +134,7 @@ func TestBackupLateFeed(t *testing.T) {
 	}
 	g.change(r, "Song.xpj", "v2, longer")
 	g.sync(r)
-	r.ApplyChanges([]cloud.Item{old})
+	r.ApplyChanges([]cloud.Item{old}, time.Now())
 	g.change(r, "Song.xpj", "v3")
 	g.sync(r)
 	g.wantCloud("after a late feed", "v3")

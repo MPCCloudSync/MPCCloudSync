@@ -36,15 +36,20 @@ type Entry struct {
 	// After: the remote id of a file that has to be renamed in the cloud first, because this one takes its name (Resolve).
 	After string `json:"after,omitempty"`
 	// As is only for a Backup Folder: the file's name in the cloud, when a different version has its own name there (beside).
-	As  string `json:"as,omitempty"`
-	ino uint64
+	As string `json:"as,omitempty"`
+	// From, while Moved: the remote id of the folder that this is still in, in the cloud.
+	From string `json:"from,omitempty"`
+	ino  uint64
 }
 
 // Tombstone is a cloud item to delete.
 type Tombstone struct {
-	RID  string `json:"rid"`
-	ETag string `json:"etag,omitempty"`
-	Path string `json:"path"`
+	RID    string `json:"rid"`
+	ETag   string `json:"etag,omitempty"`
+	Hash   string `json:"hash,omitempty"` // the content that was deleted
+	Path   string `json:"path"`
+	Dir    bool   `json:"d,omitempty"`
+	Parent string `json:"parent,omitempty"` // the remote id of the folder it's in, in the cloud
 }
 
 // index holds the entries with lookups by remote id and by folder.

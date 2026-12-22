@@ -110,6 +110,17 @@ remains readable. Open questions go at the end until they're settled.
   before anything reads the cloud (`startRoot`). Up to 1.4.1 that was a race, and a file that lost it counted as in the
   cloud only, so opening it downloaded the cloud's version over it. Each start looks for such files (`ClaimUnseen`), and
   a download first gives an unknown file a name of its own (`setAside`). (Dec 2026)
+- **A file that was deleted on the MPC is never matched with a new one.** While a delete waits to be sent, whatever the
+  cloud still says about that item is ignored (`applyLocked`), and so are lists asked for before the delete was done
+  (`goneLocked`). Up to 1.4.5, a new file with the same name and content was taken for the deleted one, so the waiting
+  delete removed it too. If the item changed in the cloud, the delete finds out and the cloud's version comes back. A
+  delete is also dropped if something on the MPC is that very item. (Dec 2026)
+- **A folder is deleted in the cloud only after everything that was moved out of it has been moved there too**
+  (`nextTombLocked`). Deleting it first deleted those files. (Dec 2026)
+- **Offline is shown from what's known, not from what failed.** A request is tried again for up to several minutes, which is
+  right for syncing in the background, but too long for a status or for someone who opens a file. The status is
+  Offline as soon as the MPC has no network address, or when an account's cloud hasn't answered for 10 seconds
+  (`cloud.Link`). A download that MPC waits for gives up in seconds (`cloud.WithHurry`). (Dec 2026)
 - **Uninstalling needs every drive that has Cloud Sync Folders.** Without the drive, its files would remain in
   `.mpccloudsync` with nothing to show them. For a drive that's gone for good, the rescue command takes `lost`.
   (Dec 2026)

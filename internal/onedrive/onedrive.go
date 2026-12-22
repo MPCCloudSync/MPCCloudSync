@@ -40,6 +40,8 @@ type Client struct {
 	// Uploads keeps unfinished upload sessions so they carry on after a restart. Without it, an upload that doesn't
 	// finish is cancelled.
 	Uploads *cloud.Uploads
+	// Link, if set, is told whether requests are answered.
+	Link *cloud.Link
 	// Retries for throttling and server errors.
 	Retries int
 	Sleep   func(ctx context.Context, d time.Duration) error
@@ -175,6 +177,7 @@ func (c *Client) do(ctx context.Context, r request) (*http.Response, error) {
 		u = c.graph() + u
 	}
 	refreshed := false
+	began := time.Now()
 	for attempt := 0; ; attempt++ {
 		var body io.Reader
 		var bodyBytes []byte
@@ -218,6 +221,7 @@ func (c *Client) do(ctx context.Context, r request) (*http.Response, error) {
 				}
 				var ne net.Error
 				if errors.As(err, &ne) {
+					c.Link.Failed()
 					return nil, fmt.Errorf("%w: %v", cloud.ErrOffline, err)
 				}
 				return nil, fmt.Errorf("%w: %v", cloud.ErrAuth, err)
@@ -228,12 +232,13 @@ func (c *Client) do(ctx context.Context, r request) (*http.Response, error) {
 		if r.bulk {
 			cl = c.bulk()
 		}
-		resp, err := cl.Do(req)
+		resp, err := netclient.Do(cl, req, c.Link.AnswerWithin(ctx))
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
-			if attempt < retries {
+			c.Link.Failed()
+			if attempt < retries && c.Link.Retry(ctx, began) {
 				if e := c.sleep(ctx, backoff(attempt)); e != nil {
 					return nil, e
 				}
@@ -241,6 +246,7 @@ func (c *Client) do(ctx context.Context, r request) (*http.Response, error) {
 			}
 			return nil, fmt.Errorf("%w: %v", cloud.ErrOffline, err)
 		}
+		c.Link.Answered()
 		if resp.StatusCode < 300 || resp.StatusCode == http.StatusFound || resp.StatusCode == http.StatusNotModified {
 			return resp, nil
 		}

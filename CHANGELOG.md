@@ -2,6 +2,16 @@
 
 What changed in each version of MPC Cloud Sync, newest first. To install or update, see the [setup guide](https://mpccloudsync.com/setup.html).
 
+## 1.4.6
+
+An important fix for changes you make while the MPC is offline.
+
+- Fixed: If you deleted a file and saved a new one with the same name soon after an upload, Cloud Sync could delete the new file from the MPC and the cloud, or make a copy with "MPC conflict" in its name. This was most likely when the MPC was offline.
+- Fixed: If you moved files out of a folder and then deleted the folder while the MPC was offline, the files you moved could be deleted when the MPC connected again.
+- Fixed: Without internet, opening a file that's only in the cloud could wait for minutes. It now gives an error right away if the MPC isn't on a network, or in less than a minute if the network has no internet.
+- Fixed: The status could take several minutes to show **Offline**. It now shows it within seconds if the MPC isn't on a network, or within a minute or two if the network has no internet. When the connection returns, syncing continues sooner.
+- Fixed: If a file you deleted on the MPC was changed in OneDrive or Google Drive at the same time, the changed file could be missing on the MPC, though it was kept in the cloud.
+
 ## 1.4.5
 
 False conflicts in Google Drive, and files changed or renamed in the cloud.

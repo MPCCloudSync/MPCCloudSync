@@ -81,7 +81,8 @@ Add `Cloud Sync test` as a Cloud Sync Folder. Run every test with OneDrive, and 
 | B9. Renamed in the cloud | Tap **Pause**. Add a new file on the MPC. In the cloud, rename a different file to the new file's name. Tap **Resume**. | The renamed file has the name. The MPC's new file is beside it as a conflict copy. Each file is listed once. |
 | B10. Free up and download | Tap **Free up space now**. Open a file. | The files remain in the Browser. The file downloads and opens. |
 | B11. Offline | Save a file and let it upload. Disconnect the MPC right away. Save the file again, and replace another file by deleting it and copying a new one to the same name. Open a file that's only in the cloud. Look at the home screen, and then connect again. | The status shows **Offline**. Files on the MPC open. The file that's only in the cloud gives an error within a minute. After you connect, both changes upload, and no file is missing on the MPC or in the cloud. |
-| B12. Add again | Tap **Stop syncing**. Change one file on the MPC. Add the folder again, to the same account. | The file you changed is a conflict, with both versions kept. The other files don't upload again and have no extra copies. |
+| B12. Moved while offline | Disconnect the MPC. Move two files out of a folder to another one, one of them a file that's only in the cloud. Delete the folder they were in. Connect again. | Both files are in their new folder, on the MPC and in the cloud. The old folder is gone from both. |
+| B13. Add again | Tap **Stop syncing**. Change one file on the MPC. Add the folder again, to the same account. | The file you changed is a conflict, with both versions kept. The other files don't upload again and have no extra copies. |
 
 ## C. Backup Folder
 
@@ -160,7 +161,7 @@ OneDrive, D1, D2 and G4 ran on the released version, after it was public.
 | B9. Renamed in the cloud | Passed | Passed on an earlier draft |
 | B10. Free up and download | Passed | Passed |
 | B11. Offline | **Failed** | **Failed** |
-| B12. Add again | Passed | Passed, without changing a file first |
+| B13. Add again (B12 then) | Passed | Passed, without changing a file first |
 | C1. First backup | Passed | Passed |
 | C2. Delete on the MPC | Passed | Passed |
 | C3. Add again, no changes | Passed | Passed |
@@ -181,14 +182,14 @@ OneDrive, D1, D2 and G4 ran on the released version, after it was public.
 | G3. Update now | Not run |
 | G4. Install command | Passed, over the installed 1.4.5 |
 
-B11 found three problems in the released version. None is fixed yet:
+B11 found three problems in the released version. 1.4.6 fixes them:
 
 - **A file can be lost.** If a file is uploaded, and then deleted and written again under the same name before Cloud Sync
   has read its own upload back from the cloud, the new file is matched with the old one in the cloud. The waiting delete
   then removes it from the cloud, and after that from the MPC. With different contents, the new file remains, but only as
   a conflict copy. It happened to three test files after the MPC was offline, with both clouds. The files were written
   with the MPC's `cp` command, which deletes the old file first. How MPC itself replaces a file when it saves wasn't
-  checked. An automated test that isn't in the repository yet reproduces it with OneDrive.
+  checked. `TestReplacedWhileOffline` reproduces it with OneDrive.
 - **A file that's only in the cloud doesn't say that the MPC is offline.** Opening one was still waiting after three
   minutes.
 - **The status doesn't show Offline.** After about a minute offline, the home screen still showed the accounts as

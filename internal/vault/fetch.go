@@ -8,21 +8,27 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"sync/atomic"
 	"time"
 
 	"mpccloudsync.com/cloudsync/internal/cloud"
 )
 
 type fetchOp struct {
-	done chan struct{}
-	err  error
+	done  chan struct{}
+	err   error
+	hurry atomic.Bool // MPC is waiting for the file
 }
 
 // partialDir holds downloads in progress (resumable), beside the local copies so the final rename stays on one drive.
 func (r *Root) partialDir() string { return filepath.Join(r.Spec.StoreDir, "partial") }
 
-// Fetch makes sure the file at p is on the MPC, downloading it if needed. Callers that open the file call it first.
-func (r *Root) Fetch(ctx context.Context, p string) error {
+// Fetch makes sure the file at p is on the MPC, downloading it if needed.
+func (r *Root) Fetch(ctx context.Context, p string) error { return r.fetch(ctx, p, false) }
+
+// fetch is Fetch. hurry: MPC is opening the file and can't do anything else until it's here, so without internet, it
+// fails in seconds.
+func (r *Root) fetch(ctx context.Context, p string, hurry bool) error {
 	r.mu.Lock()
 	e := r.ix.get(p)
 	if e == nil {
@@ -33,7 +39,14 @@ func (r *Root) Fetch(ctx context.Context, p string) error {
 		r.mu.Unlock()
 		return nil
 	}
+	if r.env.Connected != nil && !r.env.Connected() {
+		r.mu.Unlock()
+		return fmt.Errorf("%w: the MPC isn't on a network", cloud.ErrOffline)
+	}
 	if op := r.fetching[e]; op != nil {
+		if hurry {
+			op.hurry.Store(true)
+		}
 		r.mu.Unlock()
 		select {
 		case <-op.done:
@@ -43,11 +56,12 @@ func (r *Root) Fetch(ctx context.Context, p string) error {
 		}
 	}
 	op := &fetchOp{done: make(chan struct{})}
+	op.hurry.Store(hurry)
 	r.fetching[e] = op
 	rid, size, hash, mtime := e.RID, e.Size, e.Hash, e.MTime
 	r.mu.Unlock()
 
-	op.err = r.download(ctx, p, e, rid, size, hash, mtime)
+	op.err = r.download(cloud.WithHurry(ctx, &op.hurry), p, e, rid, size, hash, mtime, &op.hurry)
 	r.mu.Lock()
 	delete(r.fetching, e)
 	r.mu.Unlock()
@@ -55,7 +69,7 @@ func (r *Root) Fetch(ctx context.Context, p string) error {
 	return op.err
 }
 
-func (r *Root) download(ctx context.Context, p string, e *Entry, rid string, size int64, hash string, mtime time.Time) error {
+func (r *Root) download(ctx context.Context, p string, e *Entry, rid string, size int64, hash string, mtime time.Time, hurry *atomic.Bool) error {
 	if rid == "" {
 		return fmt.Errorf("%s hasn't synced to the cloud yet.", p)
 	}
@@ -88,9 +102,13 @@ func (r *Root) download(ctx context.Context, p string, e *Entry, rid string, siz
 	defer r.setTransfer(p, 0, -1, false)
 	pw := &progressWriter{w: f, n: off, report: func(n int64) { r.setTransfer(p, n, size, false) }}
 	for attempt := 0; ; attempt++ {
+		before := pw.n
 		err = prov.Download(ctx, rid, pw.n, pw)
 		if err == nil || ctx.Err() != nil || attempt >= 3 || !cloud.Temporary(err) {
 			break
+		}
+		if hurry.Load() && pw.n == before || r.env.Connected != nil && !r.env.Connected() {
+			break // the next open carries on from here
 		}
 		select {
 		case <-ctx.Done():
