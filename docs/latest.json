@@ -1,9 +1,9 @@
 {
-  "version": "1.4.1",
-  "message": "The folder screen is easier to read. Names and paths are no longer cut off, and each count says what it means.",
+  "version": "1.4.2",
+  "message": "An important fix. Adding a folder that the cloud already has could lose your version of a file. Both versions are kept now.",
   "notices": [],
   "downloads": {
-    "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.1/MPCCloudSync-1.4.1.zip", "sha256": "2604010db67e2cad56e3d2bb074453583c7066dd2aeda5a19d23d7dcc9692c49"},
-    "aarch64": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.1/MPCCloudSync-1.4.1.zip", "sha256": "2604010db67e2cad56e3d2bb074453583c7066dd2aeda5a19d23d7dcc9692c49"}
+    "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.2/MPCCloudSync-1.4.2.zip", "sha256": "9246601fc29b6b7e1d445a0e47d65d9c2856fe8658e625a16b12f4207db4e05e"},
+    "aarch64": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.2/MPCCloudSync-1.4.2.zip", "sha256": "9246601fc29b6b7e1d445a0e47d65d9c2856fe8658e625a16b12f4207db4e05e"}
   }
 }
