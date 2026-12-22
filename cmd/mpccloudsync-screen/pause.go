@@ -125,6 +125,7 @@ func (p *pause) begin() (fb *framebuffer, err error) {
 	if out, err := systemctl("freeze", "acvs"); err != nil || !isFrozen(p.cgroup) {
 		return nil, fmt.Errorf("MPC didn't pause: %v %s", err, out)
 	}
+	silence()
 	// MPC may have changed pictures just before it paused, and the panel follows a moment later
 	p.s.close()
 	for i, was := 0, uint32(0); i < 20; i++ {

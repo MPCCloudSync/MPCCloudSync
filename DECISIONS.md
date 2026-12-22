@@ -148,6 +148,9 @@ remains readable. Open questions go at the end until they're settled.
     at once when it wakes. It's taken out just before, through MPC's own open connection (`notes.go`). Only the end of a
     note or pedal that was held since before gets through, so nothing keeps sounding. Pad hits come another way, and MPC
     doesn't record those.
+  - **Outside synths.** A paused MPC can't end a note it started on another instrument, so right after the pause each MIDI
+    output it uses gets "pedal up", "all notes off" and "all sound off" (`outputs.go`). MIDI clock stops with MPC, and
+    CV outputs keep their last value: nothing is done about those. Not checked with a real synth.
   - **No time limit.** The screens stay until you leave them, because watching a long sync is a reason to have them open.
     Only the question about saving gives up, after 30 seconds.
   - **MPC always wakes:** with the home screen's back arrow, when Cloud Sync is uninstalled, and on a
