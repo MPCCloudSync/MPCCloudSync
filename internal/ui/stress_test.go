@@ -50,13 +50,20 @@ func TestStress(t *testing.T) {
 		waiting = append(waiting, vault.WaitingChange{Path: "Projects/" + long + "/" + long + " " + strconv.Itoa(i) + ".wav", Kind: "upload", Size: 4e9,
 			Why: "Waiting for the files ahead of it.", Now: i == 0, Done: 1e9, Total: 4e9, Held: i == 1})
 	}
+	var confs []vault.Conflict
+	for i := 0; i < 60; i++ {
+		p := "Projects/" + strings.Repeat("Deep Folder/", 5) + long + " " + long + " " + strconv.Itoa(i)
+		confs = append(confs, vault.Conflict{Path: p + ".xpj", Copy: p + " (MPC conflict 2026-09-30 1246).xpj", MPCTime: time.Date(2025, 9, 30, 12, 46, 0, 0, time.Local),
+			CloudTime: time.Date(2025, 9, 30, 10, 59, 0, 0, time.Local), MPCSize: 1023e9, CloudSize: 1023e9,
+			IfMPC: p + " (OneDrive 2025-09-30 1059 12).xpj", IfCloud: p + " (MPC 2025-09-30 1246 12).xpj"})
+	}
 	root := func(id, kind, state string) app.RootView {
 		return app.RootView{ID: id, Kind: kind, Label: long, Account: "od-1", AccountLabel: accts[0].Label,
 			RemotePath: "/Documents/MPCCloudSync/MPC Live III Studio B Main Unit/" + long, Where: "MPC ONE SD › Projects › " + long,
-			FreeUpDays: -1, ProblemFiles: pf, LeftFiles: pf[:2],
+			FreeUpDays: -1, Conflicts: confs, ProblemFiles: pf, LeftFiles: pf[:2],
 			Status: vault.Status{State: state, Detail: "Can't find this folder in the cloud. Nothing was uploaded. Cloud Sync tries again in a minute, or tap Sync now.",
 				Tech:  "not found: HTTP 404 notFound: File not found: 0AH6OQbi0qhk5Uk9PVA. " + strings.Repeat("x", 120),
-				Files: 1234567, Folders: 4567, LocalFiles: 1234000, CloudOnly: 567, LocalBytes: 4e12, AllBytes: 5e12, Pending: 7948, Problems: 12345, Left: 9876,
+				Files: 1234567, Folders: 4567, LocalFiles: 1234000, CloudOnly: 567, LocalBytes: 4e12, AllBytes: 5e12, Pending: 7948, Problems: 12345, Left: 9876, Conflicts: 12345,
 				Transfers: tr, LastSync: time.Now().Add(-3 * time.Hour)}, Waiting: waiting}
 	}
 	roots := []app.RootView{
@@ -96,7 +103,10 @@ func TestStress(t *testing.T) {
 		{"workmode", &workModeScreen{local: "/media/SD/" + long, acct: "od-1", label: accts[0].Label}}, {"signin", &signInScreen{provider: "onedrive", started: true}},
 		{"provider", &providerScreen{}}, {"add-cloud", &cloudAccountScreen{}}, {"workmode-new", &workModeScreen{local: "/media/SD/" + long}},
 		{"add", &addFolderScreen{}}, {"pick", &accountPickScreen{title: "Sync " + long + " to", then: func(string, string) {}}},
-		{"stop-account", &stopScreen{account: "od-1", label: accts[0].Label}}, {"uninstall", &uninstallScreen{measured: true, plan: plan, download: map[string]bool{"r1": true}}}, {"waiting", &activityScreen{filter: "waiting"}}, {"update", &updateScreen{}}, {"days", &daysScreen{title: "Free up after for " + long, cur: 3650, allowDefault: true}},
+		{"stop-account", &stopScreen{account: "od-1", label: accts[0].Label}}, {"uninstall", &uninstallScreen{measured: true, plan: plan, download: map[string]bool{"r1": true}}}, {"waiting", &activityScreen{filter: "waiting"}}, {"folder-ok", &folderScreen{id: "r7"}},
+		{"conflicts", &activityScreen{filter: "conflicts"}}, {"resolve", &resolveScreen{root: "r7", copy: confs[1].Copy}}, {"resolve-cloud", &resolveScreen{root: "r7", copy: confs[1].Copy, cloud: true}},
+		{"resolve-busy", &resolveScreen{root: "r7", copy: confs[1].Copy, busy: true}}, {"resolved", &resolveScreen{root: "r7", copy: "gone"}}, {"resolve-all", &resolveAllScreen{}}, {"resolve-all-cloud", &resolveAllScreen{root: "r1", cloud: true}},
+		{"update", &updateScreen{}}, {"days", &daysScreen{title: "Free up after for " + long, cur: 3650, allowDefault: true}},
 	}
 	shots = append(shots, struct {
 		name string

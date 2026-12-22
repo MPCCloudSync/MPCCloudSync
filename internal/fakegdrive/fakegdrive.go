@@ -515,6 +515,10 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request, id string) {
 		if t, ok := meta["trashed"].(bool); ok {
 			n.trashed = t
 		}
+		n.modified = time.Now()
+		if t, err := time.Parse(time.RFC3339Nano, fmt.Sprint(meta["modifiedTime"])); err == nil {
+			n.modified = t
+		}
 		s.touch(n)
 		writeJSON(w, 200, n.json())
 	default:

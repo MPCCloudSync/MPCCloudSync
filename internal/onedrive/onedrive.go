@@ -777,6 +777,14 @@ func (c *Client) Move(ctx context.Context, id, newParentID, newName, ifMatch str
 	if newParentID != "" {
 		body["parentReference"] = map[string]any{"id": newParentID}
 	}
+	// OneDrive sets a file's modified date to now when it's renamed, unless the date comes with the new name
+	cur, err := c.Item(ctx, id)
+	if err != nil {
+		return cloud.Item{}, err
+	}
+	if !cur.Folder && !cur.ModTime.IsZero() {
+		body["fileSystemInfo"] = fsInfo(cur.ModTime)
+	}
 	h := map[string]string{}
 	if ifMatch != "" {
 		h["If-Match"] = ifMatch

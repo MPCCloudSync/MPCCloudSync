@@ -139,15 +139,18 @@
   <li>You add a folder that the cloud already has, for example after you reinstall Cloud Sync, and a file in it is different.</li>
 </ul>
 <p>The cloud's version keeps the name. The MPC's version is saved beside it as <i>name (MPC conflict date time)</i>, for example <i>Beat (MPC conflict 2026-12-22 0017).xpj</i>, and it uploads too. Files that are the same in both places remain one file.</p>
-<p>To see each conflict, go to <b>Recent activity</b>. Decide which version to keep. Then delete the other one, or save it with a new name.</p>
-<div class="note"><b>For an MPC project,</b> the version you use needs the original name. The MPC looks for a project's samples in a folder with the same name as the project, so a copy with a new name opens without its samples. To use the MPC's version:
+<img class="shot" loading="lazy" width="1280" height="800" src="assets/shots/conflict.png" alt="Choosing between two versions of a project">
+<p>To choose the version you want to use:</p>
 <ol>
-  <li>On a computer, open the project's folder in OneDrive or Google Drive.</li>
-  <li>Rename the cloud's version, for example from <i>Beat.xpj</i> to <i>Beat (cloud).xpj</i>.</li>
-  <li>Rename the MPC's version from <i>Beat (MPC conflict 2026-12-22 0017).xpj</i> to <i>Beat.xpj</i>.</li>
+  <li>On the home screen, tap <b>conflicts to resolve</b> at the top. You can also tap it on a folder, to see only that folder's conflicts.</li>
+  <li>Tap <b>Resolve</b> beside a file. The screen shows the date, time and size of both versions. The MPC's version is already chosen.</li>
+  <li>If you want the cloud's version, tap it.</li>
+  <li>Check <b>What happens</b>, which shows the new name of each version. Then tap <b>Use the MPC's version</b>, or the same button for the cloud.</li>
 </ol>
-Don't rename or delete the folder <i>Beat_[ProjectData]</i>. It has the samples for both versions.</div>
-
+<p>The version you choose gets the file's name, on the MPC and in the cloud. The other one remains in the same folder with a name that says where it came from, for example <i>Beat (OneDrive 2026-12-21 2019).xpj</i>. Delete it when you don't need it.</p>
+<p>To choose once for every file, tap <b>Resolve all</b> above the list. If a file has more than one copy from the MPC, the newest one is used.</p>
+<p>You can also resolve a conflict without internet. The names in the cloud change when the MPC is connected again.</p>
+<div class="note"><b>For an MPC project,</b> the version with the project's own name opens with its samples. The other one opens without them, because the MPC looks for a project's samples in a folder with the same name as the project. Don't rename or delete that folder, for example <i>Beat_[ProjectData]</i>. Each file is a conflict of its own, so if a project's samples also changed in both places, choose those too.</div>
 
 <h2 id="trouble">Troubleshooting</h2>
 <h3>Cloud Sync isn't in the menu</h3>

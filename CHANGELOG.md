@@ -2,6 +2,17 @@
 
 What changed in each version of MPC Cloud Sync, newest first. To install or update, see the [setup guide](https://mpccloudsync.com/setup.html).
 
+## 1.4.3
+
+Choose which version to use when a file changed on the MPC and in the cloud.
+
+- **Conflicts to resolve:** The home screen and each folder show how many files have two versions. Tap to see them.
+- **This version or that one:** For each file, Cloud Sync shows the date, time and size of both versions, and what each one will be named. The MPC's version is chosen to begin with. The version you choose gets the file's name, on the MPC and in the cloud, so a project opens with its samples.
+- **Nothing is deleted:** The other version remains in the same folder, with a name that says where it came from.
+- **Resolve all:** Choose once for every file.
+- **Conflicts have their own filter** in **Recent activity** and **Sync history**, separate from **Problems**.
+- Fixed: When you renamed or moved a file on the MPC, its modified date in OneDrive changed to the time of the rename. It now keeps its date.
+
 ## 1.4.2
 
 An important fix. Install it before you add a folder that's already in the cloud, for example after you reinstall Cloud Sync.

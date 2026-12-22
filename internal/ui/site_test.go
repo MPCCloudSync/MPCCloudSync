@@ -66,6 +66,13 @@ func TestSitePictures(t *testing.T) {
 		u.mu.Unlock()
 		save("shots/"+p.name+".png", b)
 	}
+	cs := conflictSnapshot()
+	u.mu.Lock()
+	u.Home()
+	u.Push(&resolveScreen{root: "p", copy: cs.Roots[0].Conflicts[0].Copy})
+	b := bytes.Clone(u.renderLocked(&cs))
+	u.mu.Unlock()
+	save("shots/conflict.png", b)
 	c := newCanvas(u.w, u.h)
 	c.Fill(image.Rect(0, 0, u.w, u.h), cBG)
 	u.mu.Lock()
