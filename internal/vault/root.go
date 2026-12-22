@@ -1038,18 +1038,23 @@ func (r *Root) hashFile(file string) string {
 		return ""
 	}
 	defer f.Close()
+	h, err := r.hashOf(f)
+	if err != nil {
+		return ""
+	}
+	return h
+}
+
+// hashOf is the content hash in the form the account's cloud uses (cloud.Item.Hash), so the two can be compared.
+func (r *Root) hashOf(f io.Reader) (string, error) {
 	if r.env.HashFile != nil {
-		h, err := r.env.HashFile(f)
-		if err != nil {
-			return ""
-		}
-		return h
+		return r.env.HashFile(f)
 	}
 	h := qxhash.New()
 	if _, err := io.Copy(h, f); err != nil {
-		return ""
+		return "", err
 	}
-	return qxhash.Base64(h)
+	return qxhash.Base64(h), nil
 }
 
 func (r *Root) noteLocalStat(p string, e *Entry) {
@@ -1579,11 +1584,10 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	if err != nil {
 		return err
 	}
-	h := qxhash.New()
-	if _, err := io.Copy(h, f); err != nil {
+	hash, err := r.hashOf(f)
+	if err != nil {
 		return err
 	}
-	hash := qxhash.Base64(h)
 
 	r.mu.Lock()
 	if r.ix.get(rel) != e {
