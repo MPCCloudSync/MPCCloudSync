@@ -33,11 +33,13 @@ case "$1" in
 show)
     case "$*" in
     *FragmentPath*) cat "$STATE/fragment" 2>/dev/null ;;
+    *FreezerState*) if [ -f "$STATE/frozen" ]; then echo frozen; else echo running; fi ;;
     *) echo failed ;;
     esac ;;
 is-active) [ -f "$STATE/active.$u" ] && ! { [ "$u" = mpccloudsync.service ] && [ -f "$STATE/wont-start" ]; }; exit ;;
 start | restart) [ "$u" = mpccloudsync.service ] && [ -f "$STATE/wont-start" ] || touch "$STATE/active.$u" ;;
 stop) rm -f "$STATE/active.$u" ;;
+thaw) rm -f "$STATE/frozen" ;;
 esac
 exit 0
 EOF
@@ -189,7 +191,11 @@ cat > "$T/bin/screen" <<'STUB'
 #!/bin/sh
 echo "screen $*" >> "$STATE/calls"
 [ ! -e "$MPCCLOUDSYNC_ROOT/run/mpccloudsync-launcher.lock" ] || echo "screen saw the lock" >> "$STATE/calls"
-[ "${SCREEN_RC:-0}" = 2 ] || rm -f "$STATE/active.acvs" # it stopped MPC, and (like a crash) didn't start it
+case "${SCREEN_DOES:-stop}" in
+stop) [ "${SCREEN_RC:-0}" = 2 ] || rm -f "$STATE/active.acvs" ;; # it stopped MPC, and (like a crash) didn't start it
+pause) ;;                                                        # it paused MPC and woke it again
+leave-paused) touch "$STATE/frozen" ;;                           # it paused MPC, and (like a crash) didn't wake it
+esac
 echo "screen says hello" >&2
 exit "${SCREEN_RC:-0}"
 STUB
@@ -203,6 +209,20 @@ check "a tap while syncing runs" screentap
 check "at once: no waiting when syncing already runs" notcalled "sleep"
 check "and the service isn't touched" sh -c '! grep -q "^systemctl .*start mpccloudsync" "$STATE/calls"'
 check "the screens' messages are in the log" grep -q "screen says hello" "$D/launcher.log"
+touch "$STATE/active.acvs"
+export SCREEN_DOES=pause
+check "a visit with MPC paused runs" screentap
+check "MPC isn't started again: it never stopped" notcalled "systemctl start acvs"
+check "and is awake already" notcalled "systemctl thaw acvs"
+export SCREEN_DOES=leave-paused
+check "the screens fail with MPC paused" screentap
+check "MPC is woken" called "systemctl thaw acvs"
+check "and not started again" notcalled "systemctl start acvs"
+export SCREEN_RC=2
+check "a second tap while the screens are open" screentap
+check "leaves MPC paused for them" notcalled "systemctl thaw acvs"
+rm -f "$STATE/frozen"
+unset SCREEN_DOES
 export SCREEN_RC=2
 check "exits 0 when they can't be shown" screentap
 check "and MPC, never stopped, isn't started" notcalled "systemctl start acvs"

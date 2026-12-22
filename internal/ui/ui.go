@@ -86,7 +86,10 @@ type UI struct {
 	pageDir    string
 	redraw     chan struct{}
 
-	leaving bool        // the screen goes back to MPC: a message until the page host has left
+	leaving bool // the screen goes back to MPC: a message until the page host has left
+	paused  bool // MPC is paused behind the screens, not closed (the page host said "ask")
+	asking  bool // the question about saving, before the first screen (pause.go)
+	askedAt time.Time
 	force   bool        // the page host just opened: write a picture even if nothing changed
 	base    *image.RGBA // the last full-screen picture, without the light on the pressed control
 	dirty   atomic.Bool // something other than the pressed control changed since base was drawn
@@ -194,7 +197,7 @@ func (u *UI) DoMsg(f func() (string, error)) {
 // ---- touches ----
 
 // Touch takes one event from the page host: "down", "drag", "up" (page pixels), "size", "enter", "leave",
-// "leaving" (MPC is starting: say so), and "fullscreen" (the host is mpccloudsync-screen, which leaves when the home screen's back arrow writes <page>/exit).
+// "ask" (MPC is paused: ask about saving first), "leaving" (MPC is starting: say so), and "fullscreen" (the host is mpccloudsync-screen, which leaves when the home screen's back arrow writes <page>/exit).
 func (u *UI) Touch(kind string, x, y int) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
@@ -214,6 +217,10 @@ func (u *UI) Touch(kind string, x, y int) {
 			u.shown = true
 			u.Invalidate()
 		}
+		u.askTimeout()
+	case "ask": // comes before "enter", so no other screen shows first
+		u.paused, u.asking, u.askedAt = true, true, time.Now()
+		u.Invalidate()
 	case "enter":
 		u.shown, u.leaving, u.force = true, false, true
 		u.Invalidate()
@@ -227,7 +234,7 @@ func (u *UI) Touch(kind string, x, y int) {
 			u.Invalidate()
 		}
 	case "leave":
-		u.shown, u.canExit, u.leaving, u.base = false, false, false, nil
+		u.left()
 	case "down":
 		if !u.shown { // a touch means the page is shown, whatever came before
 			u.shown = true
@@ -344,7 +351,15 @@ func (u *UI) drawLocked(s *app.Snapshot) *Canvas {
 		m := u.h/2 - 40
 		c.logo(image.Rect(u.w/2-70, m-150, u.w/2+70, m-30), cAccent)
 		c.TextCenter(image.Rect(40, m, u.w-40, m+60), "Returning to MPC...", 40, true, cText)
-		c.TextCenter(image.Rect(40, m+70, u.w-40, m+110), "This takes a few seconds. Syncing continues in the background.", 24, false, cDim)
+		text := "Syncing continues in the background."
+		if !u.paused { // it was closed, and has to start again
+			text = "This takes a few seconds. " + text
+		}
+		c.TextCenter(image.Rect(40, m+70, u.w-40, m+110), text, 24, false, cDim)
+		return c
+	}
+	if u.asking {
+		u.drawAsk(c)
 		return c
 	}
 
@@ -649,7 +664,7 @@ func (u *UI) watched() bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if u.canExit && time.Since(u.hostAt) > 10*time.Second {
-		u.shown, u.canExit, u.leaving, u.base = false, false, false, nil
+		u.left()
 	}
 	return u.shown || time.Since(u.watchedAt) < 30*time.Second
 }

@@ -2,6 +2,14 @@
 
 What changed in each version of MPC Cloud Sync, newest first. To install or update, see the [setup guide](https://mpccloudsync.com/setup.html).
 
+## 1.4.0
+
+MPC no longer closes when you open Cloud Sync. It pauses, and your project stays open.
+
+- **MPC pauses:** While Cloud Sync is open, MPC is paused. When you return, it carries on where it was, with your project open, and there's no wait for MPC to start.
+- **Save your project first?** Cloud Sync asks each time you open it. Tap **Go back** to save your project, or **Continue** to open Cloud Sync. Without an answer, it goes back to MPC after 30 seconds.
+- **On an MPC that can't be paused,** MPC closes and starts again, as before. Unsaved changes are lost, so save first.
+
 ## 1.3.1
 
 A small update.

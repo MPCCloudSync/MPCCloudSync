@@ -125,7 +125,7 @@ func (h *homeScreen) Help() []helpTopic {
 	return append(t,
 		helpTopic{"Conflicts", helpConflicts},
 		helpTopic{"Top right", "The list icon opens Recent activity. The gear opens Settings."},
-		helpTopic{"Back to MPC", "The arrow at the top left returns to MPC. Syncing carries on in the background. Cloud Sync also returns to MPC after 10 minutes without a touch. To open Cloud Sync again, press Menu and tap Cloud Sync."})
+		helpTopic{"Back to MPC", "MPC pauses while Cloud Sync is open. The arrow at the top left returns to MPC, which carries on where it was. Syncing carries on in the background. Cloud Sync also returns to MPC after 10 minutes without a touch. To open Cloud Sync again, press Menu and tap Cloud Sync."})
 }
 
 func (p *providerScreen) Help() []helpTopic {

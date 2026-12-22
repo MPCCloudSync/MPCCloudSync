@@ -61,8 +61,8 @@ if MPCCLOUDSYNC_NO_SCREEN=1 sh "$L/launch.sh" "$A"; then
 else
     echo "Something didn't work. What happened is in /data/mpc-addins/mpccloudsync/launcher.log." >&2
 fi
-echo "To sign in and add folders, press Menu and tap Cloud Sync. Save your project first: MPC closes while Cloud Sync's"
-echo "screens are shown, and opens again when you tap the arrow at the top left. Syncing carries on either way."
+echo "To sign in and add folders, press Menu and tap Cloud Sync. MPC pauses while Cloud Sync is open,"
+echo "and carries on when you tap the arrow at the top left. Save your project first, to be safe. Syncing carries on either way."
 echo "The tile shows while Preferences > Enhancements > Enable Enhancements is on. After a firmware update, tap it once"
 echo "to bring syncing back."
 }

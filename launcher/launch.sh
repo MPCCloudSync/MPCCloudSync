@@ -13,8 +13,9 @@
 #    systemd reads unit files before /etc is mounted (/etc is an overlay kept on /data), so a unit in /etc wouldn't start
 #    at power-on. The system files are read-only: they're made writable only while the two files are written.
 # 3. Start the service and check that it's running.
-# 4. Tapped on the MPC: show Cloud Sync's screens with mpccloudsync-screen, which stops MPC while they're shown and
-#    starts it again when you return (launching.md describes stopping MPC). Syncing carries on throughout.
+# 4. Tapped on the MPC: show Cloud Sync's screens with mpccloudsync-screen, which pauses MPC while they're shown and
+#    wakes it when you return, so the project stays open. An MPC that can't be paused is stopped and started again
+#    instead (launching.md describes stopping MPC). Syncing carries on throughout.
 # What it did goes to /data/mpc-addins/mpccloudsync/launcher.log.
 
 R=${MPCCLOUDSYNC_ROOT-}   # for tests only: a folder that stands in for /
@@ -112,10 +113,14 @@ show_screens() {
     # The lock is for installing only: Update now runs this script again while the screens are open.
     rm -rf "$LOCK"
     trap - EXIT
-    log "showing Cloud Sync's screens: MPC stops until you return to it"
+    log "showing Cloud Sync's screens until you return to MPC"
     "${MPCCLOUDSYNC_SCREEN:-$D/mpccloudsync-screen}" 2>> "$LOG"
     rc=$?
-    # MPC always comes back, whatever happened to the screens.
+    # MPC always comes back, whatever happened to the screens. (2: nothing was shown, or another tap's screens are open.)
+    if [ "$rc" != 2 ] && [ "$(systemctl show -p FreezerState --value acvs)" = frozen ]; then
+        log "waking MPC"
+        systemctl thaw acvs
+    fi
     if ! systemctl is-active --quiet acvs; then
         log "starting MPC"
         systemctl start acvs
