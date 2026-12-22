@@ -1,6 +1,6 @@
 {
   "version": "@VERSION@",
-  "message": "The rescue command now removes everything Cloud Sync left on the drive. If you have 1.4.3 or earlier, this also fixes extra copies of files in Google Drive after you add a folder again.",
+  "message": "A file renamed in the cloud while the MPC has changes waiting no longer shows up twice. If you have 1.4.3 or earlier, this also fixes extra copies of files in Google Drive after you add a folder again.",
   "notices": [],
   "downloads": {
     "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v@VERSION@/MPCCloudSync-@VERSION@.zip", "sha256": "@SHA@"},

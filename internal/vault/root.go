@@ -176,6 +176,9 @@ func Open(spec Spec, env Env) (*Root, error) {
 			e.Err = ""
 		}
 	}
+	if recovered == "" && r.ix.splitTwins(spec.Kind == KindBackup) {
+		r.markDirty()
+	}
 	if recovered != "" {
 		// The file list was lost: start again from what is here. Every file on the MPC goes in as not uploaded yet;
 		// the first listing of the cloud folder (before anything is pushed) matches the ones already there by their
@@ -908,6 +911,35 @@ func (r *Root) applyBackupLocked(it cloud.Item, known bool, oldPath, newPath str
 	e.ETag = it.ETag
 }
 
+// knownElsewhereLocked is asked when the entry e at p can't go up, because the cloud has it under that name. If the list
+// has it already, under an old name, it was renamed or moved in the cloud and the change feed hasn't said so yet. That is
+// applied first, because two names for one file in the cloud would mean that deleting one deletes the other's. same: it
+// has the content of e. The answer is true when e has to be tried again, false when it can be matched with e.
+func (r *Root) knownElsewhereLocked(p string, e *Entry, it cloud.Item, parentRID string, same bool) bool {
+	old, known := r.ix.pathOfRID(it.ID)
+	if !known || old == p {
+		return false
+	}
+	if r.Spec.Kind == KindBackup {
+		r.forgetRemoteLocked(old) // the MPC's copy goes up again under its own name
+		return false
+	}
+	if same && !r.ix.get(old).Moved {
+		r.remoteGoneLocked(old)
+		return false
+	}
+	it.ParentID = parentRID
+	r.applyLocked(it, false)
+	if q, ok := r.ix.pathOfRID(it.ID); ok && q == old {
+		// it was renamed on the MPC too, or can't be renamed here now: that comes first
+		if r.held == nil {
+			r.held = map[*Entry]time.Time{}
+		}
+		r.held[e] = r.now().Add(time.Minute)
+	}
+	return true
+}
+
 func (r *Root) conflictName(p string) string { return r.altName(p, "MPC conflict", r.now()) }
 
 // splitConflictLocked moves the MPC's version of p (the entry e, with its local copy and any open handles) to a
@@ -1458,7 +1490,9 @@ func (r *Root) runJob(ctx context.Context, p cloud.Provider, j job) error {
 		}
 		r.mu.Lock()
 		if cur := r.ix.get(j.path); cur == j.e {
-			if it.Folder {
+			if r.knownElsewhereLocked(j.path, j.e, it, parentRID, false) {
+				// the cloud's folder took its new name here first; ours is tried again
+			} else if it.Folder {
 				r.ix.setRID(j.path, it.ID)
 				j.e.ETag = it.ETag
 			} else if r.Spec.Kind == KindBackup {
@@ -1663,6 +1697,9 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 		return nil
 	case errors.Is(err, cloud.ErrConflict):
 		// a file of that name appeared in the cloud
+		if r.Spec.Kind != KindBackup {
+			f.Close() // it may be renamed below; a backup uploads it again instead
+		}
 		existing, ferr := findChild(ctx, p, parentRID, name)
 		if ferr == cloud.ErrNotFound { // findChild's own answer: the folder is there, the name isn't
 			// nothing of that name is there: OneDrive holds the name for an earlier upload of this file that never
@@ -1674,7 +1711,9 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 		}
 		r.mu.Lock()
 		if r.ix.get(rel) == e {
-			if existing.Hash == hash {
+			if r.knownElsewhereLocked(rel, e, existing, parentRID, existing.Hash == hash) {
+				// the cloud's file took its new name here first; ours is tried again
+			} else if existing.Hash == hash {
 				r.ix.setRID(rel, existing.ID)
 				e.ETag, e.Hash, e.Dirty, e.MTime, e.Size = existing.ETag, existing.Hash, false, existing.ModTime, existing.Size
 				r.noteLocalStat(rel, e)

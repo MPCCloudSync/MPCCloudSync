@@ -60,6 +60,15 @@ func (st *stopScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapsh
 		which = "Each Cloud Sync Folder"
 	}
 	cw := (u.w - 28*3) / 2
+	single := cloudOnly == 0 && local > 0 // every file is on the MPC: nothing to choose
+	for _, r := range rs {
+		if st := r.Status.State; st == "starting" || st == "listing" || st == "error" {
+			single = false // what is in the cloud isn't known yet
+		}
+	}
+	if single {
+		cw = u.w - 28*2
+	}
 	card := func(i int, title, text, btn string, ok bool, why string, do func()) {
 		r := image.Rect(28+i*(cw+28), body.Min.Y+28, 28+i*(cw+28)+cw, body.Max.Y-28)
 		c.RoundRect(r, 18, cPanel)
@@ -73,6 +82,12 @@ func (st *stopScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapsh
 				do()
 			}
 		})
+	}
+	if single {
+		card(0, "Every file is on the MPC", fmt.Sprintf("%s becomes a plain folder with %s, %s in all. Nothing is deleted "+
+			"on the MPC or in the cloud.", which, plural(local, "file", "files"), formatBytes(localBytes)), st.verb(), true, "",
+			func() { st.run(u, false) })
+		return
 	}
 	leave := fmt.Sprintf("Nothing is downloaded, so this works without free space or internet. %s becomes a plain folder "+
 		"with the %s already on the MPC, %s in all. The %s only in the cloud remain there and are listed in \"%s\" in the folder.",
