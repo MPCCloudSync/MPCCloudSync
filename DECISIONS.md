@@ -103,6 +103,9 @@ remains readable. Open questions go at the end until they're settled.
   (Dec 2026)
 - **An app, not a tile or an add-in.** That's the word people know. Akai's word, launcher, is used once in the setup
   guide. The website has a License and warranty page, and says to back up the SD card before installing. (Dec 2026)
+- **Pause is for a folder, not for all of Cloud Sync.** Each folder's screen has **Pause**, and the folder remains paused after a
+  restart, until someone taps **Resume**. There's no switch that stops the service: it runs until Cloud Sync is
+  uninstalled, and without it, Cloud Sync Folders look empty. (Dec 2026)
 
 ## Identity, hosting and accounts
 
@@ -222,6 +225,4 @@ remains readable. Open questions go at the end until they're settled.
 
 ## Open questions
 
-- **A switch to pause syncing.** The service stops only when Cloud Sync is uninstalled. A pause switch would need the
-  service to stay stopped across restarts until the user turns syncing back on.
-- **Second-generation MPCs.** The 64-bit build and its tile are untested on a device.
+- **Second-generation MPCs.** The 64-bit build is untested on a device.
