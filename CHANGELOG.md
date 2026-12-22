@@ -2,6 +2,14 @@
 
 What changed in each version of MPC Cloud Sync, newest first. To install or update, see the [setup guide](https://mpccloudsync.com/setup.html).
 
+## 1.4.1
+
+The folder screen is easier to read.
+
+- **Full width:** A folder's name and paths use the whole width of the screen, so long ones are no longer cut off.
+- **Clearer counts:** **All files**, **On the MPC**, **In the cloud only** and **Waiting to sync** are cards, and each one says what it means.
+- **Upload progress** is at the top, beside the status.
+
 ## 1.4.0
 
 MPC no longer closes when you open Cloud Sync. It pauses, and your project stays open.

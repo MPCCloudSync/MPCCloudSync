@@ -71,12 +71,23 @@
 
 <h2 id="folder">Folder screen</h2>
 <p>To open a folder's screen, tap the folder on the home screen.</p>
-<img class="shot" src="assets/shots/folder.png" alt="A folder's screen">
+<img class="shot" src="assets/shots/folder.png" alt="A folder's screen, with its name, status and paths at the top, then four counts, two settings and a row of buttons">
+<p>The cards count the folder's files:</p>
+<table>
+  <tr><th>Card</th><th>What it counts</th></tr>
+  <tr><td>All files</td><td>Every file in the folder.</td></tr>
+  <tr><td>On the MPC</td><td>Files that open without internet.</td></tr>
+  <tr><td>In the cloud only</td><td>Files that download when you open them.</td></tr>
+  <tr><td>Backed up</td><td>In a Backup Folder, files copied to the cloud.</td></tr>
+  <tr><td>Waiting to sync</td><td>Changes that haven't synced yet. Tap the card to see them.</td></tr>
+  <tr><td>Not syncing</td><td>Files you stopped syncing, which are on the MPC only. Tap the card to see them. It appears only when there are some.</td></tr>
+</table>
+<p>If something is wrong, or the folder's drive isn't connected, an explanation appears instead of the cards.</p>
 <table>
   <tr><th>Control</th><th>What it does</th></tr>
-  <tr><td>Status</td><td>Tap the status to see what's behind it: the changes that are waiting, the files that can't sync, <b>Sign in again</b> or the sync history.</td></tr>
-  <tr><td>Sync history</td><td>Lists what this folder uploaded and downloaded, newest first. Each entry shows the cloud's icon and an arrow for the direction. Below them are the file's folder in the cloud, starting with the account, and what happened. Use the filters at the top to see only waiting changes, uploads, downloads or problems. Each waiting change says why it's waiting. While files upload, the bar on <b>Sync history</b> shows how many files are left and how much of the whole batch is uploaded. Tap an entry to see all of it, including the full path, the exact time and any details from the cloud.</td></tr>
-  <tr><td>Sync now</td><td>Syncs the folder right away. The button shows <b>Syncing…</b> until it finishes. The status above the button shows the result.</td></tr>
+  <tr><td>Status</td><td>Tap the status to see what's behind it: the changes that are waiting, the files that can't sync, <b>Sign in again</b> or the sync history. While files transfer, the bar beside it shows how much is done. For uploads, that's the whole batch.</td></tr>
+  <tr><td>Sync history</td><td>Lists what this folder uploaded and downloaded, newest first. Each entry shows the cloud's icon and an arrow for the direction. Below them are the file's folder in the cloud, starting with the account, and what happened. Use the filters at the top to see only waiting changes, uploads, downloads or problems. Each waiting change says why it's waiting. Tap an entry to see all of it, including the full path, the exact time and any details from the cloud.</td></tr>
+  <tr><td>Sync now</td><td>Syncs the folder right away. The button shows <b>Syncing…</b> until it finishes. The status at the top shows the result.</td></tr>
   <tr><td>Pause</td><td>Stops syncing this folder until you tap <b>Resume</b>. Files already on the MPC still open, and changes wait.</td></tr>
   <tr><td>Keep all files on the MPC</td><td>Downloads every file in the folder and never frees up space. The whole folder then works without internet, for example at a gig. Syncing continues in both directions.</td></tr>
   <tr><td>Free up after</td><td>Sets how long a file can go unopened before it's kept in the cloud only. Tap − or + to choose from 7 days to 2 years or <b>Never</b>, or tap the number to enter 1 to 3,650 days. <b>Default</b> uses the setting in <b>Settings</b>, which is 365 days on a new installation. For files that were in the folder when it became a Cloud Sync Folder, the count starts then.</td></tr>
