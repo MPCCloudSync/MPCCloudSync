@@ -94,6 +94,10 @@ remains readable. Open questions go at the end until they're settled.
   working program nor its settings. `folder.txt` beside each folder's files says where they belong, and *Where your
   files are.txt* says it to a person with the card in a computer. It overwrites nothing, and removes Cloud Sync only
   after every file is back. The address is /u, not /fu, which reads as an insult. (Dec 2026)
+- **A file on the MPC is never overwritten by one that Cloud Sync only thinks is missing.** A new folder's files are taken in
+  before anything reads the cloud (`startRoot`). Up to 1.4.1 that was a race, and a file that lost it counted as in the
+  cloud only, so opening it downloaded the cloud's version over it. Each start looks for such files (`ClaimUnseen`), and
+  a download first gives an unknown file a name of its own (`setAside`). (Dec 2026)
 - **Uninstalling needs every drive that has Cloud Sync Folders.** Without the drive, its files would remain in
   `.mpccloudsync` with nothing to show them. For a drive that's gone for good, the rescue command takes `lost`.
   (Dec 2026)

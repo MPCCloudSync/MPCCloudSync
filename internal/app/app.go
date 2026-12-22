@@ -625,6 +625,14 @@ func (a *App) startRoot(s vault.Spec, fresh bool) error {
 	a.mu.Lock()
 	delete(a.failed, s.ID)
 	a.mu.Unlock()
+	// The files on the drive are taken in before anything reads the cloud or opens a file.
+	if fresh && s.Kind != vault.KindBackup {
+		if err := r.Adopt(); err != nil {
+			a.logf("folder %s: %v", s.Label, err)
+		}
+	} else if n := r.ClaimUnseen(); n > 0 {
+		a.logf("folder %s: %d files on the MPC were listed as in the cloud only", s.Label, n)
+	}
 	if r.Recovered != "" {
 		a.logf("folder %s: %s", s.Label, r.Recovered)
 		a.emit(vault.Event{Time: time.Now(), Root: s.ID, Kind: "info", Text: s.Label + ": " + r.Recovered})

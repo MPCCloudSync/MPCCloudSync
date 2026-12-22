@@ -1,6 +1,6 @@
 {
   "version": "@VERSION@",
-  "message": "The folder screen is easier to read. Names and paths are no longer cut off, and each count says what it means.",
+  "message": "An important fix. Adding a folder that the cloud already has could lose your version of a file. Both versions are kept now.",
   "notices": [],
   "downloads": {
     "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v@VERSION@/MPCCloudSync-@VERSION@.zip", "sha256": "@SHA@"},

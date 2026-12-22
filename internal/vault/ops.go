@@ -404,7 +404,9 @@ func (r *Root) Rename(p, q string, noReplace bool) error {
 			rid, etag, hash := t.RID, t.ETag, t.Hash
 			os.Remove(r.local(q))
 			r.ix.del(q)
-			r.renameLocalLocked(p, q)
+			if err := r.renameLocalLocked(p, q); err != nil {
+				return err
+			}
 			r.ix.move(p, q)
 			r.ix.setRID(q, rid)
 			e.ETag, e.Hash, e.Dirty = etag, hash, true
@@ -420,7 +422,9 @@ func (r *Root) Rename(p, q string, noReplace bool) error {
 			r.ix.del(q)
 		}
 	}
-	r.renameLocalLocked(p, q)
+	if err := r.renameLocalLocked(p, q); err != nil {
+		return err
+	}
 	r.ix.move(p, q)
 	if e.RID != "" {
 		e.Moved = true

@@ -118,6 +118,21 @@ func (r *Root) download(ctx context.Context, p string, e *Entry, rid string, siz
 		os.Chtimes(part, mtime, mtime)
 	}
 
+	// A file that the index takes to be in the cloud only may be on the MPC after all. It's looked at first (claim): with
+	// other content than the cloud's, it gets a name of its own, and only then does the download take its place.
+	if _, err := os.Lstat(r.local(p)); err == nil {
+		r.mu.Lock()
+		unseen := r.ix.get(p) == e && !e.Local
+		r.mu.Unlock()
+		if unseen {
+			if err := r.setAside(p, e, hash); err != nil {
+				os.Remove(part)
+				os.Remove(tagFile)
+				return fmt.Errorf("A file with this name is already on the MPC, and it couldn't be renamed. Nothing was overwritten. Details: %w", err)
+			}
+		}
+	}
+
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	cur := r.ix.get(p)
@@ -438,4 +453,30 @@ func (r *Root) WaitingChanges(most int) (out []WaitingChange, n int) {
 		out = out[:most]
 	}
 	return out, n
+}
+
+// setAside gives the file on the MPC at p a name of its own, as a new file to upload, unless its content is the cloud's
+// (hash). e is the index's entry for the cloud's version, which is about to be put at p.
+func (r *Root) setAside(p string, e *Entry, hash string) error {
+	if h := r.hashFile(r.local(p)); h != "" && h == hash {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.ix.get(p) != e || e.Local {
+		return nil // renamed or taken in meanwhile
+	}
+	fi, err := os.Stat(r.local(p))
+	if err != nil {
+		return nil
+	}
+	q := r.conflictName(p)
+	if err := r.renameLocalLocked(p, q); err != nil {
+		return err
+	}
+	r.ix.put(q, &Entry{Local: true, Dirty: true, Size: fi.Size(), MTime: fi.ModTime(), LSize: fi.Size(), LMTime: fi.ModTime(), Access: r.now()})
+	r.conflictN++
+	r.markDirty()
+	r.emit("conflict", q, "Changed on the MPC and in the cloud. Both versions were kept.", 0)
+	return nil
 }

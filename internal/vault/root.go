@@ -26,6 +26,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"mpccloudsync.com/cloudsync/internal/cloud"
 	"mpccloudsync.com/cloudsync/internal/qxhash"
@@ -132,8 +133,9 @@ type Root struct {
 	wake                  chan struct{}
 	saveTimer             *time.Timer
 	conflictN             int
-	matched               int   // files found already in the cloud with the same content since the last summary
-	matchedBytes          int64 // and their size
+	unclaimed             []string // files on the MPC to look at again (claim): they couldn't be renamed just now
+	matched               int      // files found already in the cloud with the same content since the last summary
+	matchedBytes          int64    // and their size
 }
 
 func (r *Root) now() time.Time {
@@ -707,7 +709,9 @@ func (r *Root) applyLocked(it cloud.Item, listing bool) {
 			// something local is where the cloud moved this to: keep the local one under a conflict name
 			r.conflictMoveLocked(newPath, other)
 		}
-		r.renameLocalLocked(oldPath, newPath)
+		if r.renameLocalLocked(oldPath, newPath) != nil {
+			return // the next listing has it again
+		}
 		r.ix.move(oldPath, newPath)
 		e = r.ix.get(newPath)
 	}
@@ -836,6 +840,15 @@ func (r *Root) remoteGoneLocked(p string) {
 		r.emit("conflict", p, "Deleted in the cloud but changed on the MPC. The MPC's version was uploaded again.", 0)
 		return
 	}
+	if !e.Local {
+		if fi, err := os.Lstat(r.local(p)); err == nil && fi.Mode().IsRegular() {
+			// a file on the MPC that wasn't known: it isn't what was deleted, so it's kept, as a new file
+			r.ix.setRID(p, "")
+			e.ETag, e.Hash, e.Moved, e.Local, e.Dirty = "", "", false, true, true
+			e.Size, e.MTime, e.LSize, e.LMTime, e.Access = fi.Size(), fi.ModTime(), fi.Size(), fi.ModTime(), r.now()
+			return
+		}
+	}
 	if r.open[e] > 0 {
 		e.Stale = true
 	}
@@ -898,6 +911,11 @@ func (r *Root) conflictName(p string) string {
 	ext := path.Ext(name)
 	stem := strings.TrimSuffix(name, ext)
 	stamp := r.now().Format("2006-01-02 1504")
+	// a name can have 255 bytes at most: a very long one is shortened to make room for what's added
+	for len(stem)+len(ext) > 215 && stem != "" {
+		_, n := utf8.DecodeLastRuneInString(stem)
+		stem = stem[:len(stem)-n]
+	}
 	for i := 1; ; i++ {
 		n := fmt.Sprintf("%s (MPC conflict %s)%s", stem, stamp, ext)
 		if i > 1 {
@@ -918,7 +936,17 @@ func (r *Root) splitConflictLocked(p string, e *Entry) {
 	rid := e.RID
 	cloudEntry := &Entry{ETag: e.ETag, Hash: e.Hash, Size: e.Size, MTime: e.MTime, Pin: e.Pin}
 	if e.Local {
-		r.renameLocalLocked(p, q)
+		if err := r.renameLocalLocked(p, q); err != nil {
+			// It can't be renamed now, so the MPC's version is still at p. The index gets the cloud's, as in the cloud only,
+			// and claim tries again. Until then nothing downloads over it (Fetch).
+			r.ix.del(p)
+			if rid != "" {
+				r.ix.put(p, cloudEntry)
+				r.ix.setRID(p, rid)
+			}
+			r.unclaimed = append(r.unclaimed, p)
+			return
+		}
 	}
 	r.ix.move(p, q)
 	r.ix.setRID(q, "")
@@ -952,16 +980,16 @@ func (r *Root) conflictMoveLocked(p string, e *Entry) {
 	r.emit("conflict", q, "A file with this name was on the MPC and in the cloud. Both were kept.", 0)
 }
 
-func (r *Root) renameLocalLocked(p, q string) {
+func (r *Root) renameLocalLocked(p, q string) error {
 	if r.Spec.Kind == KindBackup {
-		return // the MPC's own folder: never touched
+		return nil // the MPC's own folder: never touched
 	}
 	from, to := r.local(p), r.local(q)
 	if _, err := os.Lstat(from); err != nil {
-		return
+		return nil
 	}
 	os.MkdirAll(filepath.Dir(to), 0o755)
-	os.Rename(from, to)
+	return os.Rename(from, to)
 }
 
 func (r *Root) localHash(p string) string {
@@ -1056,6 +1084,11 @@ func (r *Root) Run(ctx context.Context) {
 	defer tick.Stop()
 	backoff := time.Duration(0)
 	for {
+		r.mu.Lock()
+		again := r.unclaimed
+		r.unclaimed = nil
+		r.mu.Unlock()
+		r.claim(again)
 		if !r.Paused() {
 			err := r.Push(ctx)
 			switch {
