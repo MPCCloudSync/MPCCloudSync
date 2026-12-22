@@ -104,6 +104,8 @@ remains readable. Open questions go at the end until they're settled.
 
 - **Nothing personal in the project.** No joncas.net or joncas.me, and no personal name anywhere except the GitHub
   account that publishes releases. (Dec 2026)
+- **Donations go to the author's PayPal.Me link,** on the home page and at the bottom of each page. It's the one place on
+  the website with a personal name. A donation doesn't buy support, features or a warranty. (Dec 2026)
 - **Home: mpccloudsync.com and the MPCCloudSync GitHub org.** The website is GitHub Pages from `main` `/docs`. DNS is
   at Squarespace. (Dec 2026)
 - **Nothing paid.** Support mail to support@mpccloudsync.com forwards for free to the project Gmail, and replies go

@@ -12,8 +12,9 @@ import (
 )
 
 const (
-	site = "https://mpccloudsync.com/"
-	repo = "https://github.com/MPCCloudSync/MPCCloudSync"
+	site   = "https://mpccloudsync.com/"
+	repo   = "https://github.com/MPCCloudSync/MPCCloudSync"
+	donate = "https://paypal.me/AndrewJoncas"
 )
 
 // pages are the ones in the menu at the top. The license page is linked from the bottom of each page.
@@ -55,7 +56,7 @@ func page(name, title, desc, body, root string) string {
 <main>
 ` + body + `
 </main>
-<footer><div>MPC Cloud Sync is free, open-source software. It comes without a warranty, and you use it at your own risk. It isn't made by or affiliated with Akai Professional, inMusic, Microsoft or Google. <a href="` + root + `license.html">License and warranty</a> · <a href="` + root + `privacy.html">Privacy policy</a> · <a href="` + repo + `/issues">Questions and problems</a></div></footer>
+<footer><div>MPC Cloud Sync is free, open-source software. It comes without a warranty, and you use it at your own risk. It isn't made by or affiliated with Akai Professional, inMusic, Microsoft or Google. <a href="` + root + `license.html">License and warranty</a> · <a href="` + root + `privacy.html">Privacy policy</a> · <a href="` + repo + `/issues">Questions and problems</a> · <a href="` + donate + `">Donate</a></div></footer>
 <script src="` + root + `assets/copy.js" defer></script>
 </body></html>
 `
@@ -92,7 +93,7 @@ func main() {
 		if name == "404.html" {
 			root = "/"
 		}
-		write(name, page(name, meta["title"], meta["description"], strings.ReplaceAll(body, "{REPO}", repo), root))
+		write(name, page(name, meta["title"], meta["description"], strings.NewReplacer("{REPO}", repo, "{DONATE}", donate).Replace(body), root))
 	}
 	var m strings.Builder
 	m.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n")
