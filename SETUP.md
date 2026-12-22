@@ -47,7 +47,7 @@ Release builds are made by GitHub Actions (`.github/workflows/release.yml`), so 
    git push origin build-1.3.1
    ```
 
-GitHub runs all the tests, including the FUSE tests, builds the zip, and attaches it to a draft release that only people with write access can see. Try the draft's zip on an MPC before you publish it. When you publish it, commit the files in the build's `website-files` artifact to `docs/` on `main`. They hold the zip's checksum for the installer and the update check.
+GitHub runs all the tests, including the FUSE tests, builds the zip, and attaches it to a draft release that only people with write access can see. Run the tests in [TESTPLAN.md](TESTPLAN.md) with the draft's zip on an MPC before you publish it. When you publish it, commit the files in the build's `website-files` artifact to `docs/` on `main`. They hold the zip's checksum for the installer and the update check.
 
 To build again after a fix, delete the build tag and push it on the new commit. The new draft replaces the old one. A published release is never replaced.
 

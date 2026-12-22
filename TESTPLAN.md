@@ -1,0 +1,182 @@
+# Release test plan
+
+Run these tests on a real MPC before each release. They use the draft release that GitHub makes, a real OneDrive
+account and a real Google Drive account.
+
+The automated tests run on GitHub for every build, and a build that fails them makes no draft. They use a stand-in for
+OneDrive and Google Drive, so they can't catch everything. The false conflicts in Google Drive that 1.4.5 fixed were
+found only with the real service.
+
+## Rules
+
+- **Test the draft you'll publish.** If anything changes after a test, make a new draft and run the tests that the
+  change could affect again. For a change to syncing, that's all of sections B and C, with both clouds.
+- **Run each cloud on its own.** A pass with OneDrive says nothing about Google Drive.
+- **Record what happened.** Fill in [Results](#results) for each release, including tests you skipped and why.
+- **A lost or replaced file stops the release.** So does an extra copy, or a file that shows up twice.
+- **Turn each bug you find into an automated test.** Then add the case here if the automated test can't cover it.
+- **Publish only when the project's owner says so.**
+
+## Before you start
+
+You need:
+
+- An MPC with MPC 3.11 or later, connected to the internet, with an SD card or USB drive.
+- A OneDrive account and a Google Drive account that you can sign in to again. Section E signs you out.
+- A computer with the OneDrive app and a web browser.
+- A backup of the SD card, and of any folder on it that already syncs.
+
+Then prepare:
+
+1. Save the project that's open on the MPC.
+2. Write down the checksums of the files in folders that already sync. You compare them at the end.
+3. Create a folder named `Cloud Sync test` on the drive. Put about 12 small files in it, in two or more subfolders. Use
+   different contents in each file, so you can tell the versions apart.
+
+Use only the test folder for sections B and C. Never test with your own projects.
+
+### Make a conflict
+
+1. On the folder's screen, tap **Pause**.
+2. Change a file on the MPC.
+3. Change the same file in the cloud, with different contents:
+   - **OneDrive:** Change it on the computer. Wait until the OneDrive app shows that it's uploaded, about 30 seconds. If
+     you tap **Resume** too soon, the OneDrive app makes a copy of its own, with the computer's name in it.
+   - **Google Drive:** In the browser, open the file's menu and go to **File information** > **Manage versions** >
+     **Upload new version**. A new file that you add on the website never reaches the MPC, because Google Drive shows
+     Cloud Sync only the files it created.
+4. Tap **Resume**.
+
+### Compare the files
+
+After each test in sections B and C, check these:
+
+- Each file is on the MPC once and in the cloud once, with the contents you expect. Compare checksums, not only names.
+- The folder's status is **Up to date**.
+- No file has "MPC conflict" in its name, unless the test makes a conflict.
+
+## A. Install and open
+
+| Test | Steps | Expected |
+| --- | --- | --- |
+| A1. Update with the draft | On an MPC that has the previous release, replace Cloud Sync's folder in `Launchers` with the draft's. Tap **Cloud Sync**. | Settings shows the new version. Accounts, folders and settings remain. Nothing uploads again. |
+| A2. Ask before opening | With a project playing, tap **Cloud Sync**. Tap **Go back**. Open it again and wait 30 seconds. | Both times, the MPC carries on with the project open. |
+| A3. Open and return | Tap **Continue**. Look at each screen, and then tap the arrow at the top left of the home screen. | The MPC pauses. When you return, playback carries on where it was. Taps and notes you played while it was paused do nothing. |
+| A4. Restart | Turn the MPC off and on. Don't open Cloud Sync. Save a file in a synced folder. | The file uploads. Cloud Sync Folders show their files. |
+
+## B. Cloud Sync Folder
+
+Add `Cloud Sync test` as a Cloud Sync Folder. Run every test with OneDrive, and then with Google Drive.
+
+| Test | Steps | Expected |
+| --- | --- | --- |
+| B1. First sync | Add the folder. | Every file uploads once. The files open in the same place in the Browser. |
+| B2. Quick saves | Save the same file five times within a minute. | One file in the cloud, with the last version. No conflict. |
+| B3. Delete right after an upload | Save a file. As soon as it's uploaded, delete it on the MPC. | The file is deleted in the cloud and doesn't come back. No conflict. |
+| B4. Change in the cloud | Change a file in the cloud only. Wait about a minute. Open it on the MPC. | The MPC has the new version. No conflict. |
+| B5. Conflict | Make a conflict. Open the file on the MPC right after it appears. | The cloud's version has the name and opens right away. The MPC's version is beside it, with "MPC conflict" in its name. Both are in the cloud. The home screen shows **1 conflict to resolve**. |
+| B6. Use the MPC's version | Resolve the conflict with **Use the MPC's version**. | The MPC's version has the name, on the MPC and in the cloud. The other one remains, named for the cloud with its date and time. |
+| B7. Use the cloud's version | Make another conflict. Choose the cloud's version. | The cloud's version has the name. The other one remains, named `MPC` with its date and time. |
+| B8. Resolve all | Make three conflicts. Tap **Resolve all**, and choose one side. | Every file has the version you chose. Every other version remains. No conflicts are left. |
+| B9. Renamed in the cloud | Tap **Pause**. Add a new file on the MPC. In the cloud, rename a different file to the new file's name. Tap **Resume**. | The renamed file has the name. The MPC's new file is beside it as a conflict copy. Each file is listed once. |
+| B10. Free up and download | Tap **Free up space now**. Open a file. | The files remain in the Browser. The file downloads and opens. |
+| B11. Offline | Disconnect the MPC. Change a file, and then connect again. | The status shows **Offline**, files on the MPC open, and the change uploads after you connect. |
+| B12. Add again | Tap **Stop syncing**. Change one file on the MPC. Add the folder again, to the same account. | The file you changed is a conflict, with both versions kept. The other files don't upload again and have no extra copies. |
+
+## C. Backup Folder
+
+Add `Cloud Sync test` as a Backup Folder. Run every test with OneDrive, and then with Google Drive.
+
+| Test | Steps | Expected |
+| --- | --- | --- |
+| C1. First backup | Add the folder. | Every file is in the cloud. Nothing on the MPC moves or changes. |
+| C2. Delete on the MPC | Delete a file on the MPC. Then turn on **Delete from the cloud too**, and delete another. | The first file remains in the cloud. The second one is deleted there. |
+| C3. Add again, no changes | Tap **Stop syncing**. Add the folder again. | Nothing uploads again. There are no extra copies. |
+| C4. Add again, one change | Tap **Stop syncing**. Change one file on the MPC. Add the folder again. | The cloud's version remains, with the MPC's version beside it once. |
+| C5. Changed in the cloud, then saved | Change a file in the cloud. Save the same file on the MPC three times, and let each save upload. | The cloud's version is never replaced. There's one conflict copy, with the last save. The MPC's file is unchanged by Cloud Sync. |
+
+## D. A folder in the cloud and files that can't sync
+
+| Test | Steps | Expected |
+| --- | --- | --- |
+| D1. A folder in the cloud, OneDrive only | Tap **+ Add folder** > **A folder in the cloud**, and choose a folder in OneDrive. | Every file is listed with its size. A file downloads when you open it. Google Drive accounts show **Not supported**. |
+| D2. A name OneDrive doesn't allow | Add a file with `?` in its name to a folder that syncs with OneDrive. The SD card has to allow the name. | The status shows a file that can't sync, with the reason. The file isn't renamed. The other files sync. |
+
+## E. Uninstall and rescue
+
+Run these last. They delete Cloud Sync's sign-ins, so you have to sign in and add your folders again. Don't run them on
+an MPC that someone else set up unless they agree.
+
+| Test | Steps | Expected |
+| --- | --- | --- |
+| E1. Uninstall | Go to **Settings** and tap **Uninstall Cloud Sync**. Leave cloud-only files in the cloud. | Every file that was on the MPC is in its folder, unchanged. Each Cloud Sync Folder with cloud-only files has a list of them. Nothing is deleted from the cloud. Cloud Sync and its folder in `Launchers` are gone. |
+| E2. Install on a clean MPC | Copy the draft's folder to `Launchers` on the drive. Tap **Cloud Sync**. Sign in to both accounts, and add the folders again. | Cloud Sync installs and opens. Files that didn't change aren't uploaded again. |
+| E3. Rescue command | Run the file `u` from the build's `website-files` artifact on the MPC. | Every file is back in its folder, unchanged. Cloud Sync, its sign-ins and *Where your files are.txt* are gone. The MPC software keeps running. |
+
+Afterward, install Cloud Sync again if the MPC is one you use.
+
+## F. Before you publish
+
+- CHANGELOG.md has the version, and says what changed for the person using it.
+- The message in `packaging/latest.json.in` describes this version. **Update now** shows it on every MPC.
+- The manual and the setup guide match the screens.
+- The draft's zip has the same SHA-256 checksum as the one you tested.
+
+## G. After you publish
+
+| Test | Steps | Expected |
+| --- | --- | --- |
+| G1. Public download | Download the zip from the release page. | Its checksum matches the draft you tested, and the one in `latest.json` on the website. |
+| G2. Website | Open mpccloudsync.com/i, /u and /latest.json. | They match the files in `docs/`, with the new version. |
+| G3. Update now | On an MPC with the previous release, go to **Settings** and tap **Check now**, and then **Update now**. | The new version installs. Accounts, folders and settings remain. |
+| G4. Install command | On the MPC, enter `wget -qO- mpccloudsync.com/i \| sh`. | It finishes without an error. Accounts, folders and settings remain. |
+
+## Clean up
+
+1. On the MPC, tap **Stop syncing** for the test folder, and delete the folder from the drive.
+2. Delete `Cloud Sync test` in OneDrive and in Google Drive.
+3. Compare the checksums you wrote down with the files in your own folders. They have to be the same.
+
+## Results
+
+Add a table for each release, newest first. For each test, enter **Passed**, **Failed** or **Not run**. If a test ran on an
+earlier draft, say so. Don't include addresses, account names, serial numbers or passwords.
+
+### 1.4.5, December 22, 2026
+
+First-generation MPC One, MPC 3.11.0. This plan was written after the release, from the tests that were run. **No
+record** means that nobody wrote down a result for 1.4.5. Several of those tests passed on earlier versions.
+
+| Test | OneDrive | Google Drive |
+| --- | --- | --- |
+| B1. First sync | Passed | Passed |
+| B2. Quick saves | Passed on an earlier draft | Passed |
+| B3. Delete right after an upload | Passed on an earlier draft | Passed |
+| B4. Change in the cloud | No record | No record |
+| B5. Conflict | Passed | Passed |
+| B6. Use the MPC's version | Passed | Passed |
+| B7. Use the cloud's version | Passed | Passed |
+| B8. Resolve all | Passed | Passed on an earlier draft |
+| B9. Renamed in the cloud | Passed | Passed on an earlier draft |
+| B10. Free up and download | No record | No record |
+| B11. Offline | No record | No record |
+| B12. Add again | Passed | Passed, without changing a file first |
+| C1. First backup | Passed | Passed |
+| C2. Delete on the MPC | No record | No record |
+| C3. Add again, no changes | No record | Passed |
+| C4. Add again, one change | Passed | Passed on an earlier draft |
+| C5. Changed in the cloud, then saved | Passed | Passed |
+
+| Test | Result |
+| --- | --- |
+| A1. Update with the draft | Passed. The draft was copied to the MPC over the network, not from an SD card. |
+| A2 to A4 | No record |
+| D1 and D2 | No record |
+| E1 to E3 | Not run. 1.4.5 changed the rescue command, so run E3 for the next release. |
+| G1. Public download | Passed |
+| G2. Website | Passed |
+| G3. Update now | Not run |
+| G4. Install command | Not run. The script and the zip downloaded to the MPC, and the checksum matched. |
+
+Known and not fixed: If you change a Backup Folder to a Cloud Sync Folder while it has a conflict copy, a second,
+identical copy is added.

@@ -39,6 +39,11 @@ list that doesn't scroll does.
   STRESS=/tmp/stress GOFLAGS=-mod=vendor go test -run TestStress ./internal/ui/
   ```
 
+## Before a release
+
+Run [TESTPLAN.md](TESTPLAN.md) on a real MPC with the draft release, and record the results there. When you add a
+feature or fix a bug that the automated tests can't cover, add a test to the plan in the same commit.
+
 ## Words
 
 All text on the MPC, the website, and in the manual follows [STYLE.md](STYLE.md), which is based on the Microsoft

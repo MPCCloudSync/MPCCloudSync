@@ -234,6 +234,9 @@ remains readable. Open questions go at the end until they're settled.
 - **Test builds are private draft releases.** GitHub Actions makes the draft, and its zip is copied to an MPC to try
   before it's published. The public test installer at mpccloudsync.com/ti and the `test` pre-release are gone, because
   anyone could install an old test build from them. (Dec 2026)
+- **Every release is tested on a real MPC with a written plan.** TESTPLAN.md lists the tests, for both clouds and both
+  folder types, and keeps the results for each release. The automated tests use a stand-in for the clouds, which
+  missed problems that the real Google Drive showed. (Dec 2026)
 
 ## Open questions
 
