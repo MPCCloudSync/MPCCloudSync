@@ -710,6 +710,8 @@ func (s *Server) items(w http.ResponseWriter, r *http.Request, rest string) {
 		n.parent, n.name = newParent, newName
 		if body.FS != nil {
 			n.mtime = body.FS.LastModifiedDateTime
+		} else {
+			n.mtime = time.Now() // as OneDrive does, also for a new name only
 		}
 		s.touch(n)
 		writeJSON(w, 200, s.itemJSON(n))

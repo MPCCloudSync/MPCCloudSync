@@ -812,6 +812,9 @@ func (c *Client) Move(ctx context.Context, id, newParentID, newName, ifMatch str
 	if newName != "" {
 		body["name"] = newName
 	}
+	if !cur.Folder && !cur.ModTime.IsZero() { // a new name isn't a new version: keep its date
+		body["modifiedTime"] = cur.ModTime.UTC().Format(time.RFC3339Nano)
+	}
 	var f file
 	if err := c.sendJSON(ctx, "PATCH", "/drive/v3/files/"+url.PathEscape(id)+"?"+v.Encode(), body, &f); err != nil {
 		return cloud.Item{}, err

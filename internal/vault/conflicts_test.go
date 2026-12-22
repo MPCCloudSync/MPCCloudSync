@@ -17,7 +17,10 @@ func conflicted(t *testing.T) (*rig, *Root, string) {
 	g := newRig(t)
 	g.fg.Put(confRemote+"/Song.xpj", []byte("the cloud's"))
 	r := g.root(KindCloudBacked, confRemote, "")
-	os.WriteFile(filepath.Join(r.FilesDir(), "Song.xpj"), []byte("the MPC's, newer"), 0o644)
+	song := filepath.Join(r.FilesDir(), "Song.xpj")
+	os.WriteFile(song, []byte("the MPC's, newer"), 0o644)
+	saved := time.Now().Add(-3 * time.Hour)
+	os.Chtimes(song, saved, saved)
 	if err := r.Adopt(); err != nil {
 		t.Fatal(err)
 	}
@@ -69,6 +72,7 @@ func TestResolveConflict(t *testing.T) {
 					}
 				}
 				before := puts(g.fg)
+				dates := r.Conflicts("OneDrive")[0]
 				becomes := r.Conflicts("OneDrive")[0].IfCloud
 				if useMPC {
 					becomes = r.Conflicts("OneDrive")[0].IfMPC
@@ -90,6 +94,14 @@ func TestResolveConflict(t *testing.T) {
 					t.Errorf("the other version's name: %q", other)
 				}
 				g.check(r, want)
+				// a new name isn't a new version: both keep their dates
+				mine, theirs := "Song.xpj", other
+				if !useMPC {
+					mine, theirs = other, "Song.xpj"
+				}
+				if a, b := r.ix.get(mine).MTime, r.ix.get(theirs).MTime; a.Sub(dates.MPCTime).Abs() > 2*time.Second || !b.Equal(dates.CloudTime) {
+					t.Errorf("the dates changed: %v and %v, were %v and %v", a, b, dates.MPCTime, dates.CloudTime)
+				}
 				if n := puts(g.fg) - before; uploaded && n != 0 {
 					t.Errorf("%d uploads to rename two files", n)
 				}

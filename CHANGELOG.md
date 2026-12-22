@@ -11,6 +11,7 @@ Choose which version to use when a file changed on the MPC and in the cloud.
 - **Nothing is deleted:** The other version remains in the same folder, with a name that says where it came from.
 - **Resolve all:** Choose once for every file.
 - **Conflicts have their own filter** in **Recent activity** and **Sync history**, separate from **Problems**.
+- Fixed: When you renamed or moved a file on the MPC, its modified date in OneDrive changed to the time of the rename. It now keeps its date.
 
 ## 1.4.2
 
