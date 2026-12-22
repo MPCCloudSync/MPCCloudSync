@@ -842,7 +842,7 @@ type workModeScreen struct {
 // syncCardText explains a Cloud Sync Folder before it's made, with the free-up time it starts with (the default in
 // Settings), since that's when files leave the MPC.
 func syncCardText(days int) string {
-	free := "By default, files you haven't opened for " + daysText(days) + " are removed from the MPC after they're safely in the cloud, and download when you open them."
+	free := "By default, files you haven't opened for " + daysText(days) + " are removed from the MPC after they're safely in the cloud. They download when you open them."
 	if days == 0 {
 		free = "By default, files remain on the MPC and are never removed."
 	}

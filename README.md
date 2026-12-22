@@ -124,7 +124,7 @@ All tests run offline. They cover:
 
 ## Limits
 
-- **MPC pauses while Cloud Sync is open** A launcher gets no screen inside MPC, so the tile pauses MPC while it shows Cloud Sync's screens and wakes it afterward. The project stays open, and playback carries on where it was. On an MPC that can't be paused, MPC closes and starts again instead, and unsaved changes are lost. The screens are checked only on a first-generation MPC One. What each tap did is in `/data/mpc-addins/mpccloudsync/launcher.log`.
+- **MPC pauses while Cloud Sync is open** A launcher gets no screen inside MPC, so the tile pauses MPC while it shows Cloud Sync's screens and wakes it afterward. The project remains open, and playback carries on where it was. On an MPC that can't be paused, MPC closes and starts again instead, and unsaved changes are lost. The screens are checked only on a first-generation MPC One. What each tap did is in `/data/mpc-addins/mpccloudsync/launcher.log`.
 - **MPC 3.11 or later, with enhancements on** Launchers are a beta enhancement in MPC 3.11. They appear only while **Enable Enhancements** is on.
 - **SD cards and USB drives only** Cloud files, the Cloud folder and synced folders never use the MPC's own storage: Akai's partitions under `/media`, including `az01-*`, `acvs-*` and internal storage, the second-generation NVMe drive, `/sdcard` and `/data`. That storage isn't offered and can't be chosen. A folder set up there by an earlier version waits, untouched. An SSD you installed in a Live or X counts as an external drive.
 - **Google Drive supports MPC folders only** Google's device sign-in grants access only to files the app creates, so folders already in someone's Drive can't appear in the Browser.

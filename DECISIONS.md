@@ -37,8 +37,8 @@ remains readable. Open questions go at the end until they're settled.
   no data wheel or Q-Link control. (Dec 2026)
 - **Design for many accounts, folders and files.** Every list scrolls, rows of cards become one row that opens a list
   past about three, and long names are shortened. See AGENTS.md and `TestStress`. (Dec 2026)
-- **Words follow the Microsoft Writing Style Guide plus the project style sheet.** The style sheet is the Claude Doc
-  "MPC Cloud Sync style sheet". "Tap" on the MPC, "select" on the web; "remain", never "stay". (Dec 2026)
+- **Words follow the Microsoft Writing Style Guide plus the project style sheet.** The style sheet is
+  STYLE.md. "Tap" on the MPC, "select" on the web; "remain", never "stay". (Dec 2026)
 - **The name is "MPC Cloud Sync".** The tile says "Cloud Sync". File, repo and code names use `MPCCloudSync`, with no
   spaces in URLs. (Dec 2026)
 

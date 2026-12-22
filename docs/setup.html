@@ -22,7 +22,7 @@
 </ul></div>
 
 <h2 id="enhancements">Turn on enhancements</h2>
-<p>The Cloud Sync tile is a launcher, one of MPC's enhancements. Launchers appear in the Mode Menu on their own page, after the modes.</p>
+<p>The Cloud Sync tile is a launcher, one of MPC's enhancements. Launchers appear in the mode menu on their own page, after the modes.</p>
 <div class="note"><b>Before you turn them on</b> Akai describes enhancements as beta features that may make the MPC unstable. A launcher, such as Cloud Sync, has full access to the MPC, including its system files and your drives. Akai doesn't test or support launchers, so use only ones you trust. MPC Cloud Sync is free software and comes without a warranty.</div>
 <ol class="steps">
   <li>On the MPC, go to <b>Preferences</b> &gt; <b>Enhancements</b>.</li>
@@ -35,7 +35,7 @@
 <p>Install with one command, or copy the Cloud Sync tile from a USB drive or SD card. Either way, MPC keeps running.</p>
 <h3>With the install command</h3>
 <ol class="steps">
-  <li>Open the MPC's command line. On the MPC, tap <b>Developer</b> in the Mode Menu, or hold <b>Shift</b> and press <b>Menu</b>. Or connect from a computer with SSH, using PuTTY on Windows or Terminal on a Mac. Sign in as <b>root</b>. By default, there's no password. To find the MPC's IP address, go to <b>Preferences</b> &gt; <b>Ethernet</b> or <b>Wi-Fi</b>, hold <b>Shift</b>, and then tap <b>Info</b>.</li>
+  <li>Open the MPC's command line. On the MPC, tap <b>Developer</b> in the mode menu, or hold <b>Shift</b> and press <b>Menu</b>. Or connect from a computer with SSH, using PuTTY on Windows or Terminal on a Mac. Sign in as <b>root</b>. By default, there's no password. To find the MPC's IP address, go to <b>Preferences</b> &gt; <b>Ethernet</b> or <b>Wi-Fi</b>, hold <b>Shift</b>, and then tap <b>Info</b>.</li>
   <li>Enter this command:
 <pre><code>wget -qO- mpccloudsync.com/i | sh</code></pre>
   The command downloads MPC Cloud Sync, checks it against its SHA-256 checksum, puts the Cloud Sync tile in <i>MPC Documents › Launchers</i> on the internal drive and starts syncing.</li>
@@ -82,10 +82,10 @@
 <h2 id="remove">Remove MPC Cloud Sync</h2>
 <p><a href="#open">Open Cloud Sync</a>, go to <b>Settings</b>, and then tap <b>Uninstall Cloud Sync</b>. The screen shows what each folder becomes:</p>
 <ul>
-  <li><b>Cloud Sync Folders</b> become plain folders in the same place in the Browser, with every file that's on the MPC. Files in the cloud only remain there, and each folder gets a list of them, named <i>In the cloud only - MPC Cloud Sync.txt</i>.</li>
+  <li><b>Cloud Sync Folders</b> become plain folders in the same place in the Browser, with every file that's on the MPC. Cloud-only files remain in the cloud, and each folder gets a list of them, named <i>In the cloud only - MPC Cloud Sync.txt</i>.</li>
   <li><b>Backup Folders</b> remain as they are.</li>
 </ul>
-<p>To have every file on the MPC, turn on <b>Download</b> for a folder, or tap <b>Download all</b>. Cloud Sync downloads its files in the cloud only before it uninstalls. Download is offered only when the files fit on the drive. Then tap <b>Uninstall</b>. Cloud Sync and its tile are removed, and the screen returns to MPC.</p>
+<p>To have every file on the MPC, turn on <b>Download</b> for a folder, or tap <b>Download all</b>. Cloud Sync downloads the cloud-only files before it uninstalls. Download is offered only when the files fit on the drive. Then tap <b>Uninstall</b>. Cloud Sync and its tile are removed, and the screen returns to MPC.</p>
 <p>Nothing is deleted from OneDrive or Google Drive.</p>
 
 </main>

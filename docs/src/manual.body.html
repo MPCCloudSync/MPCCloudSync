@@ -8,7 +8,7 @@ description: How to use Cloud Sync on the Akai MPC: accounts, Cloud Sync Folders
 <h2 id="home">Home screen</h2>
 <p>To open Cloud Sync, press <b>Menu</b>, go to the page after the modes, and tap <b>Cloud Sync</b>. Cloud Sync asks whether to save your project first. To save it, tap <b>Go back</b>. To open Cloud Sync, tap <b>Continue</b>.</p>
 <img class="shot" src="assets/shots/ask.png" alt="Save your project first? With the buttons Go back and Continue">
-<p>MPC pauses while Cloud Sync is open. It doesn't close: your project stays open, and playback carries on where it was when you return. Save first anyway, in case the MPC is turned off or can't carry on. What you play on a MIDI keyboard while MPC is paused is ignored. If MPC is playing other gear, such as a synth, over MIDI, its notes end when MPC pauses. MIDI clock stops too, so gear that follows MPC's tempo stops or drifts until you return.</p>
+<p>MPC pauses while Cloud Sync is open. It doesn't close. Your project remains open, and playback carries on where it was when you return. Save first anyway, in case the MPC is turned off or can't carry on. What you play on a MIDI keyboard while MPC is paused is ignored. If MPC is playing other gear, such as a synth, over MIDI, its notes end when MPC pauses. MIDI clock stops too, so gear that follows MPC's tempo stops or drifts until you return.</p>
 <p>Don't connect or remove an SD card or USB drive while Cloud Sync is open. Return to MPC first, and eject a drive there before you remove it.</p>
 <p>To return to MPC, tap the arrow at the top left of the home screen. Syncing runs in the background either way.</p>
 <div class="note"><b>If the question doesn't appear</b> Cloud Sync couldn't pause this MPC, so MPC closes while Cloud Sync is open and starts again when you return. Unsaved changes are lost, so always save first.</div>
@@ -66,7 +66,7 @@ description: How to use Cloud Sync on the Akai MPC: accounts, Cloud Sync Folders
 
 <h2 id="onedrive-folders">A folder in the cloud</h2>
 <p><b>A folder in the cloud</b> works with <img class="brand" src="assets/onedrive.png" alt="">OneDrive only. It adds a folder that's already in OneDrive to the MPC's Browser as a Cloud Sync Folder. On the MPC, it appears on your drive for cloud files, in <i>Cloud › the account's name › the folder's name</i>. Every file is listed right away with its name and size, and downloads the first time you open it. A large sample library uses no space until you open its files. Changes sync both ways.</p>
-<p>This isn't available with Google Drive, so Google Drive accounts are shown grayed out. For the reason, see <a href="index.html#drives">OneDrive and Google Drive</a>.</p>
+<p>This isn't available with Google Drive, so Google Drive accounts are marked <b>Not supported</b>. For the reason, see <a href="index.html#drives">OneDrive and Google Drive</a>.</p>
 
 <h2 id="storage">Where the files are</h2>
 <p>When a folder on the MPC becomes a Cloud Sync Folder, its files move to a folder named <code>.mpccloudsync</code> on the same drive. Cloud Sync shows them in the folder's usual place, so nothing changes in the MPC's Browser and projects still find their samples.</p>
@@ -93,7 +93,7 @@ description: How to use Cloud Sync on the Akai MPC: accounts, Cloud Sync Folders
 <p>If something is wrong, or the folder's drive isn't connected, an explanation appears instead of the cards.</p>
 <table>
   <tr><th>Control</th><th>What it does</th></tr>
-  <tr><td>Status</td><td>Tap the status to see what's behind it: the changes that are waiting, the files that can't sync, <b>Sign in again</b> or the sync history. While files transfer, the bar beside it shows how much is done. For uploads, that's the whole batch.</td></tr>
+  <tr><td>Status</td><td>Tap the status to see what's behind it: the changes that are waiting, the files that can't sync, <b>Sign in again</b> or the sync history. While files transfer, the bar beside it shows how much is done. For uploads, it covers every waiting file, not only the current one.</td></tr>
   <tr><td>Sync history</td><td>Lists what this folder uploaded and downloaded, newest first. Each entry shows the cloud's icon and an arrow for the direction. Below them are the file's folder in the cloud, starting with the account, and what happened. Use the filters at the top to see only waiting changes, uploads, downloads or problems. Each waiting change says why it's waiting. Tap an entry to see all of it, including the full path, the exact time and any details from the cloud.</td></tr>
   <tr><td>Sync now</td><td>Syncs the folder right away. The button shows <b>Syncing…</b> until it finishes. The status at the top shows the result.</td></tr>
   <tr><td>Pause</td><td>Stops syncing this folder until you tap <b>Resume</b>. Files already on the MPC still open, and changes wait.</td></tr>
