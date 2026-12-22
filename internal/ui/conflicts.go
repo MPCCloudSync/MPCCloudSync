@@ -201,20 +201,23 @@ func (rs *resolveScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sna
 	if useMPC {
 		other = cr.IfMPC
 	}
-	u.chooseVersion(c, body, mpc, cld, cloud, "becomes", rs.busy,
-		[2]string{name, "Used on the MPC and in " + cloud + "."},
-		[2]string{filepath.Base(other), "Kept in the same folder, on the MPC and in " + cloud + "."},
-		useMPC, "Use the MPC's version", "Use "+cloud+"'s version", func() {
-			rs.busy = true
-			u.resolving(rs, func() { rs.busy = false }, func() (string, error) {
-				return "Resolved. " + name + " is the version you chose.", u.App.ResolveConflict(root, cp, useMPC)
-			})
+	u.chooseVersion(c, body, mpc, cld, rs.busy, func(p image.Rectangle) {
+		a, b := "The MPC's version", cloud+"'s version"
+		if !useMPC {
+			a, b = b, a
+		}
+		becomes(c, p, p.Min.Y+62, a+" becomes", name, "Used on the MPC and in "+cloud+".", true)
+		becomes(c, p, p.Min.Y+140, b+" becomes", filepath.Base(other), "Kept in the same folder, on the MPC and in "+cloud+".", false)
+	}, useMPC, "Use the MPC's version", "Use "+cloud+"'s version", func() {
+		rs.busy = true
+		u.resolving(rs, func() { rs.busy = false }, func() (string, error) {
+			return "Resolved. " + name + " is the version you chose.", u.App.ResolveConflict(root, cp, useMPC)
 		})
+	})
 }
 
-// chooseVersion draws the two cards, what happens to each, and the buttons. main and other are each a new name and a
-// note, for the version that's chosen and the one that isn't.
-func (u *UI) chooseVersion(c *Canvas, body image.Rectangle, mpc, cld version, cloud, verb string, busy bool, main, other [2]string,
+// chooseVersion draws the two cards, What happens (its text is drawn by what), and the buttons.
+func (u *UI) chooseVersion(c *Canvas, body image.Rectangle, mpc, cld version, busy bool, what func(p image.Rectangle),
 	useMPC bool, yesMPC, yesCloud string, act func()) {
 	x0, x1 := 28, u.w-28
 	half := (x1 - x0 - 24) / 2
@@ -226,12 +229,11 @@ func (u *UI) chooseVersion(c *Canvas, body image.Rectangle, mpc, cld version, cl
 	p := image.Rect(x0, top+208, x1, by-28)
 	c.RoundRect(p, 16, cPanel)
 	sectionLabel(c, p.Min.X+28, p.Min.Y+38, "What happens")
-	a, b, yes := "The MPC's version", cloud+"'s version", yesMPC
+	what(p)
+	yes := yesMPC
 	if !useMPC {
-		a, b, yes = b, a, yesCloud
+		yes = yesCloud
 	}
-	becomes(c, p, p.Min.Y+62, a+" "+verb, main[0], main[1], true)
-	becomes(c, p, p.Min.Y+140, b+" "+verb, other[0], other[1], false)
 
 	u.button(c, image.Rect(x0, by, x0+260, by+72), "Decide later", false, func() { u.Pop() })
 	if busy {
@@ -313,15 +315,17 @@ func (rs *resolveAllScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.
 	if useMPC {
 		example = rows[0].IfMPC
 	}
-	whose := strings.ToUpper(cloud[:1]) + cloud[1:]
-	u.chooseVersion(c, body, mpc, cld, whose, "gets", rs.busy,
-		[2]string{"the file's name", "Used on the MPC and in " + cloud + "."},
-		[2]string{"a new name, like " + filepath.Base(example), "Kept in the same folder, on the MPC and in " + cloud + "."},
-		useMPC, "Use the MPC's versions", "Use "+cloud+"'s versions", func() {
-			rs.busy = true
-			u.resolving(rs, func() { rs.busy = false }, func() (string, error) {
-				n, err := u.App.ResolveAllConflicts(root, useMPC)
-				return "Resolved " + plural(n, "conflict", "conflicts") + ".", err
-			})
+	// what's added to a name, from a real one: "(OneDrive 2026-12-21 2019)"
+	added := strings.TrimSuffix(filepath.Base(example), filepath.Ext(example))
+	added = added[max(0, strings.LastIndex(added, " (")+1):]
+	u.chooseVersion(c, body, mpc, cld, rs.busy, func(p image.Rectangle) {
+		y := c.Paragraph(p.Min.X+28, p.Min.Y+88, p.Dx()-56, "Both versions are kept, on the MPC and in "+cloud+".", 26, true, cText, 36)
+		c.Paragraph(p.Min.X+28, y+12, p.Dx()-56, "The one you don't choose gets something like "+added+" added to its name.", 24, false, cDim, 34)
+	}, useMPC, "Use the MPC's versions", "Use "+cloud+"'s versions", func() {
+		rs.busy = true
+		u.resolving(rs, func() { rs.busy = false }, func() (string, error) {
+			n, err := u.App.ResolveAllConflicts(root, useMPC)
+			return "Resolved " + plural(n, "conflict", "conflicts") + ".", err
 		})
+	})
 }
