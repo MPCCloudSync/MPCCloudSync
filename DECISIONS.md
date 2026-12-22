@@ -28,6 +28,11 @@ remains readable. Open questions go at the end until they're settled.
 - **Cloud folders appear under `Cloud/<account>/<folder>` on the drive.** Files download when they're opened, and
   files not used for a while can be freed up from the MPC while they remain in the cloud. (Dec 2026)
 - **Conflicts keep both copies.** Nothing is overwritten silently. (Nov 2026)
+- **The person chooses which version gets the file's name.** Until then, the cloud's version has it. The MPC's version is
+  chosen to begin with, because it's the one being worked on. The other version is renamed and never deleted. Each file is
+  a conflict of its own, with no special treatment for projects. Resolve all is on the list, not on a file. (Dec 2026)
+- **A conflict is known by its file names only.** `name (MPC conflict date time)` beside `name` is a conflict, so
+  conflicts from earlier versions, or from before a reinstall, can be resolved too. (Dec 2026)
 - **Names the cloud rejects are never renamed.** Renaming would break MPC projects, including on MPC for a computer.
   Such files remain on the MPC only, and Cloud Sync says they can't sync and why. (Dec 2026)
 
@@ -225,7 +230,4 @@ remains readable. Open questions go at the end until they're settled.
 
 ## Open questions
 
-- **Samples for the copy of a project.** When both versions of an MPC project are kept, the renamed one opens without its
-  samples, because the MPC looks for them in `<project name>_[ProjectData]` (checked on an MPC One). The manual says how
-  to swap the names. Cloud Sync could give the copy a samples folder of its own.
 - **Second-generation MPCs.** The 64-bit build is untested on a device.

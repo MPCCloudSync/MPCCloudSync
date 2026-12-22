@@ -165,6 +165,8 @@ func (f *folderScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snaps
 			}
 		}
 		open = func() { u.Push(&signInScreen{provider: prov}) }
+	case showsConflicts(*rv):
+		open = func() { u.Push(&activityScreen{root: id, label: label, filter: "conflicts"}) }
 	case st.Problems > 0 && st.State != "error":
 		open = openProblems
 	case st.Pending > 0:

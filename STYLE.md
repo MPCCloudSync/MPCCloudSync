@@ -62,6 +62,7 @@ Use one name for each thing, everywhere. The left column is the name to use.
 | OneDrive, Google Drive | The services, by their own names; *work or school account* and *personal account* for OneDrive account types | provider, Graph, gdrive |
 | Browser | The MPC's file browser, as Akai names it | browser (lowercase), file manager |
 | conflict copy | The MPC's version saved beside the cloud's when both changed | duplicate, fork |
+| conflicts to resolve; Resolve; Resolve all | Files with two versions for the reader to choose from. "The MPC's version" and "the cloud's version", or OneDrive's or Google Drive's, are the two. The one that isn't chosen *remains* with a new name. | merge, overwrite, winner, loser, local version, remote version |
 | MPC 3.11 | The MPC's software version | MPC OS, firmware build, build ID (except in bug reports) |
 | SD card, USB drive, internal drive | Where an MPC folder lives | SSD, disk, volume |
 

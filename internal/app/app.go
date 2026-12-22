@@ -845,6 +845,7 @@ type RootView struct {
 	ProblemFiles                           []vault.ProblemFile   // files that can't sync (a few), with why
 	LeftFiles                              []vault.ProblemFile   // files left on the MPC only, by choice (a few)
 	Waiting                                []vault.WaitingChange // changes waiting to reach the cloud, and why (the first few hundred)
+	Conflicts                              []vault.Conflict      // files with two versions to choose between
 	Status                                 vault.Status
 }
 
@@ -880,13 +881,13 @@ func (a *App) Snapshot() Snapshot {
 		Busy: a.busy, BusyDone: a.busyDone, DeviceName: cfg.DeviceName, Paused: cfg.Paused,
 		ClientIDSet: cfg.ClientID != "" || a.opt.ClientID != "", Update: a.updateView(), UpdatedFrom: a.updatedFrom}
 	s.Activity = append(s.Activity, a.activity...)
-	labels := map[string]string{}
+	labels, cloudNames := map[string]string{}, map[string]string{}
 	counts := map[string]int{}
 	for _, rt := range a.roots {
 		counts[rt.r.Spec.Account]++
 	}
 	for _, ac := range a.accounts {
-		labels[ac.file.ID] = ac.file.Label
+		labels[ac.file.ID], cloudNames[ac.file.ID] = ac.file.Label, CloudName(ac.file.Provider)
 		s.Accounts = append(s.Accounts, AccountView{ID: ac.file.ID, Provider: ac.file.Provider, Label: ac.file.Label, Name: ac.file.DisplayName,
 			Email: ac.file.Email, DriveType: ac.file.DriveType, State: ac.state, Detail: ac.detail,
 			Used: ac.info.Used, Total: ac.info.Total, Folders: counts[ac.file.ID]})
@@ -912,6 +913,9 @@ func (a *App) Snapshot() Snapshot {
 			FreeUpDays: sp.FreeUpDays, Status: rt.r.Status()}
 		if v.Status.Problems > 0 {
 			v.ProblemFiles = rt.r.ProblemFiles(50, false)
+		}
+		if v.Status.Conflicts > 0 {
+			v.Conflicts = rt.r.Conflicts(cloudNames[sp.Account])
 		}
 		if v.Status.Left > 0 {
 			v.LeftFiles = rt.r.ProblemFiles(50, true)

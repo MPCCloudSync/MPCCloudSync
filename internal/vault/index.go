@@ -33,7 +33,9 @@ type Entry struct {
 	Left bool `json:"left,omitempty"`
 	// Tech: the cloud's own words for the last failure behind Err, for a Details line.
 	Tech string `json:"tech,omitempty"`
-	ino  uint64
+	// After: the remote id of a file that has to be renamed in the cloud first, because this one takes its name (Resolve).
+	After string `json:"after,omitempty"`
+	ino   uint64
 }
 
 // Tombstone is a cloud item to delete.

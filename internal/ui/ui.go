@@ -458,14 +458,19 @@ func (u *UI) header(c *Canvas, scr Screen, s *app.Snapshot) {
 		c.RoundRect(pill, 20, cPanel2)
 		c.Circle(pill.Min.X+20, 38, 7, col)
 		c.TextIn(image.Rect(pill.Min.X+36, 18, pill.Max.X-8, 58), label, 22, true, cText)
-		// the pill opens what it's about: what's waiting, or the problems
+		// the pill opens what it's about: the conflicts, what's waiting, or the problems
 		filter := ""
-		pending, problems := 0, 0
+		pending, problems, conflicts := 0, 0, 0
 		for _, r := range s.Roots {
 			pending += r.Status.Pending
 			problems += r.Status.Problems
+			if showsConflicts(r) {
+				conflicts += r.Status.Conflicts
+			}
 		}
 		switch {
+		case conflicts > 0:
+			filter = "conflicts"
 		case pending > 0:
 			filter = "waiting"
 		case problems > 0:
@@ -487,7 +492,7 @@ func overallStatus(s *app.Snapshot) (string, color.Color) {
 		return "Not signed in", cFaint
 	}
 	pending, offline, signin, problems, transfers, ups, downs := 0, false, false, 0, 0, 0, 0
-	nodrive := false
+	nodrive, conflicts := false, 0
 	for _, a := range s.Accounts {
 		switch a.State {
 		case "nodrive":
@@ -501,6 +506,9 @@ func overallStatus(s *app.Snapshot) (string, color.Color) {
 	for _, r := range s.Roots {
 		pending += r.Status.Pending
 		problems += r.Status.Problems
+		if showsConflicts(r) {
+			conflicts += r.Status.Conflicts
+		}
 		transfers += len(r.Status.Transfers)
 		for _, t := range r.Status.Transfers {
 			if t.Up {
@@ -520,6 +528,8 @@ func overallStatus(s *app.Snapshot) (string, color.Color) {
 		return "Sign in again", cBad
 	case nodrive:
 		return "Drive not connected", cWarn
+	case conflicts > 0:
+		return conflictWords(conflicts), cWarn
 	case offline:
 		return "Offline", cWarn
 	case transfers > 0 && pending > transfers:

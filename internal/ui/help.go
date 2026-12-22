@@ -87,8 +87,10 @@ func (h *helpScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapsho
 
 const (
 	helpConflicts = "If a file changes on the MPC and in the cloud before they sync, Cloud Sync keeps both. The cloud's " +
-		"version keeps the name, and the MPC's version is saved beside it as \"name (MPC conflict date time)\". Recent " +
-		"activity lists each conflict."
+		"version keeps the name, and the MPC's version is saved beside it as \"name (MPC conflict date time)\". To choose " +
+		"the version you want to use, go to Recent activity, tap Conflicts, and then tap Resolve. The version you choose gets the " +
+		"file's name, on the MPC and in the cloud. The other one remains in the same folder, with a name that says where it " +
+		"came from. To choose once for every file, tap Resolve all."
 	helpFreeUp = "Removes files you haven't opened for this long from the MPC, but only after they're safely in the cloud. " +
 		"They remain in the Browser and download when you open them. Opening a file restarts its count. Tap - or + to " +
 		"change the number, or tap the number to enter any number of days."
@@ -215,7 +217,7 @@ func (us *uninstallScreen) Help() []helpTopic {
 
 func (a *activityScreen) Help() []helpTopic {
 	return []helpTopic{
-		{"Filters", "Waiting: changes that haven't reached the cloud yet, and why each one is waiting. All: everything, newest first. Uploaded and Downloaded: only those. Problems: conflicts and errors, and the folders with files that can't sync."},
+		{"Filters", "Waiting: changes that haven't reached the cloud yet, and why each one is waiting. All: everything, newest first. Uploaded and Downloaded: only those. Problems: errors, and the folders with files that can't sync. Conflicts: files with two versions, for you to choose from."},
 		{"Each entry", "On the left, the OneDrive or Google Drive icon shows which cloud, and the arrow shows the direction: green up arrows are uploads to the cloud, and blue down arrows are downloads to the MPC. The second line is the folder in the cloud, starting with the account. The third line says what happened, or why a change is waiting."},
 		{"Entries", "Tap an entry to see all of it, including the full path, the exact time and any details from the cloud. The history keeps the latest 2,000 entries for all folders, and it remains after Cloud Sync restarts or updates."},
 		{"Conflicts", helpConflicts},

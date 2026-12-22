@@ -19,14 +19,12 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"mpccloudsync.com/cloudsync/internal/cloud"
 	"mpccloudsync.com/cloudsync/internal/qxhash"
@@ -85,6 +83,7 @@ type Status struct {
 	Pending               int // uploads and other changes waiting
 	Problems              int // files that can't be uploaded (names)
 	Left                  int // files and folders left on the MPC only, by choice
+	Conflicts             int // files with two versions to choose between (Conflicts)
 	// The uploads under way as one batch: everything waiting when it began, plus what joined since. BatchDone of
 	// BatchTotal bytes are in the cloud; both are 0 when nothing is waiting.
 	BatchDone, BatchTotal int64
@@ -420,6 +419,9 @@ func (r *Root) Status() Status {
 		}
 		st.Files++
 		st.AllBytes += e.Size
+		if r.conflictOfLocked(p) != "" {
+			st.Conflicts++
+		}
 		if e.Local {
 			st.LocalFiles++
 			st.LocalBytes += e.Size
@@ -906,27 +908,7 @@ func (r *Root) applyBackupLocked(it cloud.Item, known bool, oldPath, newPath str
 	e.ETag = it.ETag
 }
 
-func (r *Root) conflictName(p string) string {
-	dir, name := parentOf(p), baseOf(p)
-	ext := path.Ext(name)
-	stem := strings.TrimSuffix(name, ext)
-	stamp := r.now().Format("2006-01-02 1504")
-	// a name can have 255 bytes at most: a very long one is shortened to make room for what's added
-	for len(stem)+len(ext) > 215 && stem != "" {
-		_, n := utf8.DecodeLastRuneInString(stem)
-		stem = stem[:len(stem)-n]
-	}
-	for i := 1; ; i++ {
-		n := fmt.Sprintf("%s (MPC conflict %s)%s", stem, stamp, ext)
-		if i > 1 {
-			n = fmt.Sprintf("%s (MPC conflict %s %d)%s", stem, stamp, i, ext)
-		}
-		q := join(dir, n)
-		if r.ix.get(q) == nil {
-			return q
-		}
-	}
-}
+func (r *Root) conflictName(p string) string { return r.altName(p, "MPC conflict", r.now()) }
 
 // splitConflictLocked moves the MPC's version of p (the entry e, with its local copy and any open handles) to a
 // conflict name as a new, unsynced file. If e had a cloud identity, p keeps it as a cloud-only entry the caller
@@ -1392,6 +1374,9 @@ func (r *Root) nextJob(parallel bool) (job, bool) {
 		parent := r.ix.get(parentOf(p))
 		if parent == nil || parent.RID == "" {
 			continue // its folder isn't in the cloud yet
+		}
+		if r.waitsLocked(e) {
+			continue
 		}
 		switch {
 		case e.Dir && e.RID == "":

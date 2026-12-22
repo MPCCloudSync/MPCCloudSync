@@ -948,6 +948,60 @@ func (a *App) LeaveOnMPC(rootID string, paths ...string) (int, error) {
 	return n, nil
 }
 
+// cloudName is the cloud a folder syncs with, as it's called on the screens.
+func (a *App) cloudName(account string) string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, ac := range a.accounts {
+		if ac.file.ID == account {
+			return CloudName(ac.file.Provider)
+		}
+	}
+	return CloudName("")
+}
+
+// CloudName is what a provider's cloud is called on the screens and in file names.
+func CloudName(provider string) string {
+	if provider == "gdrive" {
+		return "Google Drive"
+	}
+	return "OneDrive"
+}
+
+// ResolveConflict gives the file's name to the MPC's version or the cloud's. The other one remains, with a new name.
+func (a *App) ResolveConflict(rootID, copyPath string, useMPC bool) error {
+	a.mu.Lock()
+	rt := a.roots[rootID]
+	a.mu.Unlock()
+	if rt == nil {
+		return errors.New("That folder isn't syncing.")
+	}
+	_, err := rt.r.Resolve(copyPath, useMPC, a.cloudName(rt.r.SpecCopy().Account))
+	return err
+}
+
+// ResolveAllConflicts does the same for every conflict in a folder, or in all folders ("").
+func (a *App) ResolveAllConflicts(rootID string, useMPC bool) (int, error) {
+	a.mu.Lock()
+	var rs []*vault.Root
+	for id, rt := range a.roots {
+		if rootID == "" || id == rootID {
+			rs = append(rs, rt.r)
+		}
+	}
+	a.mu.Unlock()
+	n := 0
+	var first error
+	for _, r := range rs {
+		k, err := r.ResolveAll(useMPC, a.cloudName(r.SpecCopy().Account))
+		n += k
+		if first == nil {
+			first = err
+		}
+	}
+	return n, first
+}
+
 // SyncAgain undoes LeaveOnMPC: these paths (all left ones with none) are tried again now.
 func (a *App) SyncAgain(rootID string, paths ...string) (int, error) {
 	a.mu.Lock()

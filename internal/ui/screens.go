@@ -161,6 +161,8 @@ func statusOpens(rv app.RootView) string {
 	switch {
 	case rv.Status.State == "signin" || rv.Status.State == "error":
 		return ""
+	case showsConflicts(rv):
+		return "conflicts"
 	case rv.Status.Pending > 0:
 		return "waiting"
 	case rv.Status.Problems > 0:
@@ -243,6 +245,9 @@ func rootState(rv app.RootView) (string, color.Color) {
 	}
 	if rv.Problem != "" {
 		return "Not in the Browser", cBad
+	}
+	if showsConflicts(rv) {
+		return conflictWords(st.Conflicts), cWarn
 	}
 	if st.State == "paused" {
 		if len(st.Transfers) > 0 {
@@ -1074,13 +1079,13 @@ func (st *settingsScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sn
 // ---------------------------------------------------------------- activity
 
 // activityScreen is Recent activity (every folder), or one folder's sync history (root set). Chips along the top
-// filter it: what's waiting to reach the cloud (and why), everything, uploads, downloads or problems. Each row shows
+// filter it: what's waiting to reach the cloud (and why), everything, uploads, downloads, problems or conflicts. Each row shows
 // where a file went with icons (the MPC, OneDrive, Google Drive), the file's name, its folder and when.
 type activityScreen struct {
 	st     listState
 	root   string
 	label  string
-	filter string // "waiting", "up", "down", "problems", or "" for everything
+	filter string // "waiting", "up", "down", "problems", "conflicts", or "" for everything
 }
 
 func (a *activityScreen) Title() string {
@@ -1106,7 +1111,7 @@ func (a *activityScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sna
 		acctProv[ac.ID] = ac.Provider
 	}
 	var waiting []waitingRow
-	pending, problems := 0, 0
+	pending, problems, conflicts := 0, 0, 0
 	var problemRoots []app.RootView
 	for _, r := range s.Roots {
 		labels[r.ID], provs[r.ID] = r.Label, acctProv[r.Account]
@@ -1119,6 +1124,7 @@ func (a *activityScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sna
 		}
 		pending += r.Status.Pending
 		problems += r.Status.Problems
+		conflicts += r.Status.Conflicts
 		if r.Status.Problems > 0 {
 			problemRoots = append(problemRoots, r)
 		}
@@ -1128,12 +1134,15 @@ func (a *activityScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sna
 	}
 	// filter chips
 	type chip struct{ key, label string }
-	chips := []chip{{"waiting", "Waiting"}, {"", "All"}, {"up", "Uploaded"}, {"down", "Downloaded"}, {"problems", "Problems"}}
+	chips := []chip{{"waiting", "Waiting"}, {"", "All"}, {"up", "Uploaded"}, {"down", "Downloaded"}, {"problems", "Problems"}, {"conflicts", "Conflicts"}}
 	if pending > 0 {
 		chips[0].label = "Waiting (" + commas(pending) + ")"
 	}
 	if problems > 0 {
 		chips[4].label = "Problems (" + commas(problems) + ")"
+	}
+	if conflicts > 0 {
+		chips[5].label = "Conflicts (" + commas(conflicts) + ")"
 	}
 	x, cy := 28, body.Min.Y+44
 	for _, ch := range chips {
@@ -1151,6 +1160,15 @@ func (a *activityScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sna
 	}
 	top := body.Min.Y + 96
 	view := image.Rect(28, top, u.w-40, body.Max.Y-20)
+
+	if a.filter == "conflicts" {
+		if conflicts > 1 { // the same choice for all of them, at the end of the filters
+			root := a.root
+			u.button(c, image.Rect(u.w-40-190, cy-30, u.w-40, cy+30), "Resolve all", true, func() { u.Push(&resolveAllScreen{root: root}) })
+		}
+		a.drawConflicts(u, c, view, s)
+		return
+	}
 
 	if a.filter == "waiting" {
 		if len(waiting) == 0 {
@@ -1219,7 +1237,7 @@ func (a *activityScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sna
 				continue
 			}
 		case "problems":
-			if e.Kind != "error" && e.Kind != "conflict" {
+			if e.Kind != "error" {
 				continue
 			}
 		}
@@ -1258,6 +1276,10 @@ func (a *activityScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sna
 		}
 		c.TextCenter(image.Rect(0, view.Min.Y+40, u.w, view.Min.Y+80), msg, 24, false, cDim)
 		return
+	}
+	open := map[string]bool{}
+	for _, cr := range conflictRows(s, a.root) {
+		open[cr.root+"/"+cr.Copy] = true
 	}
 	u.list(c, view, &a.st, len(ev), rowH, 10, func(cc *Canvas, i int, r image.Rectangle) {
 		e := ev[i]
@@ -1312,7 +1334,13 @@ func (a *activityScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sna
 		cc.TextRight(image.Rect(r.Max.X-230, r.Min.Y+48, r.Max.X-52, r.Min.Y+76), when, 18, false, cFaint)
 		cc.iconChevron(r.Max.X-28, r.Min.Y+r.Dy()/2, 22, false, cDim)
 		label, prov := labels[e.Root], provs[e.Root]
-		u.onTap(r, func() { u.Push(&eventScreen{e: e, label: label, provider: prov, dest: dest}) })
+		u.onTap(r, func() {
+			if e.Kind == "conflict" && open[e.Root+"/"+e.Path] {
+				u.Push(&resolveScreen{root: e.Root, copy: e.Path}) // still to resolve
+				return
+			}
+			u.Push(&eventScreen{e: e, label: label, provider: prov, dest: dest})
+		})
 	})
 }
 
