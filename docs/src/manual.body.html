@@ -125,7 +125,14 @@ description: How to use Cloud Sync on the Akai MPC: accounts, Cloud Sync Folders
 </ul>
 
 <h2 id="conflicts">Conflicts</h2>
-<p>If a file changes on the MPC and in the cloud before they sync, Cloud Sync keeps both. The cloud's version keeps the name, and the MPC's version is saved beside it as <i>name (MPC conflict date time)</i>. <b>Recent activity</b> lists each conflict.</p>
+<p>When the MPC and the cloud have different versions of a file, Cloud Sync keeps both. Nothing is overwritten. This happens when:</p>
+<ul>
+  <li>A file changes on the MPC and in the cloud before they sync.</li>
+  <li>You add a folder that the cloud already has, for example after you reinstall Cloud Sync, and a file in it is different.</li>
+</ul>
+<p>The cloud's version keeps the name. The MPC's version is saved beside it as <i>name (MPC conflict date time)</i>, for example <i>Beat (MPC conflict 2026-12-22 0017).xpj</i>, and it uploads too. Files that are the same in both places remain one file.</p>
+<p>To see each conflict, go to <b>Recent activity</b>. Open both versions, and decide which one to keep. Then delete the other one, or save it with a new name.</p>
+
 
 <h2 id="trouble">Troubleshooting</h2>
 <h3>Cloud Sync isn't in the menu</h3>

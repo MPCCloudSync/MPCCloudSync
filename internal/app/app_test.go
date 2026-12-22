@@ -496,3 +496,66 @@ func TestOneDriveFoldersGoInDocuments(t *testing.T) {
 		return ok
 	})
 }
+
+// Adding a folder that the cloud already has, with a different version of a file: nothing on the MPC is overwritten.
+func TestAddFolderTheCloudAlreadyHas(t *testing.T) {
+	for i := 0; i < 5; i++ {
+		fg := fakegraph.New()
+		fg.Start()
+		base := testdir.New(t)
+		dir, drive := filepath.Join(base, "addin"), filepath.Join(base, "drive")
+		proj := filepath.Join(drive, "Projects")
+		os.MkdirAll(proj, 0o755)
+		device.SetDrivesHook(func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} })
+		os.WriteFile(filepath.Join(proj, "Song.xpj"), []byte("the MPC's, newer"), 0o644)
+		os.WriteFile(filepath.Join(proj, "Same.xpj"), []byte("same"), 0o644)
+		a, err := New(Options{Dir: dir, ClientID: "test", Authority: fg.URL(), Graph: fg.URL() + "/v1.0", NoMount: true, StatsURL: "-",
+			PollEvery: 5 * time.Millisecond, Logf: t.Logf, MountRoot: func(string) string { return drive }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		a.Start(ctx)
+		if err := a.SetStorageDrive(drive); err != nil {
+			t.Fatal(err)
+		}
+		a.StartSignIn("onedrive")
+		waitFor(t, "sign-in", func() bool { s := a.Snapshot(); return s.SignIn != nil && s.SignIn.State == "done" })
+		s := a.Snapshot()
+		cloud := "/Documents/MPCCloudSync/" + s.DeviceName + "/Projects/"
+		fg.Put(cloud+"Song.xpj", []byte("the cloud's"))
+		fg.Put(cloud+"Same.xpj", []byte("same"))
+		if err := a.AddWorkingFolder(s.Accounts[0].ID, proj, vault.KindCloudBacked); err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			if t.Failed() {
+				t.Logf("the cloud has %q", fg.List())
+				for _, r := range a.Snapshot().Roots {
+					t.Logf("%+v %s", r.Status, r.Problem)
+				}
+				for _, e := range a.Snapshot().Activity {
+					t.Logf("%s %s %s", e.Kind, e.Path, e.Text)
+				}
+			}
+		}()
+		waitFor(t, "both versions in the cloud", func() bool {
+			mine, theirs := false, false
+			for _, p := range fg.List() {
+				b, _ := fg.Get(p)
+				mine = mine || strings.HasPrefix(p, cloud+"Song (MPC conflict") && string(b) == "the MPC's, newer"
+				theirs = theirs || p == cloud+"Song.xpj" && string(b) == "the cloud's"
+			}
+			return mine && theirs
+		})
+		for _, r := range a.Snapshot().Roots {
+			if r.Status.CloudOnly > 1 { // only the cloud's Song.xpj
+				t.Errorf("%d files listed as in the cloud only", r.Status.CloudOnly)
+			}
+		}
+		cancel()
+		a.Stop()
+		fg.Close()
+		device.SetDrivesHook(nil)
+	}
+}

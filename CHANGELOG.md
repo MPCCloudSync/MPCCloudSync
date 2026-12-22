@@ -2,6 +2,14 @@
 
 What changed in each version of MPC Cloud Sync, newest first. To install or update, see the [setup guide](https://mpccloudsync.com/setup.html).
 
+## 1.4.2
+
+An important fix. Install it before you add a folder that's already in the cloud, for example after you reinstall Cloud Sync.
+
+- Fixed: If you added a folder from the MPC and the cloud already had it, Cloud Sync could miss some of the files on the MPC. If one of them was different from the cloud's version, opening it later could replace it with the cloud's version. Cloud Sync now sees every file, and when two versions are different, it keeps both.
+- Fixed: The list of files that remain in the cloud could name files that were on the MPC too.
+- **More careful with your files:** A download never replaces a file on the MPC that Cloud Sync doesn't know about.
+
 ## 1.4.1
 
 The folder screen is easier to read.

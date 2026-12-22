@@ -215,7 +215,8 @@ func addTree(w *fsnotify.Watcher, dir string) {
 }
 
 // Adopt takes in the files already in a cloud-backed root's store (just moved there from the working folder) as new,
-// unsynced files. Files the index already knows are left alone.
+// unsynced files. Files the index already knows are left alone, except the ones it takes to be in the cloud only
+// (claim).
 func (r *Root) Adopt() error {
 	if r.Spec.Kind == KindBackup {
 		return r.Scan()
@@ -245,10 +246,13 @@ func (r *Root) Adopt() error {
 	if err != nil {
 		return err
 	}
+	var unseen []string
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	for _, f := range found {
-		if r.ix.get(f.rel) != nil {
+		if e := r.ix.get(f.rel); e != nil {
+			if unseenEntry(e) && !f.fi.IsDir() {
+				unseen = append(unseen, f.rel)
+			}
 			continue
 		}
 		// Free up after counts from now: when a file was last opened isn't known, and its date says when it was
@@ -261,6 +265,69 @@ func (r *Root) Adopt() error {
 		r.ix.put(f.rel, e)
 	}
 	r.markDirty()
+	r.mu.Unlock()
+	r.claim(unseen)
 	go r.Wake()
 	return nil
+}
+
+// unseenEntry: the index takes this file to be in the cloud only.
+func unseenEntry(e *Entry) bool { return !e.Dir && !e.Local && !e.Dirty && e.RID != "" }
+
+// ClaimUnseen looks for files on the MPC that the index takes to be in the cloud only, and claims them. It runs before
+// anything can open a file: an index saved by 1.4.1 or earlier can have missed some. It returns how many it found.
+func (r *Root) ClaimUnseen() int {
+	if r.Spec.Kind == KindBackup {
+		return 0
+	}
+	var unseen []string
+	r.mu.Lock()
+	known := map[string]bool{}
+	for p, e := range r.ix.Entries {
+		if unseenEntry(e) {
+			known[p] = true
+		}
+	}
+	r.mu.Unlock()
+	if len(known) == 0 {
+		return 0
+	}
+	filepath.WalkDir(r.files, func(full string, d fs.DirEntry, err error) error {
+		if err != nil || !d.Type().IsRegular() {
+			return nil
+		}
+		if rel, err := filepath.Rel(r.files, full); err == nil && known[filepath.ToSlash(rel)] {
+			unseen = append(unseen, filepath.ToSlash(rel))
+		}
+		return nil
+	})
+	return r.claim(unseen)
+}
+
+// claim takes in files that are on the MPC although the index has them as in the cloud only: the cloud's list came
+// before they were taken in, or they were saved while Cloud Sync wasn't running. The same content is one file that's in
+// both places. Otherwise both versions are kept, as for any conflict: without this, opening the file would download the
+// cloud's version over the MPC's.
+func (r *Root) claim(paths []string) int {
+	n := 0
+	for _, p := range paths {
+		hash := r.hashFile(r.local(p)) // reads the whole file, so not while holding the lock
+		r.mu.Lock()
+		e := r.ix.get(p)
+		if fi, err := os.Stat(r.local(p)); err == nil && e != nil && unseenEntry(e) && r.fetching[e] == nil && r.open[e] == 0 {
+			n++
+			e.Local, e.Access = true, r.now()
+			if hash != "" && hash == e.Hash {
+				r.noteLocalStat(p, e)
+			} else {
+				r.splitConflictLocked(p, e)
+				if r.ix.get(p) != e && e.Dirty { // it has its new name; if not, it's tried again later
+					e.Size, e.MTime, e.LSize, e.LMTime = fi.Size(), fi.ModTime(), fi.Size(), fi.ModTime()
+				}
+			}
+			r.markDirty()
+		}
+		r.mu.Unlock()
+	}
+	return n
 }

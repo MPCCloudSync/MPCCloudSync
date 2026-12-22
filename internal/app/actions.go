@@ -613,8 +613,7 @@ func (a *App) convert(id, acct, name, remote, local, mountRoot string) error {
 	a.mu.Lock()
 	rt := a.roots[id]
 	a.mu.Unlock()
-	rt.r.Adopt()
-	rt.r.Save()
+	rt.r.Save() // startRoot took in the folder's files
 	a.wakeAccount(acct)
 	a.emit(vault.Event{Time: time.Now(), Root: id, Kind: "info", Text: name + " is now a Cloud Sync Folder. Uploading its files."})
 	return nil

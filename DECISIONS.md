@@ -94,11 +94,18 @@ remains readable. Open questions go at the end until they're settled.
   working program nor its settings. `folder.txt` beside each folder's files says where they belong, and *Where your
   files are.txt* says it to a person with the card in a computer. It overwrites nothing, and removes Cloud Sync only
   after every file is back. The address is /u, not /fu, which reads as an insult. (Dec 2026)
+- **A file on the MPC is never overwritten by one that Cloud Sync only thinks is missing.** A new folder's files are taken in
+  before anything reads the cloud (`startRoot`). Up to 1.4.1 that was a race, and a file that lost it counted as in the
+  cloud only, so opening it downloaded the cloud's version over it. Each start looks for such files (`ClaimUnseen`), and
+  a download first gives an unknown file a name of its own (`setAside`). (Dec 2026)
 - **Uninstalling needs every drive that has Cloud Sync Folders.** Without the drive, its files would remain in
   `.mpccloudsync` with nothing to show them. For a drive that's gone for good, the rescue command takes `lost`.
   (Dec 2026)
 - **An app, not a tile or an add-in.** That's the word people know. Akai's word, launcher, is used once in the setup
   guide. The website has a License and warranty page, and says to back up the SD card before installing. (Dec 2026)
+- **Pause is for a folder, not for all of Cloud Sync.** Each folder's screen has **Pause**, and the folder remains paused after a
+  restart, until someone taps **Resume**. There's no switch that stops the service: it runs until Cloud Sync is
+  uninstalled, and without it, Cloud Sync Folders look empty. (Dec 2026)
 
 ## Identity, hosting and accounts
 
@@ -218,6 +225,4 @@ remains readable. Open questions go at the end until they're settled.
 
 ## Open questions
 
-- **A switch to pause syncing.** The service stops only when Cloud Sync is uninstalled. A pause switch would need the
-  service to stay stopped across restarts until the user turns syncing back on.
-- **Second-generation MPCs.** The 64-bit build and its tile are untested on a device.
+- **Second-generation MPCs.** The 64-bit build is untested on a device.
