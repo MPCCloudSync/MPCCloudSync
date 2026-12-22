@@ -431,7 +431,7 @@ func (u *UI) header(c *Canvas, scr Screen, s *app.Snapshot) {
 		// the home screen, shown full-screen: its back arrow returns to MPC (syncing carries on)
 		c.iconChevron(40, 38, 34, true, cText)
 		c.logo(image.Rect(66, 16, 124, 58), cAccent)
-		u.onTap(image.Rect(0, 0, 132, 76), u.exitToMPC)
+		u.onTap(image.Rect(0, 0, 132, 76), func() { u.exitToMPC("the back arrow") })
 		x = 134
 	} else {
 		c.logo(image.Rect(24, 16, 82, 58), cAccent)
@@ -716,11 +716,17 @@ func (u *UI) Run(pageDir string, stop <-chan struct{}) {
 }
 
 // exitToMPC asks mpccloudsync-screen to give the screen back to MPC (u.mu is held, as for every tap).
-func (u *UI) exitToMPC() {
+// It logs why.
+func (u *UI) exitToMPC(why string) {
 	if u.pageDir == "" {
 		return
 	}
-	if err := os.WriteFile(filepath.Join(u.pageDir, "exit"), nil, 0o644); err != nil {
+	tmp := filepath.Join(u.pageDir, ".exit.new") // renamed, so it's never read half written
+	err := os.WriteFile(tmp, []byte(why), 0o644)
+	if err == nil {
+		err = os.Rename(tmp, filepath.Join(u.pageDir, "exit"))
+	}
+	if err != nil {
 		u.Toast("Couldn't return to MPC. Details: " + err.Error())
 		return
 	}

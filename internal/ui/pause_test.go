@@ -65,6 +65,9 @@ func TestAskFirst(t *testing.T) {
 	if !left() {
 		t.Fatal("Go back didn't go back to MPC")
 	}
+	if why, _ := os.ReadFile(exit); string(why) != "Go back" {
+		t.Fatalf("the reason is %q", why)
+	}
 
 	open()
 	u.fullFrame()

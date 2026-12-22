@@ -143,11 +143,16 @@ remains readable. Open questions go at the end until they're settled.
     display setting changes. Showing our picture on a display layer above a running MPC was rejected as too dependent
     on the hardware.
   - **Touches.** MPC gets every tap made while it was paused when it wakes, so the touch screen is taken over for the
-    visit, and taken and given back only with no finger on it. Notes from a USB keyboard also arrive when MPC wakes.
-    That's only described for now.
-  - **MPC always wakes:** with the home screen's back arrow, after 10 minutes without a touch, when Cloud Sync is
-    uninstalled, and on a signal or a crash. A guard in a systemd unit of its own wakes it if the screen host dies, and
-    `launch.sh` checks once more. Only one screen host runs at a time.
+    visit, and taken and given back only with no finger on it.
+  - **Notes.** What's played on a MIDI keyboard meanwhile waits in MPC's queue in the kernel, and MPC would record it all
+    at once when it wakes. It's taken out just before, through MPC's own open connection (`notes.go`). Only the end of a
+    note or pedal that was held since before gets through, so nothing keeps sounding. Pad hits come another way, and MPC
+    doesn't record those.
+  - **No time limit.** The screens stay until you leave them, because watching a long sync is a reason to have them open.
+    Only the question about saving gives up, after 30 seconds.
+  - **MPC always wakes:** with the home screen's back arrow, when Cloud Sync is uninstalled, and on a
+    signal or a crash. A guard in a systemd unit of its own wakes it if the screen host dies, and `launch.sh` checks once
+    more. Only one screen host runs at a time.
   - **When MPC can't be paused** (systemd can't freeze it, or the picture isn't of a known kind), it's stopped and
     started again, as in 1.3. If a pause that should work fails, MPC keeps running and nothing is shown, because
     closing it then would lose work without warning.
@@ -155,9 +160,9 @@ remains readable. Open questions go at the end until they're settled.
 - **The screens open and respond quickly.** When syncing runs and the installed build is this tile's, a tap opens the
   screens at once; the files' checksums are checked after MPC is back. The service hands the screen host raw pixels
   (`frame.raw`), because packing and unpacking a PNG for every touch was slow, and the host copies only what changed to
-  the panel. A touched control lights up on the last picture, before anything is drawn again. A paused MPC is back at once. One that
-  had to be stopped takes several seconds to start, so "Returning to MPC..." shows until
-  it draws. (Dec 2026)
+  the panel. A touched control lights up on the last picture, before anything is drawn again. A paused MPC is
+  back at once. One that had to be stopped takes several seconds to start, so "Returning to MPC..." shows until it
+  draws. (Dec 2026)
 - **MPC's graphics cache is cleared before MPC starts again,** when it had to be stopped. Each time MPC
   starts, it writes about 160 MB of graphics files under new names to `/var/tmp/filmstrips`, on `/data`. Akai's
   `/usr/lib/tmpfiles.d/acvs-filmstrips.conf` empties the folder only at power-on, so each visit to Cloud Sync would

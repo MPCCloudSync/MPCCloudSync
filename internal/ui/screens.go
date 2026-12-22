@@ -586,7 +586,7 @@ func (d *driveScreen) Title() string { return "Choose a drive for cloud files" }
 // screens shown by the tile, the back arrow returns to MPC.
 func (d *driveScreen) Back(u *UI) bool {
 	if d.firstRun && u.canExit {
-		u.exitToMPC()
+		u.exitToMPC("the back arrow")
 		return true
 	}
 	return false

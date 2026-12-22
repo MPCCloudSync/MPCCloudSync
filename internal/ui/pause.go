@@ -26,7 +26,7 @@ func (u *UI) drawAsk(c *Canvas) {
 	line(346, "Save first to be safe, in case the MPC is turned off or can't carry on.", 22, false, cDim)
 	line(382, "Don't play the pads or a keyboard until you're back.", 22, false, cDim)
 	y := p.Max.Y - 150
-	u.button(c, image.Rect(mid-390, y, mid-20, y+90), "Go back", false, u.exitToMPC)
+	u.button(c, image.Rect(mid-390, y, mid-20, y+90), "Go back", false, func() { u.exitToMPC("Go back") })
 	u.button(c, image.Rect(mid+20, y, mid+390, y+90), "Continue", true, func() {
 		u.asking = false
 		u.Invalidate()
@@ -36,7 +36,7 @@ func (u *UI) drawAsk(c *Canvas) {
 // askTimeout goes back to MPC when the question isn't answered (u.mu is held; it's called every 2 s).
 func (u *UI) askTimeout() {
 	if u.asking && !u.leaving && time.Since(u.askedAt) > askFor {
-		u.exitToMPC()
+		u.exitToMPC("no answer to the question about saving")
 	}
 }
 

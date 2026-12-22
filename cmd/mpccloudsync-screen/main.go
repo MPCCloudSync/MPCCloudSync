@@ -14,12 +14,11 @@
 // (shown.go), and with MPC stopped on the kernel's framebuffer (/dev/fb0). Touches come from the touch screen's evdev
 // device. The SDK documents none of these, so all are found and checked first.
 //
-// MPC comes back whatever happens: when the home screen's back arrow or Go back writes <page-dir>/exit, after -idle
-// with no touch, when Cloud Sync is uninstalled (its program is gone), on a signal, on a panic, or through the guard
+// MPC comes back whatever happens: when the home screen's back arrow or Go back writes <page-dir>/exit, when Cloud Sync is uninstalled (its program is gone), on a signal, on a panic, or through the guard
 // (pause.go). When MPC had to be stopped, the graphics files it writes to /var/tmp/filmstrips at each start are removed
 // before it starts (Akai's tmpfiles setting empties that folder only at power-on, and each start adds about 160 MB).
 //
-//	mpccloudsync-screen [-page-dir DIR] [-idle 10m] [-rotate ccw|cw] [-stop] [-no-stop]
+//	mpccloudsync-screen [-page-dir DIR] [-idle 0] [-rotate ccw|cw] [-stop] [-no-stop]
 //
 // Exit status: 0 when it showed the screens; 2 when they couldn't be shown, in which case MPC kept running.
 package main
@@ -54,7 +53,7 @@ const (
 func main() {
 	pageDir := flag.String("page-dir", "/run/mpccloudsync/page", "the service's page folder (frame.png, input.sock)")
 	program := flag.String("program", "/data/mpc-addins/mpccloudsync/mpccloudsyncd", "the service's program: when it's gone, Cloud Sync was uninstalled, so MPC gets the screen back")
-	idle := flag.Duration("idle", 10*time.Minute, "give the screen back to MPC after this long without a touch (0 = never)")
+	idle := flag.Duration("idle", 0, "give the screen back to MPC after this long without a touch (0 = never)")
 	rotate := flag.String("rotate", "ccw", "how the landscape page is turned onto a portrait panel: ccw (checked on a first-generation MPC One) or cw")
 	stop := flag.Bool("stop", false, "stop MPC even if it can be paused (for testing)")
 	noStop := flag.Bool("no-stop", false, "don't pause, stop or start MPC (for testing with MPC already stopped)")
@@ -214,9 +213,9 @@ func main() {
 			return
 		case <-tick.C:
 		}
-		if _, err := os.Stat(exitFile); err == nil {
+		if why, err := os.ReadFile(exitFile); err == nil {
 			os.Remove(exitFile)
-			finish("the back arrow")
+			finish(string(why))
 			return
 		}
 		if *idle > 0 && time.Since(time.Unix(0, lastTouch.Load())) > *idle {

@@ -162,6 +162,9 @@ func (p *pause) end() {
 		if p.mine != nil && isFrozen(p.cgroup) {
 			copy(p.s.mem, p.mine)
 		}
+		if isFrozen(p.cgroup) {
+			dropNotes(p.cgroup)
+		}
 		if thaw(p.cgroup) {
 			log.Printf("MPC is awake")
 		} else {
