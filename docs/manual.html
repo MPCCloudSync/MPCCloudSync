@@ -139,7 +139,14 @@
   <li>You add a folder that the cloud already has, for example after you reinstall Cloud Sync, and a file in it is different.</li>
 </ul>
 <p>The cloud's version keeps the name. The MPC's version is saved beside it as <i>name (MPC conflict date time)</i>, for example <i>Beat (MPC conflict 2026-12-22 0017).xpj</i>, and it uploads too. Files that are the same in both places remain one file.</p>
-<p>To see each conflict, go to <b>Recent activity</b>. Open both versions, and decide which one to keep. Then delete the other one, or save it with a new name.</p>
+<p>To see each conflict, go to <b>Recent activity</b>. Decide which version to keep. Then delete the other one, or save it with a new name.</p>
+<div class="note"><b>For an MPC project,</b> the version you use needs the original name. The MPC looks for a project's samples in a folder with the same name as the project, so a copy with a new name opens without its samples. To use the MPC's version:
+<ol>
+  <li>On a computer, open the project's folder in OneDrive or Google Drive.</li>
+  <li>Rename the cloud's version, for example from <i>Beat.xpj</i> to <i>Beat (cloud).xpj</i>.</li>
+  <li>Rename the MPC's version from <i>Beat (MPC conflict 2026-12-22 0017).xpj</i> to <i>Beat.xpj</i>.</li>
+</ol>
+Don't rename or delete the folder <i>Beat_[ProjectData]</i>. It has the samples for both versions.</div>
 
 
 <h2 id="trouble">Troubleshooting</h2>

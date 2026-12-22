@@ -225,4 +225,7 @@ remains readable. Open questions go at the end until they're settled.
 
 ## Open questions
 
+- **Samples for the copy of a project.** When both versions of an MPC project are kept, the renamed one opens without its
+  samples, because the MPC looks for them in `<project name>_[ProjectData]` (checked on an MPC One). The manual says how
+  to swap the names. Cloud Sync could give the copy a samples folder of its own.
 - **Second-generation MPCs.** The 64-bit build is untested on a device.
