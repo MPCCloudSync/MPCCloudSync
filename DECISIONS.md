@@ -102,8 +102,8 @@ remains readable. Open questions go at the end until they're settled.
 
 ## Identity, hosting and accounts
 
-- **Nothing personal in the project.** No joncas.net or joncas.me, and no personal name anywhere except the GitHub
-  account that publishes releases. (Dec 2026)
+- **Nothing personal in the project.** No personal domain, email address or name anywhere, except the GitHub account that
+  publishes releases and the donation link. Commits use the project's name and address. (Dec 2026)
 - **Donations go to the author's PayPal.Me link,** on the home page and at the bottom of each page. It's the one place on
   the website with a personal name. A donation doesn't buy support, features or a warranty. (Dec 2026)
 - **The top menu is Home, Setup, User manual and GitHub.** Privacy and License and warranty are linked at the bottom of every
