@@ -8,9 +8,9 @@
 # Everything is in main(), so sh has read the whole script before anything runs (it may come through a pipe).
 main() {
 set -e
-VERSION=1.4.0
-URL=https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.0/MPCCloudSync-1.4.0.zip
-SHA=0e5c70375041c9f627e112703a0564d249299949701df256b2c2bdc22b7e6f78
+VERSION=1.4.1
+URL=https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.1/MPCCloudSync-1.4.1.zip
+SHA=2604010db67e2cad56e3d2bb074453583c7066dd2aeda5a19d23d7dcc9692c49
 WHAT="MPC Cloud Sync"
 
 die() { echo "$*" >&2; exit 1; }
@@ -29,6 +29,7 @@ fetch() {
 W=$(mktemp -d /tmp/mpccloudsync.XXXXXX)
 trap 'rm -rf "$W"' EXIT
 Z=MPCCloudSync-$VERSION.zip
+echo "MPC Cloud Sync comes without a warranty. Back up your SD card before you sync folders."
 echo "Downloading $WHAT $VERSION..."
 fetch "$URL" "$W/$Z" || die "The download failed. Check that the MPC is connected to the internet. Nothing was installed."
 [ "$(sha256sum "$W/$Z" | cut -d' ' -f1)" = "$SHA" ] || die "The download doesn't match its checksum. Nothing was installed."
@@ -53,7 +54,7 @@ rm -rf "$DOCS/.cloudsync-new"
 cp -R "$P" "$DOCS/.cloudsync-new"
 rm -rf "$L"
 mv "$DOCS/.cloudsync-new" "$L"
-echo "The Cloud Sync tile is in $L."
+echo "The Cloud Sync app is in $L."
 
 echo "Installing the sync service..."
 if MPCCLOUDSYNC_NO_SCREEN=1 sh "$L/launch.sh" "$A"; then
@@ -63,7 +64,7 @@ else
 fi
 echo "To sign in and add folders, press Menu and tap Cloud Sync. MPC pauses while Cloud Sync is open,"
 echo "and carries on when you tap the arrow at the top left. Save your project first, to be safe. Syncing carries on either way."
-echo "The tile shows while Preferences > Enhancements > Enable Enhancements is on. After a firmware update, tap it once"
+echo "It's in the menu while Preferences > Enhancements > Enable Enhancements is on. After a firmware update, tap it once"
 echo "to bring syncing back."
 }
 main "$@"; exit
