@@ -35,7 +35,9 @@ type Entry struct {
 	Tech string `json:"tech,omitempty"`
 	// After: the remote id of a file that has to be renamed in the cloud first, because this one takes its name (Resolve).
 	After string `json:"after,omitempty"`
-	ino   uint64
+	// As is only for a Backup Folder: the file's name in the cloud, when a different version has its own name there (beside).
+	As  string `json:"as,omitempty"`
+	ino uint64
 }
 
 // Tombstone is a cloud item to delete.
@@ -84,7 +86,7 @@ func (ix *index) splitTwins(backup bool) bool {
 				delete(ix.Entries, p) // in the cloud only: reading the folder brings it back
 				continue
 			}
-			e.RID, e.ETag, e.Hash, e.Moved, e.Stale, e.After = "", "", "", false, false, ""
+			e.RID, e.ETag, e.Hash, e.Moved, e.Stale, e.After, e.As = "", "", "", false, false, "", ""
 			e.Dirty = !e.Dir
 		}
 		// one of the names was deleted: the other still needs the file

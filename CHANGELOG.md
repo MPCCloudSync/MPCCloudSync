@@ -4,8 +4,10 @@ What changed in each version of MPC Cloud Sync, newest first. To install or upda
 
 ## 1.4.5
 
-Files renamed in the cloud, and a cleaner rescue command.
+Files changed or renamed in the cloud, and a cleaner rescue command.
 
+- Fixed: In a Backup Folder, if you changed a file in the cloud, the next change on the MPC could replace your version. Your version is now always kept, and the MPC's version is saved beside it.
+- Fixed: After that, each time you saved the file on the MPC, another copy with "MPC conflict" in its name was added in the cloud. There's now one copy, and it's updated.
 - Fixed: If you renamed a file in OneDrive or Google Drive to the name of a file that was waiting to upload from the MPC, the file you renamed could show up twice on the MPC. Deleting one of the two then deleted the file in the cloud. It now shows up once, and a folder that already has this problem is repaired when Cloud Sync starts.
 - When every file of a Cloud Sync Folder is on the MPC, **Stop syncing** no longer asks what to do with files that are only in the cloud.
 - Fixed: "Google Drive's version becomes" was cut off when you resolved a conflict.
