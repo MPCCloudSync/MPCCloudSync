@@ -1,9 +1,9 @@
 {
-  "version": "1.3.1",
-  "message": "A small update: the anonymous install count now goes to a form owned by the MPC Cloud Sync project. What it sends is the same. Cloud Sync needs MPC 3.11 or later.",
+  "version": "1.4.0",
+  "message": "MPC now pauses while Cloud Sync is open instead of closing, so your project stays open. Cloud Sync asks about saving first each time. It needs MPC 3.11 or later.",
   "notices": [],
   "downloads": {
-    "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.3.1/MPCCloudSync-1.3.1.zip", "sha256": "8d72e17fcd1515090b7f91432d73a3b8b855673b0eaccfdb2de46ea4d66cd2d3"},
-    "aarch64": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.3.1/MPCCloudSync-1.3.1.zip", "sha256": "8d72e17fcd1515090b7f91432d73a3b8b855673b0eaccfdb2de46ea4d66cd2d3"}
+    "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.0/MPCCloudSync-1.4.0.zip", "sha256": "0e5c70375041c9f627e112703a0564d249299949701df256b2c2bdc22b7e6f78"},
+    "aarch64": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.0/MPCCloudSync-1.4.0.zip", "sha256": "0e5c70375041c9f627e112703a0564d249299949701df256b2c2bdc22b7e6f78"}
   }
 }

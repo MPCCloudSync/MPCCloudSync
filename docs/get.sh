@@ -8,9 +8,9 @@
 # Everything is in main(), so sh has read the whole script before anything runs (it may come through a pipe).
 main() {
 set -e
-VERSION=1.3.1
-URL=https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.3.1/MPCCloudSync-1.3.1.zip
-SHA=8d72e17fcd1515090b7f91432d73a3b8b855673b0eaccfdb2de46ea4d66cd2d3
+VERSION=1.4.0
+URL=https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.0/MPCCloudSync-1.4.0.zip
+SHA=0e5c70375041c9f627e112703a0564d249299949701df256b2c2bdc22b7e6f78
 WHAT="MPC Cloud Sync"
 
 die() { echo "$*" >&2; exit 1; }
@@ -61,8 +61,8 @@ if MPCCLOUDSYNC_NO_SCREEN=1 sh "$L/launch.sh" "$A"; then
 else
     echo "Something didn't work. What happened is in /data/mpc-addins/mpccloudsync/launcher.log." >&2
 fi
-echo "To sign in and add folders, press Menu and tap Cloud Sync. Save your project first: MPC closes while Cloud Sync's"
-echo "screens are shown, and opens again when you tap the arrow at the top left. Syncing carries on either way."
+echo "To sign in and add folders, press Menu and tap Cloud Sync. MPC pauses while Cloud Sync is open,"
+echo "and carries on when you tap the arrow at the top left. Save your project first, to be safe. Syncing carries on either way."
 echo "The tile shows while Preferences > Enhancements > Enable Enhancements is on. After a firmware update, tap it once"
 echo "to bring syncing back."
 }
