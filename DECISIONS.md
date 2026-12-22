@@ -33,6 +33,13 @@ remains readable. Open questions go at the end until they're settled.
   a conflict of its own, with no special treatment for projects. Resolve all is on the list, not on a file. (Dec 2026)
 - **A conflict is known by its file names only.** `name (MPC conflict date time)` beside `name` is a conflict, so
   conflicts from earlier versions, or from before a reinstall, can be resolved too. (Dec 2026)
+- **A Backup Folder keeps one conflict copy.** When a file was changed in the cloud, that version keeps the name and is
+  never replaced. The MPC's version goes beside it once, and later saves update that copy. (Dec 2026)
+- **A file counts as changed in the cloud only if its content changed.** Google Drive raises a file's version number on
+  its own after an upload, so Cloud Sync compares the content's fingerprint. (Dec 2026)
+- **One file in the cloud is on the list once.** If an upload finds its name taken by a file the list has under another
+  name, that file was renamed in the cloud: the rename is applied first. A list that has a file twice is repaired at the
+  start, and what's on the MPC is uploaded again rather than guessed about. (Dec 2026)
 - **Names the cloud rejects are never renamed.** Renaming would break MPC projects, including on MPC for a computer.
   Such files remain on the MPC only, and Cloud Sync says they can't sync and why. (Dec 2026)
 

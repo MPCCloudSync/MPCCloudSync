@@ -74,6 +74,14 @@ func TestStress(t *testing.T) {
 	r7 := root("r7", string(vault.KindCloudBacked), "ok")
 	r7.ProblemFiles = pf[2:]
 	roots = append(roots, r7)
+	r8 := root("r8", string(vault.KindCloudBacked), "ok") // every file is on the MPC
+	r8.Status.CloudOnly, r8.Status.LocalFiles = 0, 1234567
+	for _, a := range accts {
+		if a.Provider == "gdrive" {
+			r8.Account, r8.AccountLabel = a.ID, a.Label
+		}
+	}
+	roots = append(roots, r8)
 	roots[1].Problem = "Folders on the MPC's internal drive aren't supported."
 	var plan []app.UninstallFolder
 	for _, r := range roots {
@@ -106,6 +114,7 @@ func TestStress(t *testing.T) {
 		{"stop-account", &stopScreen{account: "od-1", label: accts[0].Label}}, {"uninstall", &uninstallScreen{measured: true, plan: plan, download: map[string]bool{"r1": true}}}, {"waiting", &activityScreen{filter: "waiting"}}, {"folder-ok", &folderScreen{id: "r7"}},
 		{"conflicts", &activityScreen{filter: "conflicts"}}, {"resolve", &resolveScreen{root: "r7", copy: confs[1].Copy}}, {"resolve-cloud", &resolveScreen{root: "r7", copy: confs[1].Copy, cloud: true}},
 		{"resolve-busy", &resolveScreen{root: "r7", copy: confs[1].Copy, busy: true}}, {"resolved", &resolveScreen{root: "r7", copy: "gone"}}, {"resolve-all", &resolveAllScreen{}}, {"resolve-all-cloud", &resolveAllScreen{root: "r1", cloud: true}},
+		{"stop-choice", &stopScreen{rootID: "r7", label: long}}, {"stop-all-here", &stopScreen{rootID: "r8", label: long}}, {"resolve-google", &resolveScreen{root: "r8", copy: confs[1].Copy}}, {"resolve-google-cloud", &resolveScreen{root: "r8", copy: confs[1].Copy, cloud: true}},
 		{"update", &updateScreen{}}, {"days", &daysScreen{title: "Free up after for " + long, cur: 3650, allowDefault: true}},
 	}
 	shots = append(shots, struct {

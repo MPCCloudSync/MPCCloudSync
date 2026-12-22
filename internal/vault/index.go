@@ -35,7 +35,9 @@ type Entry struct {
 	Tech string `json:"tech,omitempty"`
 	// After: the remote id of a file that has to be renamed in the cloud first, because this one takes its name (Resolve).
 	After string `json:"after,omitempty"`
-	ino   uint64
+	// As is only for a Backup Folder: the file's name in the cloud, when a different version has its own name there (beside).
+	As  string `json:"as,omitempty"`
+	ino uint64
 }
 
 // Tombstone is a cloud item to delete.
@@ -60,6 +62,47 @@ func newIndex() *index {
 	ix := &index{Entries: map[string]*Entry{}}
 	ix.rebuild()
 	return ix
+}
+
+// splitTwins puts right a list where two names stand for one file in the cloud, as 1.4.4 and earlier could leave it.
+// Which name is right isn't known here, so none keeps the file: what's on the MPC counts as not uploaded yet, and the
+// cloud folder is read again before anything is uploaded or deleted. It reports whether there was anything to do.
+func (ix *index) splitTwins(backup bool) bool {
+	paths := map[string][]string{}
+	for p, e := range ix.Entries {
+		if p != "" && e.RID != "" {
+			paths[e.RID] = append(paths[e.RID], p)
+		}
+	}
+	found := false
+	for rid, ps := range paths {
+		if len(ps) < 2 {
+			continue
+		}
+		found = true
+		for _, p := range ps {
+			e := ix.Entries[p]
+			if !e.Dir && !e.Local && !backup {
+				delete(ix.Entries, p) // in the cloud only: reading the folder brings it back
+				continue
+			}
+			e.RID, e.ETag, e.Hash, e.Moved, e.Stale, e.After, e.As = "", "", "", false, false, "", ""
+			e.Dirty = !e.Dir
+		}
+		// one of the names was deleted: the other still needs the file
+		var tomb []Tombstone
+		for _, t := range ix.Tomb {
+			if t.RID != rid {
+				tomb = append(tomb, t)
+			}
+		}
+		ix.Tomb = tomb
+	}
+	if found {
+		ix.RootRID = "" // so the cloud folder is read again first
+		ix.rebuild()
+	}
+	return found
 }
 
 func (ix *index) rebuild() {

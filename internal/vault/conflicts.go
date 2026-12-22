@@ -27,6 +27,13 @@ const conflictTag = " (MPC conflict "
 
 var conflictRE = regexp.MustCompile(`^(.+) \(MPC conflict \d{4}-\d{2}-\d{2} \d{4}(?: \d+)?\)$`)
 
+// copyOf reports whether name is a conflict copy of the file named orig, in the same folder.
+func copyOf(name, orig string) bool {
+	ext := path.Ext(orig)
+	m := conflictRE.FindStringSubmatch(strings.TrimSuffix(name, ext))
+	return m != nil && path.Ext(name) == ext && (m[1]+ext == orig || len(orig) > maxStem && strings.HasPrefix(orig, m[1]))
+}
+
 // conflictOfLocked is the path of the file that p is a conflict copy of, or "".
 func (r *Root) conflictOfLocked(p string) string {
 	if r.Spec.Kind == KindBackup || !strings.Contains(p, conflictTag) {

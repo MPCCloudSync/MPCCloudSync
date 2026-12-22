@@ -129,13 +129,12 @@ func (u *UI) versionCard(c *Canvas, r image.Rectangle, v version) {
 }
 
 // becomes is a line of What happens: whose version it is, its new name, and a note. The end of the name says which
-// version it is, so a long name is shortened in the middle.
-func becomes(c *Canvas, p image.Rectangle, y int, who, to, note string, main bool) {
+// version it is, so a long name is shortened in the middle. The new names start at x.
+func becomes(c *Canvas, p image.Rectangle, x, y int, who, to, note string, main bool) {
 	col := color.Color(cText)
 	if !main {
 		col = cDim
 	}
-	x := p.Min.X + 380
 	c.TextIn(image.Rect(p.Min.X+28, y, x-52, y+36), who, 23, true, col)
 	c.iconChevron(x-34, y+18, 20, false, cDim)
 	c.TextIn(image.Rect(x, y, p.Max.X-24, y+36), fitMiddle(to, p.Max.X-24-x, 23, true), 23, true, col)
@@ -206,8 +205,9 @@ func (rs *resolveScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sna
 		if !useMPC {
 			a, b = b, a
 		}
-		becomes(c, p, p.Min.Y+62, a+" becomes", name, "Used on the MPC and in "+cloud+".", true)
-		becomes(c, p, p.Min.Y+140, b+" becomes", filepath.Base(other), "Kept in the same folder, on the MPC and in "+cloud+".", false)
+		x := p.Min.X + 28 + max(TextWidth(a+" becomes", 23, true), TextWidth(b+" becomes", 23, true)) + 60
+		becomes(c, p, x, p.Min.Y+62, a+" becomes", name, "Used on the MPC and in "+cloud+".", true)
+		becomes(c, p, x, p.Min.Y+140, b+" becomes", filepath.Base(other), "Kept in the same folder, on the MPC and in "+cloud+".", false)
 	}, useMPC, "Use the MPC's version", "Use "+cloud+"'s version", func() {
 		rs.busy = true
 		u.resolving(rs, func() { rs.busy = false }, func() (string, error) {

@@ -133,8 +133,22 @@ if [ "$FAILED" = 1 ]; then
     echo "Cloud Sync wasn't removed, and nothing was deleted. Restart the MPC, and enter the command again." >&2
     exit 1
 fi
+# this MPC's sign-ins and history on the drive are encrypted with the key in $D (internal/tokenbox names their folder
+# after it). The key goes with Cloud Sync, so nothing can open them any more. Another MPC's stay.
+SEALED=
+if [ -s "$D/token.key" ]; then
+    SEALED=$({ printf 'mpccloudsync token key id\000'; cat "$D/token.key"; } | sha256sum | cut -c 1-12)
+fi
 for d in "$R"/media/*/.mpccloudsync; do
     [ -d "$d" ] || continue
+    [ -z "$SEALED" ] || rm -rf "${d:?}/mpc-${SEALED:?}"
+    for s in "$d"/roots/*; do
+        # a Backup Folder: its files were never moved, and only Cloud Sync's list of them is here
+        if [ ! -d "$s" ] || [ -e "$s/files" ]; then continue; fi
+        rm -rf "${s:?}/partial"
+        rm -f "${s:?}/index.json" "${s:?}/index.json.bak" "${s:?}/folder.txt"
+        rmdir "$s" 2>/dev/null
+    done
     rmdir "$d/roots" 2>/dev/null
     [ -d "$d/roots" ] || rm -f "${d:?}/Where your files are.txt"
     rmdir "$d" 2>/dev/null

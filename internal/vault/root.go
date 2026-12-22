@@ -112,6 +112,7 @@ type Root struct {
 	saveMu                sync.Mutex           // one index save at a time: two at once could leave a cut-off index
 	hashed                map[string]hashMemo  // hashes worked out before taking r.mu (prehash), by local path
 	fails                 map[*Entry]int       // failures in a row, before a file is set aside as can't sync
+	changedThere          map[string]string    // a backup's files changed in the cloud: their id, and the version the history has
 	held                  map[*Entry]time.Time // the cloud holds the name for an unfinished upload: don't try before then
 	batchTotal, batchLeft int64                // Status.BatchTotal, and what was left last time it was worked out
 	Recovered             string               // set when the saved index couldn't be read and was rebuilt (why)
@@ -175,6 +176,9 @@ func Open(spec Spec, env Env) (*Root, error) {
 		if e.Err != "" && !IsNameProblem(e.Err) && !e.Left {
 			e.Err = ""
 		}
+	}
+	if recovered == "" && r.ix.splitTwins(spec.Kind == KindBackup) {
+		r.markDirty()
 	}
 	if recovered != "" {
 		// The file list was lost: start again from what is here. Every file on the MPC goes in as not uploaded yet;
@@ -864,7 +868,7 @@ func (r *Root) forgetRemoteLocked(p string) {
 	for k, e := range r.ix.Entries {
 		if k == p || strings.HasPrefix(k, p+"/") {
 			r.ix.setRID(k, "")
-			e.ETag, e.Hash, e.Moved = "", "", false
+			e.ETag, e.Hash, e.Moved, e.As = "", "", false, ""
 			if !e.Dir {
 				e.Dirty = true
 			}
@@ -891,6 +895,12 @@ func (r *Root) applyBackupLocked(it cloud.Item, known bool, oldPath, newPath str
 		return
 	}
 	e := r.ix.get(oldPath)
+	if e.As != "" && newPath == oldPath {
+		e.As = "" // the MPC's version got the file's own name in the cloud: nothing is beside it anymore
+	}
+	if as := e.As; as != "" && newPath == join(parentOf(oldPath), as) {
+		newPath = oldPath // it's where beside put it
+	}
 	if oldPath != newPath {
 		// renamed in the cloud: the MPC's copy is uploaded again under its own name
 		r.forgetRemoteLocked(oldPath)
@@ -900,12 +910,48 @@ func (r *Root) applyBackupLocked(it cloud.Item, known bool, oldPath, newPath str
 		if e.Dirty {
 			e.Err = ""
 		}
-		// someone changed the backup copy in the cloud: keep theirs, the MPC's goes up as a conflict copy when it changes
-		e.ETag, e.Hash = it.ETag, it.Hash
+		// someone changed the backup copy in the cloud: keep theirs, the MPC's goes up as a conflict copy when it
+		// changes. ETag remains the MPC's own last upload, so the cloud refuses to replace the changed file (beside).
+		if r.changedThere[it.ID] == it.ETag {
+			return // said already
+		}
+		if r.changedThere == nil {
+			r.changedThere = map[string]string{}
+		}
+		r.changedThere[it.ID] = it.ETag
 		r.emit("conflict", oldPath, "The cloud copy was changed somewhere else. It was kept, and the MPC's version uploads as a conflict copy the next time it changes.", 0)
 		return
 	}
 	e.ETag = it.ETag
+}
+
+// knownElsewhereLocked is asked when the entry e at p can't go up, because the cloud has it under that name. If the list
+// has it already, under an old name, it was renamed or moved in the cloud and the change feed hasn't said so yet. That is
+// applied first, because two names for one file in the cloud would mean that deleting one deletes the other's. same: it
+// has the content of e. The answer is true when e has to be tried again, false when it can be matched with e.
+func (r *Root) knownElsewhereLocked(p string, e *Entry, it cloud.Item, parentRID string, same bool) bool {
+	old, known := r.ix.pathOfRID(it.ID)
+	if !known || old == p {
+		return false
+	}
+	if r.Spec.Kind == KindBackup {
+		r.forgetRemoteLocked(old) // the MPC's copy goes up again under its own name
+		return false
+	}
+	if same && !r.ix.get(old).Moved {
+		r.remoteGoneLocked(old)
+		return false
+	}
+	it.ParentID = parentRID
+	r.applyLocked(it, false)
+	if q, ok := r.ix.pathOfRID(it.ID); ok && q == old {
+		// it was renamed on the MPC too, or can't be renamed here now: that comes first
+		if r.held == nil {
+			r.held = map[*Entry]time.Time{}
+		}
+		r.held[e] = r.now().Add(time.Minute)
+	}
+	return true
 }
 
 func (r *Root) conflictName(p string) string { return r.altName(p, "MPC conflict", r.now()) }
@@ -1458,7 +1504,9 @@ func (r *Root) runJob(ctx context.Context, p cloud.Provider, j job) error {
 		}
 		r.mu.Lock()
 		if cur := r.ix.get(j.path); cur == j.e {
-			if it.Folder {
+			if r.knownElsewhereLocked(j.path, j.e, it, parentRID, false) {
+				// the cloud's folder took its new name here first; ours is tried again
+			} else if it.Folder {
 				r.ix.setRID(j.path, it.ID)
 				j.e.ETag = it.ETag
 			} else if r.Spec.Kind == KindBackup {
@@ -1525,7 +1573,7 @@ func (r *Root) forgetRemoteSubtreeLocked(p string) {
 	for k, e := range r.ix.Entries {
 		if k == p || strings.HasPrefix(k, p+"/") {
 			r.ix.setRID(k, "")
-			e.ETag, e.Hash, e.Moved = "", "", false
+			e.ETag, e.Hash, e.Moved, e.As = "", "", false, ""
 			if !e.Dir && e.Local {
 				e.Dirty = true
 			}
@@ -1615,6 +1663,17 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	defer r.setTransfer(rel, 0, -1, true)
 	prog := func(n int64) { r.setTransfer(rel, n, fi.Size(), true) }
 	it, err := p.Upload(ctx, parentRID, name, f, fi.Size(), fi.ModTime(), rid, etag, prog)
+	var theirs *cloud.Item // the cloud's file, when it isn't the one we knew
+	if errors.Is(err, cloud.ErrPrecondition) && rid != "" {
+		if now, ierr := p.Item(ctx, rid); ierr == nil {
+			theirs = &now
+			// a cloud can give a file a new version without a new content, for example when it's shared or renamed there:
+			// that isn't a change by someone else
+			if remoteHash != "" && now.Hash == remoteHash && now.ETag != etag {
+				it, err = p.Upload(ctx, parentRID, name, f, fi.Size(), fi.ModTime(), rid, now.ETag, prog)
+			}
+		}
+	}
 	switch {
 	case errors.Is(err, cloud.ErrNotFound) && rid == "":
 		// new file, "not found": either its folder is gone from the cloud (make it again), or the upload's session
@@ -1634,26 +1693,21 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 		if r.ix.get(rel) == e {
 			if errors.Is(err, cloud.ErrNotFound) {
 				r.ix.setRID(rel, "")
-				e.ETag, e.Hash = "", ""
+				e.ETag, e.Hash, e.As = "", "", ""
 			} else if r.Spec.Kind == KindBackup {
 				// backup: the MPC's file is the original; keep the cloud's edit and upload ours beside it
-				q := r.conflictName(rel)
-				r.mu.Unlock()
-				it2, err2 := p.Upload(ctx, parentRID, baseOf(q), f, fi.Size(), fi.ModTime(), "", "", prog)
-				r.mu.Lock()
-				if err2 == nil {
-					e.ETag, e.Hash = "", it2.Hash
-					e.Dirty = false
-					r.noteLocalStat(rel, e)
-					r.emit("conflict", q, "The cloud copy was changed somewhere else. The MPC's version was uploaded beside it as a conflict copy.", 0)
-				}
+				r.ix.setRID(rel, "")
+				e.ETag, e.Hash, e.As = "", "", ""
 				r.markDirty()
 				r.mu.Unlock()
-				return err2
+				return r.beside(ctx, p, rel, e, parentRID, f, fi, hash, prog)
 			} else {
 				r.splitConflictLocked(rel, e)
 				if ne := r.ix.get(rel); ne != nil {
 					ne.Stale = true
+					if theirs != nil { // so it opens before the change feed has it; until then its size was the MPC's
+						ne.ETag, ne.Hash, ne.Size, ne.MTime = theirs.ETag, theirs.Hash, theirs.Size, theirs.ModTime
+					}
 				}
 			}
 			r.markDirty()
@@ -1663,6 +1717,9 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 		return nil
 	case errors.Is(err, cloud.ErrConflict):
 		// a file of that name appeared in the cloud
+		if r.Spec.Kind != KindBackup {
+			f.Close() // it may be renamed below; a backup uploads it again instead
+		}
 		existing, ferr := findChild(ctx, p, parentRID, name)
 		if ferr == cloud.ErrNotFound { // findChild's own answer: the folder is there, the name isn't
 			// nothing of that name is there: OneDrive holds the name for an earlier upload of this file that never
@@ -1674,24 +1731,16 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 		}
 		r.mu.Lock()
 		if r.ix.get(rel) == e {
-			if existing.Hash == hash {
+			if r.knownElsewhereLocked(rel, e, existing, parentRID, existing.Hash == hash) {
+				// the cloud's file took its new name here first; ours is tried again
+			} else if existing.Hash == hash {
 				r.ix.setRID(rel, existing.ID)
 				e.ETag, e.Hash, e.Dirty, e.MTime, e.Size = existing.ETag, existing.Hash, false, existing.ModTime, existing.Size
 				r.noteLocalStat(rel, e)
 				r.matched, r.matchedBytes = r.matched+1, r.matchedBytes+e.Size
 			} else if r.Spec.Kind == KindBackup {
-				q := r.conflictName(rel)
 				r.mu.Unlock()
-				it2, err2 := p.Upload(ctx, parentRID, baseOf(q), f, fi.Size(), fi.ModTime(), "", "", prog)
-				r.mu.Lock()
-				if err2 == nil {
-					e.Dirty = false
-					e.Hash = it2.Hash
-					r.noteLocalStat(rel, e)
-				}
-				r.markDirty()
-				r.mu.Unlock()
-				return err2
+				return r.beside(ctx, p, rel, e, parentRID, f, fi, hash, prog)
 			} else {
 				r.splitConflictLocked(rel, e)
 				r.ix.put(rel, r.entryFor(existing))
@@ -1734,6 +1783,52 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	}
 	r.markDirty()
 	r.emit("upload", rel, "Uploaded", fi.Size())
+	return nil
+}
+
+// beside uploads the MPC's version of a Backup Folder's file next to the cloud's, which someone changed or which was
+// there already, as a conflict copy. From then on that copy is the file's place in the cloud (Entry.As), so later saves
+// replace it: the cloud's version is never touched, and there's one copy, not one for each save.
+func (r *Root) beside(ctx context.Context, p cloud.Provider, rel string, e *Entry, parentRID string, f *os.File, fi os.FileInfo, hash string, prog func(int64)) error {
+	kids, err := p.Children(ctx, parentRID)
+	if err != nil {
+		return err
+	}
+	r.mu.Lock()
+	var it cloud.Item
+	taken := map[string]bool{}
+	for _, k := range kids {
+		taken[strings.ToLower(k.Name)] = true
+		if _, known := r.ix.pathOfRID(k.ID); !known && !k.Folder && k.Hash != "" && k.Hash == hash &&
+			copyOf(k.Name, baseOf(rel)) && r.ix.get(join(parentOf(rel), k.Name)) == nil {
+			it = k // uploaded before a reinstall
+		}
+	}
+	q := r.conflictName(rel)
+	for t := r.now(); taken[strings.ToLower(baseOf(q))]; {
+		t = t.Add(time.Minute) // two in the same minute
+		q = r.altName(rel, "MPC conflict", t)
+	}
+	r.mu.Unlock()
+	if it.ID == "" {
+		if it, err = p.Upload(ctx, parentRID, baseOf(q), f, fi.Size(), fi.ModTime(), "", "", prog); err != nil {
+			return err
+		}
+		it.Name = baseOf(q)
+		r.emit("conflict", q, "The cloud has a different version of this file. It was kept, and the MPC's version was uploaded beside it as a conflict copy.", fi.Size())
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.ix.get(rel) != e {
+		return nil // deleted meanwhile; a backup keeps what's in the cloud
+	}
+	r.ix.setRID(rel, it.ID)
+	e.As, e.ETag, e.Hash = it.Name, it.ETag, it.Hash
+	if sameStat(r.local(rel), fi) {
+		e.Dirty = false
+		r.noteLocalStat(rel, e)
+	}
+	r.markDirty()
 	return nil
 }
 
