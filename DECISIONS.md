@@ -106,6 +106,8 @@ remains readable. Open questions go at the end until they're settled.
   account that publishes releases. (Dec 2026)
 - **Donations go to the author's PayPal.Me link,** on the home page and at the bottom of each page. It's the one place on
   the website with a personal name. A donation doesn't buy support, features or a warranty. (Dec 2026)
+- **The top menu is Home, Setup, User manual and GitHub.** Privacy and License and warranty are linked at the bottom of every
+  page. `privacy.html` keeps its address, because the Google and Microsoft sign-in pages link to it. (Dec 2026)
 - **Home: mpccloudsync.com and the MPCCloudSync GitHub org.** The website is GitHub Pages from `main` `/docs`. DNS is
   at Squarespace. (Dec 2026)
 - **Nothing paid.** Support mail to support@mpccloudsync.com forwards for free to the project Gmail, and replies go

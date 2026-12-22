@@ -17,8 +17,9 @@ const (
 	donate = "https://paypal.me/AndrewJoncas"
 )
 
-// pages are the ones in the menu at the top. The license page is linked from the bottom of each page.
-var pages = [][2]string{{"index.html", "Home"}, {"setup.html", "Setup"}, {"manual.html", "User manual"}, {"privacy.html", "Privacy"}}
+// pages are the ones in the menu at the top. The license and privacy pages are linked from the bottom of each page: Google
+// needs the home page to link to the privacy policy, and its address is registered with Google and Microsoft.
+var pages = [][2]string{{"index.html", "Home"}, {"setup.html", "Setup"}, {"manual.html", "User manual"}}
 
 // page is one page. root is what links and pictures start with: "" beside them, and "/" on the missing-page page,
 // which GitHub Pages shows at any address.
@@ -97,7 +98,7 @@ func main() {
 	}
 	var m strings.Builder
 	m.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n")
-	for _, p := range append(pages, [2]string{"license.html"}) {
+	for _, p := range append(pages, [2]string{"license.html"}, [2]string{"privacy.html"}) {
 		m.WriteString("  <url><loc>" + site + strings.TrimSuffix(p[0], "index.html") + "</loc></url>\n")
 	}
 	write("sitemap.xml", m.String()+"</urlset>\n")
