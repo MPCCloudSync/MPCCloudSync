@@ -2,6 +2,12 @@
 
 What changed in each version of MPC Cloud Sync, newest first. To install or update, see the [setup guide](https://mpccloudsync.com/setup.html).
 
+## 1.4.4
+
+A fix for Google Drive.
+
+- Fixed: If you added a folder that was already in Google Drive, for example after you reinstalled Cloud Sync, files that hadn't changed could be uploaded again as extra copies with "MPC conflict" in their names. Cloud Sync now recognizes them. Extra copies that are already there remain. Before you delete one, make sure it's the same as the original.
+
 ## 1.4.3
 
 Choose which version to use when a file changed on the MPC and in the cloud.

@@ -1,6 +1,6 @@
 {
   "version": "@VERSION@",
-  "message": "When a file changed on the MPC and in the cloud, you can now choose which version to use. The other one is kept. If you have 1.4.1 or earlier, this also has an important fix for adding a folder that the cloud already has.",
+  "message": "Fixes extra copies of files in Google Drive after you add a folder again. If you have 1.4.1 or earlier, this also has an important fix for adding a folder that the cloud already has.",
   "notices": [],
   "downloads": {
     "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v@VERSION@/MPCCloudSync-@VERSION@.zip", "sha256": "@SHA@"},
