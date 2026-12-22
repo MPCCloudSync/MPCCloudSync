@@ -318,6 +318,27 @@ check "app, program and unit removed" test ! -e "$L" -a ! -e "$D" -a ! -e "$U/mp
 check "/ read-only again" grep -q "^mount -o remount,ro /$" "$STATE/calls"
 check "MPC started if it wasn't running" called "systemctl start acvs.service"
 
+echo "== rescue: with a Backup Folder, sign-ins and a history on the card"
+fresh Projects w-1 Projects
+settings w-1 Projects
+program 'exit 1'
+mkdir -p "$SD/Kits" "$SD/.mpccloudsync/roots/b-1"
+printf 'kit' > "$SD/Kits/Kit.xpm"
+printf '{}' | tee "$SD/.mpccloudsync/roots/b-1/index.json" > "$SD/.mpccloudsync/roots/b-1/index.json.bak"
+printf 'note' > "$SD/.mpccloudsync/Where your files are.txt"
+printf '0123456789abcdef0123456789abcdef' > "$D/token.key"
+for k in 285564603595 0123456789ab; do # this MPC's, and one from another MPC
+    mkdir -p "$SD/.mpccloudsync/mpc-$k/accounts"
+    printf 'sealed' | tee "$SD/.mpccloudsync/mpc-$k/activity.sealed" > "$SD/.mpccloudsync/mpc-$k/accounts/od-1.sealed"
+done
+check "exits 0" rescue
+check "files are back" back Projects
+check "the Backup Folder is unchanged" test "$(cat "$SD/Kits/Kit.xpm")" = kit
+check "its list is gone" test ! -e "$SD/.mpccloudsync/roots"
+check "the note is gone" test ! -e "$SD/.mpccloudsync/Where your files are.txt"
+check "this MPC's sign-ins and history are gone" test ! -e "$SD/.mpccloudsync/mpc-285564603595"
+check "another MPC's are still there" test -f "$SD/.mpccloudsync/mpc-0123456789ab/accounts/od-1.sealed"
+
 echo "== rescue: only the card is left"
 fresh Projects w-1 Projects
 rm -rf "${D:?}"

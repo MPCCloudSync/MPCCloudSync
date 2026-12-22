@@ -2,6 +2,13 @@
 
 What changed in each version of MPC Cloud Sync, newest first. To install or update, see the [setup guide](https://mpccloudsync.com/setup.html).
 
+## 1.4.5
+
+A cleaner rescue command.
+
+- Fixed: After the rescue command, the note *Where your files are.txt* could remain on the drive and name a place that no longer exists. The encrypted sign-ins and sync history of the removed Cloud Sync could remain too. The command now removes them.
+- The manual says how to end Cloud Sync's access to Google Drive and OneDrive after the rescue command.
+
 ## 1.4.4
 
 A fix for Google Drive.

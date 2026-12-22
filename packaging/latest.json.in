@@ -1,6 +1,6 @@
 {
   "version": "@VERSION@",
-  "message": "Fixes extra copies of files in Google Drive after you add a folder again. If you have 1.4.1 or earlier, this also has an important fix for adding a folder that the cloud already has.",
+  "message": "The rescue command now removes everything Cloud Sync left on the drive. If you have 1.4.3 or earlier, this also fixes extra copies of files in Google Drive after you add a folder again.",
   "notices": [],
   "downloads": {
     "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v@VERSION@/MPCCloudSync-@VERSION@.zip", "sha256": "@SHA@"},
