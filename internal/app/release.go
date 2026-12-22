@@ -29,6 +29,9 @@ const RescueDir = "MPC Cloud Sync - not uploaded"
 // It tries one last upload first (a minute at most, all folders together) and needs no network otherwise. It returns
 // a line per folder saying what happened.
 func (a *App) ReleaseAll() ([]string, error) {
+	if err := a.driveFirst(); err != nil { // before anything changes
+		return nil, err
+	}
 	a.mu.Lock()
 	var rts []*rootRT
 	for _, rt := range a.roots {
@@ -80,7 +83,24 @@ func (a *App) ReleaseAll() ([]string, error) {
 		a.saveConfig()
 		a.mu.Unlock()
 	}
+	// folders that couldn't start, with a damaged list for example: their files go back as they are
+	a.mu.Lock()
+	var broken []vault.Spec
+	for _, f := range a.failed {
+		broken = append(broken, f.spec)
+	}
+	a.mu.Unlock()
+	for _, s := range broken {
+		if err := a.removeFailed(s); err != nil {
+			return lines, err
+		}
+		lines = append(lines, s.Label+": a plain folder in the same place in the Browser, with the files that were on the MPC.")
+		if s.Drive != "" {
+			drives[s.Drive] = true
+		}
+	}
 	for d := range drives { // the add-in's own folders, once empty
+		a.notePlaces(d)
 		os.Remove(filepath.Join(d, ".mpccloudsync", "roots"))
 		os.Remove(filepath.Join(d, ".mpccloudsync"))
 	}

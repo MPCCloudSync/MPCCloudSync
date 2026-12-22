@@ -12,7 +12,7 @@
 # built from the same source, are used. Go dependencies are vendored (vendor/), so no network is needed.
 set -eu
 cd "$(dirname "$0")"
-VERSION=${1:-1.4.0}
+VERSION=${1:-1.4.1}
 CLIENT_ID=${MPCCLOUDSYNC_MS_CLIENT_ID-9f63e653-16af-4d94-af00-cbf1e3802864}
 [ -n "$CLIENT_ID" ] || echo "note: no MPCCLOUDSYNC_MS_CLIENT_ID; put client_id in /data/mpc-addins/mpccloudsync/config.json on the MPC (SETUP.md)" >&2
 GOOGLE_ID=${MPCCLOUDSYNC_GOOGLE_CLIENT_ID-}
@@ -82,6 +82,8 @@ URL=$REPO/releases/download/v$VERSION/$TOP.zip
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHA@/$SHA/" -e "s|@URL@|$URL|" -e "s/@WHAT@/MPC Cloud Sync/" \
     packaging/get.sh.in > docs/get.sh
 cp docs/get.sh docs/i
+# docs/u, the rescue command: it puts files back and removes Cloud Sync when Cloud Sync itself can't
+cp launcher/rescue.sh docs/u
 # docs/latest.json, what Update now reads (edit packaging/latest.json.in for a message, or a notice for older
 # versions: {"text": "...", "before": "2.0.0"})
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHA@/$SHA/" packaging/latest.json.in > docs/latest.json

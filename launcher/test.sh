@@ -267,6 +267,123 @@ printf '#!/bin/sh\nexit 1\n' > "$D/mpccloudsyncd"
 check "exits 1" sh -c '! sh "$0/uninstall-cloudsync.sh" -y > /dev/null 2>&1' "$D"
 check "nothing removed" sh -c 'test -f "$0/VERSION" && test -f "$1/mpccloudsync.service" && test -d "$2"' "$D" "$U" "$L"
 
+# ---- the rescue command (rescue.sh, mpccloudsync.com/u) ----
+cat > "$T/bin/umount" <<'EOF'
+#!/bin/sh
+echo "umount $*" >> "$STATE/calls"
+[ -f "$STATE/umount-fails" ] && exit 1
+for m; do :; done
+e=$(printf %s "$m" | sed 's/ /\\040/g')
+grep -Fv " $e fuse.mpccloudsync" "$MPCCLOUDSYNC_ROOT/proc/mounts" > "$STATE/mounts"
+cat "$STATE/mounts" > "$MPCCLOUDSYNC_ROOT/proc/mounts"
+EOF
+chmod +x "$T/bin/umount"
+SD="$R/media/MY SD"
+esc() { printf %s "$1" | sed 's/ /\\040/g'; }
+# a card with one Cloud Sync Folder: fresh PLACE ID [FOLDER.TXT]
+fresh() {
+    rm -rf "${R:?}/media" "${R:?}/data" "$STATE/active.mpccloudsync.service" "$STATE/umount-fails"
+    mkdir -p "$SD/$1" "$SD/.mpccloudsync/roots/$2/files/Song_[ProjectData]" "$SD/.mpccloudsync/roots/$2/partial" "$R/media/acvs-content/MPC Documents/Launchers" "$D"
+    printf 'song' > "$SD/.mpccloudsync/roots/$2/files/Song.xpj"
+    printf 'kick' > "$SD/.mpccloudsync/roots/$2/files/Song_[ProjectData]/Kick & Snare 100%.wav"
+    printf 'dot' > "$SD/.mpccloudsync/roots/$2/files/.hidden"
+    printf '{}' > "$SD/.mpccloudsync/roots/$2/index.json"
+    [ -z "${3:-}" ] || printf '%s\n' "$3" > "$SD/.mpccloudsync/roots/$2/folder.txt"
+    printf '/dev/root / ext4 ro,relatime 0 0\n/dev/sda1 %s exfat rw 0 0\n' "$(esc "$SD")" > "$R/proc/mounts"
+    : > "$STATE/calls"
+}
+settings() { # ID PLACE: the settings, as Cloud Sync writes them
+    printf '{\n  "storage_drive": "%s",\n  "roots": [\n    {\n      "id": "b-1",\n      "kind": "backup",\n      "label": "Kits",\n      "drive": "%s/gone"\n    },\n    {\n      "id": "%s",\n      "kind": "cloudbacked",\n      "label": "My folder",\n      "mount_path": "%s",\n      "store_dir": "x",\n      "drive": "%s"\n    }\n  ]\n}\n' \
+        "$SD" "$R/media" "$1" "$SD/$2" "$SD" > "$D/config.json"
+}
+program() { printf '#!/bin/sh\n%s\n' "$1" > "$D/mpccloudsyncd"; chmod +x "$D/mpccloudsyncd"; }
+rescue() { sh -s "$@" < "$HERE/rescue.sh" > "$STATE/out" 2>&1; } # as it comes through the pipe
+back() { # PLACE: every file is there, unchanged
+    [ "$(cat "$SD/$1/Song.xpj")" = song ] && [ "$(cat "$SD/$1/Song_[ProjectData]/Kick & Snare 100%.wav")" = kick ] && [ "$(cat "$SD/$1/.hidden")" = dot ]
+}
+
+echo "== rescue: Cloud Sync is broken"
+fresh Projects w-1 Projects
+settings w-1 Projects
+program 'exit 1'
+cp -R "$PKG" "$L"
+mkdir -p "$U/multi-user.target.wants"
+touch "$U/mpccloudsync.service" "$U/multi-user.target.wants/mpccloudsync.service"
+printf 'mpccloudsync %s fuse.mpccloudsync rw 0 0\n' "$(esc "$SD/Projects")" >> "$R/proc/mounts"
+check "exits 0" rescue
+check "files are back" back Projects
+check "unmounted first" called "umount $SD/Projects"
+check "Cloud Sync's folder on the card is gone" test ! -e "$SD/.mpccloudsync"
+check "app, program and unit removed" test ! -e "$L" -a ! -e "$D" -a ! -e "$U/mpccloudsync.service"
+check "/ read-only again" grep -q "^mount -o remount,ro /$" "$STATE/calls"
+check "MPC started if it wasn't running" called "systemctl start acvs.service"
+
+echo "== rescue: only the card is left"
+fresh Projects w-1 Projects
+rm -rf "${D:?}"
+check "exits 0" rescue
+check "files are back" back Projects
+
+echo "== rescue: a card from 1.4.0, without folder.txt"
+fresh "Beats & Loops" w-1
+settings w-1 'Beats \u0026 Loops'
+check "exits 0" rescue
+check "files are back" back "Beats & Loops"
+
+echo "== rescue: a folder that started in the cloud"
+fresh "Cloud/OneDrive - Studio/Library" c-1 "Cloud/OneDrive - Studio/Library"
+check "exits 0" rescue
+check "files are back" back "Cloud/OneDrive - Studio/Library"
+
+echo "== rescue: something was saved in the folder meanwhile"
+fresh Projects w-1 Projects
+printf 'new song' > "$SD/Projects/Song.xpj"
+printf 'other' > "$SD/Projects/Other.xpj"
+check "exits 0" rescue
+check "nothing is overwritten" test "$(cat "$SD/Projects/Song.xpj")" = "new song"
+check "both are kept" test "$(cat "$SD/Projects/Recovered by Cloud Sync/Song.xpj")" = song
+check "the rest is back" test -f "$SD/Projects/.hidden" -a -f "$SD/Projects/Other.xpj" -a -d "$SD/Projects/Song_[ProjectData]"
+check "says so" grep -q "Song.xpj was already in the folder" "$STATE/out"
+
+echo "== rescue: the card isn't connected"
+fresh Projects w-1 Projects
+settings w-1 Projects
+printf '/dev/root / ext4 ro,relatime 0 0\n' > "$R/proc/mounts"
+program 'exit 0'
+check "exits 1" sh -c '! sh -s < "$0/rescue.sh" > "$STATE/out" 2>&1' "$HERE"
+check "nothing changed" test -f "$D/config.json" -a -f "$SD/.mpccloudsync/roots/w-1/files/Song.xpj"
+check "not even stopped" sh -c '! grep -q "systemctl stop" "$STATE/calls"'
+check "names the folder and the drive" grep -q "My folder, on MY SD" "$STATE/out"
+rm -rf "${SD:?}"
+check "lost: exits 0" rescue lost
+check "lost: removed" test ! -e "$D"
+
+echo "== rescue: nobody knows where the files belong"
+fresh Projects w-1
+check "exits 0" rescue
+check "files are in a folder of their own" back "Recovered by Cloud Sync/w-1"
+
+echo "== rescue: a damaged folder.txt can't point outside the card"
+fresh Projects w-1 "../../data/x"
+check "exits 0" rescue
+check "files are on the card" back "Recovered by Cloud Sync/w-1"
+check "nothing outside it" test ! -e "$R/data/x"
+
+echo "== rescue: Cloud Sync hangs"
+fresh Projects w-1 Projects
+settings w-1 Projects
+program 'while :; do :; done'
+check "exits 0" rescue
+check "files are back" back Projects
+
+echo "== rescue: the folder is still in use"
+fresh Projects w-1 Projects
+settings w-1 Projects
+printf 'mpccloudsync %s fuse.mpccloudsync rw 0 0\n' "$(esc "$SD/Projects")" >> "$R/proc/mounts"
+touch "$STATE/umount-fails"
+check "exits 1" sh -c '! sh -s < "$0/rescue.sh" > "$STATE/out" 2>&1' "$HERE"
+check "nothing moved or removed" test -f "$SD/.mpccloudsync/roots/w-1/files/Song.xpj" -a -f "$D/config.json"
+
 echo
 [ "$FAILS" = 0 ] && echo "all passed" || echo "$FAILS failed"
 [ "$FAILS" = 0 ]

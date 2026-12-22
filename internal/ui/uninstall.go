@@ -26,7 +26,7 @@ func (us *uninstallScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.S
 		us.measured, us.plan, us.download = true, u.App.UninstallPlan(), map[string]bool{}
 	}
 	y := c.Paragraph(28, body.Min.Y+44, u.w-56, "Every folder stops syncing, and Cloud Sync is removed from the MPC. The files "+
-		"on the MPC remain where they are, and nothing is deleted from OneDrive or Google Drive. MPC keeps running.", 22, false, cDim, 32)
+		"on the MPC remain where they are, and nothing is deleted from OneDrive or Google Drive. The MPC keeps running.", 22, false, cDim, 32)
 
 	// what each folder becomes
 	view := image.Rect(28, y+12, u.w-40, body.Max.Y-124)

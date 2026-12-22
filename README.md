@@ -1,19 +1,23 @@
 # MPC Cloud Sync
 
-MPC Cloud Sync adds OneDrive and Google Drive to a standalone Akai MPC. Syncing runs in its own system service, which starts at power-on and keeps running while you use MPC. A **Cloud Sync** tile in the mode menu installs the service, repairs it, and shows Cloud Sync's screens.
+MPC Cloud Sync adds OneDrive and Google Drive to a standalone Akai MPC. Syncing runs in its own system service, which starts at power-on and keeps running while you use MPC. A **Cloud Sync** app in the mode menu installs the service, repairs it, and shows Cloud Sync's screens.
 
 **Website, setup guide and user manual: https://mpccloudsync.com** · [Download](https://github.com/MPCCloudSync/MPCCloudSync/releases/latest) · [Privacy policy](https://mpccloudsync.com/privacy.html)
 
 ## Install
 
-You need MPC 3.11 or later, with **Preferences** > **Enhancements** > **Enable Enhancements** turned on. That shows launchers, such as the Cloud Sync tile, in the mode menu.
+**Back up your SD card first.** MPC Cloud Sync comes without a warranty, and you use it at your own risk. For details, see [License and warranty](https://mpccloudsync.com/license.html).
+
+You need MPC 3.11 or later, with **Preferences** > **Enhancements** > **Enable Enhancements** turned on. That shows launchers, such as the Cloud Sync app, in the mode menu.
 
 - **From a USB drive or SD card** Unzip the release, and copy the folder in it into a folder named `Launchers` at the root of the drive. Put the drive in the MPC, press **Menu**, and tap **Cloud Sync**.
-- **Over SSH** Sign in as `root` and enter this command. It puts the Cloud Sync tile in `MPC Documents/Launchers` on the internal drive and runs it once.
+- **Over SSH** Sign in as `root` and enter this command. It puts the Cloud Sync app in `MPC Documents/Launchers` on the internal drive and runs it once.
 
   ```
   wget -qO- mpccloudsync.com/i | sh
   ```
+
+If Cloud Sync doesn't open or uninstall, `wget -qO- mpccloudsync.com/u | sh` puts your files back and removes it. For details, see [If something goes wrong](https://mpccloudsync.com/manual.html#rescue).
 
 After a firmware update, press **Menu** and tap **Cloud Sync** once. That brings syncing back, with your sign-ins and folders as they were.
 
@@ -124,7 +128,7 @@ All tests run offline. They cover:
 
 ## Limits
 
-- **MPC pauses while Cloud Sync is open** A launcher gets no screen inside MPC, so the tile pauses MPC while it shows Cloud Sync's screens and wakes it afterward. The project stays open, and playback carries on where it was. On an MPC that can't be paused, MPC closes and starts again instead, and unsaved changes are lost. The screens are checked only on a first-generation MPC One. What each tap did is in `/data/mpc-addins/mpccloudsync/launcher.log`.
+- **MPC pauses while Cloud Sync is open** A launcher gets no screen inside MPC, so the tile pauses MPC while it shows Cloud Sync's screens and wakes it afterward. The project remains open, and playback carries on where it was. On an MPC that can't be paused, MPC closes and starts again instead, and unsaved changes are lost. The screens are checked only on a first-generation MPC One. What each tap did is in `/data/mpc-addins/mpccloudsync/launcher.log`.
 - **MPC 3.11 or later, with enhancements on** Launchers are a beta enhancement in MPC 3.11. They appear only while **Enable Enhancements** is on.
 - **SD cards and USB drives only** Cloud files, the Cloud folder and synced folders never use the MPC's own storage: Akai's partitions under `/media`, including `az01-*`, `acvs-*` and internal storage, the second-generation NVMe drive, `/sdcard` and `/data`. That storage isn't offered and can't be chosen. A folder set up there by an earlier version waits, untouched. An SSD you installed in a Live or X counts as an external drive.
 - **Google Drive supports MPC folders only** Google's device sign-in grants access only to files the app creates, so folders already in someone's Drive can't appear in the Browser.

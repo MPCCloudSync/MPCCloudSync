@@ -634,6 +634,7 @@ func (a *App) startRoot(s vault.Spec, fresh bool) error {
 	a.mu.Lock()
 	a.roots[s.ID] = rt
 	a.mu.Unlock()
+	a.notePlaces(s.Drive)
 	if s.Kind != vault.KindBackup && !a.opt.NoMount {
 		a.mount(rt)
 	}

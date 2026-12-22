@@ -51,7 +51,7 @@ L=$(cat "$D/launcher-dir" 2>/dev/null)
 case "$L" in
 */Launchers/?*)
     if [ -f "$L/launcher.json" ] && [ -f "$L/$UNIT" ] && [ -f "$L/launch.sh" ]; then
-        echo "Removing the Cloud Sync tile..."
+        echo "Removing the Cloud Sync app..."
         rm -rf "$L"
     fi
     ;;

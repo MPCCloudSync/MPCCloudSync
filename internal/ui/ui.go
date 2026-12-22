@@ -350,7 +350,7 @@ func (u *UI) drawLocked(s *app.Snapshot) *Canvas {
 	if u.leaving {
 		m := u.h/2 - 40
 		c.logo(image.Rect(u.w/2-70, m-150, u.w/2+70, m-30), cAccent)
-		c.TextCenter(image.Rect(40, m, u.w-40, m+60), "Returning to MPC...", 40, true, cText)
+		c.TextCenter(image.Rect(40, m, u.w-40, m+60), "Returning to the MPC...", 40, true, cText)
 		text := "Syncing continues in the background."
 		if !u.paused { // it was closed, and has to start again
 			text = "This takes a few seconds. " + text
@@ -727,7 +727,7 @@ func (u *UI) exitToMPC(why string) {
 		err = os.Rename(tmp, filepath.Join(u.pageDir, "exit"))
 	}
 	if err != nil {
-		u.Toast("Couldn't return to MPC. Details: " + err.Error())
+		u.Toast("Couldn't return to the MPC. Details: " + err.Error())
 		return
 	}
 	u.leaving, u.pressed = true, image.Rectangle{}

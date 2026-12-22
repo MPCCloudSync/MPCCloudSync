@@ -41,9 +41,10 @@ list that doesn't scroll does.
 
 ## Words
 
-All text on the MPC, the website, and in the manual follows the MPC Cloud Sync style sheet, which is based on the
-Microsoft Writing Style Guide. The product is "MPC Cloud Sync" in prose. There are two folder types: **Cloud Sync
-Folder**, which syncs both ways, and **Backup Folder**, which copies one way.
+All text on the MPC, the website, and in the manual follows [STYLE.md](STYLE.md), which is based on the Microsoft
+Writing Style Guide. **Read it before you write or change any of that text**, and update it when a name on a screen
+changes. The product is "MPC Cloud Sync" in prose. There are two folder types: **Cloud Sync Folder**, which syncs both
+ways, and **Backup Folder**, which copies one way.
 
 ## Secrets
 

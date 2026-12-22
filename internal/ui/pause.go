@@ -21,8 +21,8 @@ func (u *UI) drawAsk(c *Canvas) {
 	c.RoundRect(p, 24, cPanel)
 	c.logo(image.Rect(mid-75, p.Min.Y+36, mid+75, p.Min.Y+141), cAccent)
 	line(172, "Save your project first?", 46, true, cText)
-	line(250, "MPC pauses while Cloud Sync is open. It doesn't close, and your project stays open.", 24, false, cText)
-	line(290, "When you go back, MPC carries on where it was.", 24, false, cText)
+	line(250, "The MPC pauses while Cloud Sync is open, and your project remains open.", 24, false, cText)
+	line(290, "When you go back, the MPC carries on where it was.", 24, false, cText)
 	line(346, "Save first to be safe, in case the MPC is turned off or can't carry on.", 22, false, cDim)
 	line(382, "Don't play the pads or a keyboard until you're back.", 22, false, cDim)
 	y := p.Max.Y - 150

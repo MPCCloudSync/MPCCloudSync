@@ -37,8 +37,8 @@ remains readable. Open questions go at the end until they're settled.
   no data wheel or Q-Link control. (Dec 2026)
 - **Design for many accounts, folders and files.** Every list scrolls, rows of cards become one row that opens a list
   past about three, and long names are shortened. See AGENTS.md and `TestStress`. (Dec 2026)
-- **Words follow the Microsoft Writing Style Guide plus the project style sheet.** The style sheet is the Claude Doc
-  "MPC Cloud Sync style sheet". "Tap" on the MPC, "select" on the web; "remain", never "stay". (Dec 2026)
+- **Words follow the Microsoft Writing Style Guide plus the project style sheet.** The style sheet is
+  STYLE.md. "Tap" on the MPC, "select" on the web; "remain", never "stay". (Dec 2026)
 - **The name is "MPC Cloud Sync".** The tile says "Cloud Sync". File, repo and code names use `MPCCloudSync`, with no
   spaces in URLs. (Dec 2026)
 
@@ -79,10 +79,33 @@ remains readable. Open questions go at the end until they're settled.
   requests kept using a connection from the MPC's old address until the kernel gave up on it, about 15 minutes later.
   Every client that talks to a cloud comes from this package. (Dec 2026)
 
+## Screens and website
+
+- **A folder's screen uses full-width bands:** the name, status and paths, then the counts as cards, the settings side by
+  side, and the actions along the bottom. Names and paths were cut off in a card half the screen wide. Each card says
+  in plain words what it counts, because "Files" and "Cloud only" weren't clear to someone new. (Dec 2026)
+- **The website's pictures are drawn by the app** (`TestSitePictures`), from made-up accounts, so they match it. After a
+  change to a screen: `SITE=docs/assets go test -run TestSitePictures ./internal/ui/`. `go run ./cmd/mksite` builds the
+  pages. (Dec 2026)
+- **Say what can surprise people about their files:** deleting syncs both ways in a Cloud Sync Folder, and the folder
+  looks empty when Cloud Sync isn't running, because its files are in `.mpccloudsync` on the drive. The website also
+  says what was tested, and that Akai doesn't test or support launchers. (Dec 2026)
+- **Files can always be put back without Cloud Sync.** `launcher/rescue.sh`, at mpccloudsync.com/u, needs neither a
+  working program nor its settings. `folder.txt` beside each folder's files says where they belong, and *Where your
+  files are.txt* says it to a person with the card in a computer. It overwrites nothing, and removes Cloud Sync only
+  after every file is back. The address is /u, not /fu, which reads as an insult. (Dec 2026)
+- **Uninstalling needs every drive that has Cloud Sync Folders.** Without the drive, its files would remain in
+  `.mpccloudsync` with nothing to show them. For a drive that's gone for good, the rescue command takes `lost`.
+  (Dec 2026)
+- **An app, not a tile or an add-in.** That's the word people know. Akai's word, launcher, is used once in the setup
+  guide. The website has a License and warranty page, and says to back up the SD card before installing. (Dec 2026)
+
 ## Identity, hosting and accounts
 
 - **Nothing personal in the project.** No joncas.net or joncas.me, and no personal name anywhere except the GitHub
   account that publishes releases. (Dec 2026)
+- **Donations go to the author's PayPal.Me link,** on the home page and at the bottom of each page. It's the one place on
+  the website with a personal name. A donation doesn't buy support, features or a warranty. (Dec 2026)
 - **Home: mpccloudsync.com and the MPCCloudSync GitHub org.** The website is GitHub Pages from `main` `/docs`. DNS is
   at Squarespace. (Dec 2026)
 - **Nothing paid.** Support mail to support@mpccloudsync.com forwards for free to the project Gmail, and replies go

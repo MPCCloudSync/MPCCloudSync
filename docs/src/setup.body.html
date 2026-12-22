@@ -2,34 +2,40 @@ title: Set up MPC Cloud Sync
 description: Install MPC Cloud Sync on your Akai MPC in about five minutes.
 ---
 <h1>Set up MPC Cloud Sync</h1>
-<p class="lead">Setup takes about five minutes. You install the Cloud Sync tile, then finish on the MPC's screen.</p>
+<p class="lead">Setup takes about five minutes. You install the Cloud Sync app, then finish on the MPC's screen.</p>
 
 <div class="note"><b>Before you start</b>
 <ul>
-  <li>The MPC has MPC 3.11 or later.</li>
+  <li>The MPC has MPC 3.11 or later. MPC Cloud Sync has been tested on a first-generation MPC One, but not on second-generation MPCs or Force.</li>
   <li>Enhancements are turned on. For steps, see <a href="#enhancements">Turn on enhancements</a>.</li>
   <li>The MPC is connected to the internet.</li>
   <li>An SD card or USB drive is in the MPC.</li>
 </ul></div>
 
+<h2 id="backup">Back up your SD card</h2>
+<p>Before you install anything, copy everything on your SD card and USB drives to a computer. Cloud Sync moves and changes files on them when you sync a folder.</p>
+<div class="note"><b>Use at your own risk</b> MPC Cloud Sync comes without a warranty, and its authors aren't liable for lost files or any other damage. For details, see <a href="license.html">License and warranty</a>.</div>
+
 <h2 id="enhancements">Turn on enhancements</h2>
-<p>The Cloud Sync tile is a launcher, one of MPC's enhancements. Launchers appear in the Mode Menu on their own page, after the modes.</p>
+<p>Cloud Sync is a launcher, which is what Akai calls an app that you add to the MPC. Launchers are one of the MPC's enhancements, so turn those on first.</p>
+<div class="note"><b>Before you turn them on</b> Akai describes enhancements as beta features that may make the MPC unstable. A launcher, such as Cloud Sync, has full access to the MPC, including its system files and your drives. Akai doesn't test or support launchers, so use only ones you trust.</div>
 <ol class="steps">
   <li>On the MPC, go to <b>Preferences</b> &gt; <b>Enhancements</b>.</li>
-  <li>Turn on <b>Enable Enhancements</b>. <b>Launchers</b> is on by default. Leave it on.</li>
+  <li>Turn on <b>Enable Enhancements</b>, and accept the message about beta enhancements. <b>Launchers</b> is on by default. Leave it on.</li>
   <li>To install with the command, also turn on <b>Developer Panel</b>, which turns on Developer Mode.</li>
 </ol>
 <p id="developer-mode">Developer Mode turns on the MPC's command line and its SSH server, so you can connect to the MPC from a computer on your network. Because the MPC's root account has no password by default, anyone on your network can connect while Developer Mode is on. Akai recommends using SSH only on trusted networks, and you can turn off Developer Mode when you finish. Commands in Developer Mode have full access to the MPC's system, so enter only the commands in this guide. To turn off Developer Mode and SSH, turn off <b>Developer Panel</b> in <b>Preferences</b> &gt; <b>Enhancements</b>. For details, see Akai's <a href="https://support.akaipro.com/en/support/solutions/articles/69000885284-mpc-3-10-1-enhancements-frequently-asked-questions">MPC 3.10.1 enhancements FAQ</a>.</p>
 
 <h2>Install MPC Cloud Sync</h2>
-<p>Install with one command, or copy the Cloud Sync tile from a USB drive or SD card. Either way, MPC keeps running.</p>
-<h3>With the install command</h3>
+<p>Install with one command, or from a USB drive or SD card.</p>
+<h3 id="command">With the install command</h3>
 <ol class="steps">
-  <li>Open the MPC's command line. On the MPC, tap <b>Developer</b> in the Mode Menu, or hold <b>Shift</b> and press <b>Menu</b>. Or connect from a computer with SSH, using PuTTY on Windows or Terminal on a Mac. Sign in as <b>root</b>. By default, there's no password. To find the MPC's IP address, go to <b>Preferences</b> &gt; <b>Ethernet</b> or <b>Wi-Fi</b>, hold <b>Shift</b>, and then tap <b>Info</b>.</li>
+  <li>Open the MPC's command line. On the MPC, press <b>Menu</b>, go to the second page and tap <b>Developer</b>. Or connect from a computer with SSH, using PuTTY on Windows or Terminal on a Mac. Sign in as <b>root</b>. By default, there's no password. To find the MPC's IP address, go to <b>Preferences</b> &gt; <b>Ethernet</b> or <b>Wi-Fi</b>, hold <b>Shift</b>, and then tap <b>Info</b>.</li>
   <li>Enter this command:
 <pre><code>wget -qO- mpccloudsync.com/i | sh</code></pre>
-  The command downloads MPC Cloud Sync, checks it against its SHA-256 checksum, puts the Cloud Sync tile in <i>MPC Documents › Launchers</i> on the internal drive and starts syncing.</li>
+  The command downloads MPC Cloud Sync, checks it against its SHA-256 checksum, puts the Cloud Sync app in <i>MPC Documents › Launchers</i> on the internal drive and starts syncing.</li>
 </ol>
+<p>The MPC gets the installer over a connection that isn't encrypted. Use the command only on a network you trust. Otherwise, install from a USB drive or SD card. That way, you download MPC Cloud Sync from GitHub over an encrypted connection.</p>
 <h3>From a USB drive or SD card</h3>
 <ol class="steps">
   <li>On a computer, download the latest <a href="{REPO}/releases/latest">release</a> and unzip it.</li>
@@ -40,9 +46,9 @@ description: Install MPC Cloud Sync on your Akai MPC in about five minutes.
 <h2 id="open">Open Cloud Sync</h2>
 <ol class="steps">
   <li>Save your project.</li>
-  <li>Press <b>Menu</b>, go to the page after the modes, and tap <b>Cloud Sync</b>.</li>
-  <li>Cloud Sync asks whether to save your project first. Tap <b>Continue</b>, or tap <b>Go back</b> to save it. MPC pauses while Cloud Sync is open, and carries on where it was when you return.</li>
-  <li>To return to MPC, tap the arrow at the top left of Cloud Sync's home screen.</li>
+  <li>Press <b>Menu</b>, go to the last page and tap <b>Cloud Sync</b>.</li>
+  <li>Cloud Sync asks whether to save your project first. Tap <b>Continue</b>, or tap <b>Go back</b> to save it. The MPC pauses while Cloud Sync is open, and carries on where it was when you return.</li>
+  <li>To return to the MPC, tap the arrow at the top left of Cloud Sync's home screen.</li>
 </ol>
 <p>Syncing doesn't depend on Cloud Sync being open. It runs in the background from when the MPC starts until you uninstall it.</p>
 
@@ -54,7 +60,7 @@ description: Install MPC Cloud Sync on your Akai MPC in about five minutes.
   <li>Scan the QR code with your phone, sign in and approve access. A few seconds later, the account appears on the MPC.</li>
   <li>Tap <b>+ Add folder</b>, then tap where the files are now:
     <ul>
-      <li><b>A folder on the MPC</b>, with OneDrive or Google Drive: choose a folder on your SD card or USB drive, such as Projects. Then tap the account and the folder type: <b>Cloud Sync Folder</b>, which syncs both ways, or <b>Backup Folder</b>, which copies one way. The <a href="manual.html#folder-types">manual</a> explains the difference.</li>
+      <li><b>A folder on the MPC</b>, with OneDrive or Google Drive: choose a folder on your SD card or USB drive, such as Projects. Then tap the account and the folder type: <b>Cloud Sync Folder</b>, which syncs both ways, including files you delete, or <b>Backup Folder</b>, which copies one way. The <a href="manual.html#folder-types">manual</a> explains the difference.</li>
       <li><b>A folder in the cloud</b>, OneDrive only: choose a folder that's already in OneDrive. It appears in the MPC's Browser as a Cloud Sync Folder, in the drive's Cloud folder.</li>
     </ul>
   </li>
@@ -62,7 +68,8 @@ description: Install MPC Cloud Sync on your Akai MPC in about five minutes.
 <p>For help with any Cloud Sync screen, tap <b>?</b> in its top-right corner.</p>
 
 <h2 id="firmware">After an MPC update</h2>
-<p>Updating the MPC's software removes the part of Cloud Sync that starts syncing at power-on. Your accounts, folders and settings remain. To bring syncing back, press <b>Menu</b> and tap <b>Cloud Sync</b> once.</p>
+<p>Updating the MPC's software removes the part of Cloud Sync that starts syncing at power-on. Until you bring it back, your <b>Cloud Sync Folders look empty</b> in the Browser. Your files aren't lost. They're still on the drive, and your accounts, folders and settings remain.</p>
+<p>To bring syncing and your files back, press <b>Menu</b> and tap <b>Cloud Sync</b> once. For details, see <a href="manual.html#storage">Where the files are</a>.</p>
 
 <h2>Update MPC Cloud Sync</h2>
 <p>When a new version is available, Cloud Sync tells you on its home screen and in <b>Settings</b>. Tap <b>Update now</b>. Cloud Sync downloads the new version, checks it against its SHA-256 checksum and installs it. Cloud Sync then restarts, and syncing continues.</p>
@@ -70,8 +77,9 @@ description: Install MPC Cloud Sync on your Akai MPC in about five minutes.
 <h2 id="remove">Remove MPC Cloud Sync</h2>
 <p><a href="#open">Open Cloud Sync</a>, go to <b>Settings</b>, and then tap <b>Uninstall Cloud Sync</b>. The screen shows what each folder becomes:</p>
 <ul>
-  <li><b>Cloud Sync Folders</b> become plain folders in the same place in the Browser, with every file that's on the MPC. Files in the cloud only remain there, and each folder gets a list of them, named <i>In the cloud only - MPC Cloud Sync.txt</i>.</li>
+  <li><b>Cloud Sync Folders</b> become plain folders in the same place in the Browser, with every file that's on the MPC. Cloud-only files remain in the cloud, and each folder gets a list of them, named <i>In the cloud only - MPC Cloud Sync.txt</i>.</li>
   <li><b>Backup Folders</b> remain as they are.</li>
 </ul>
-<p>To have every file on the MPC, turn on <b>Download</b> for a folder, or tap <b>Download all</b>. Cloud Sync downloads its files in the cloud only before it uninstalls. Download is offered only when the files fit on the drive. Then tap <b>Uninstall</b>. Cloud Sync and its tile are removed, and the screen returns to MPC.</p>
+<p>To have every file on the MPC, turn on <b>Download</b> for a folder, or tap <b>Download all</b>. Cloud Sync downloads the cloud-only files before it uninstalls. Download is offered only when the files fit on the drive. Then tap <b>Uninstall</b>. Cloud Sync is removed, and the screen returns to the MPC.</p>
 <p>Nothing is deleted from OneDrive or Google Drive.</p>
+<p>If Cloud Sync doesn't open or uninstall, there's a command that puts your files back. See <a href="manual.html#rescue">If something goes wrong</a>.</p>
