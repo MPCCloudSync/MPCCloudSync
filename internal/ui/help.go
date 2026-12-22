@@ -182,6 +182,7 @@ func (w *workModeScreen) Help() []helpTopic {
 func (f *folderScreen) Help() []helpTopic {
 	return []helpTopic{
 		{"Status", "Tap the status to see what's behind it: the files that can't sync, Sign in again or the sync history."},
+		{"File counts", "All files is every file in this folder. Files on the MPC open without internet. Files in the cloud only download when you open them. Waiting to sync is how many changes haven't reached the other side yet. In a Backup Folder, Backed up is how many files have been copied to the cloud."},
 		{"Sync now", "Syncs this folder right away instead of at the next check, which happens about once a minute. The button shows Syncing… until it finishes. The status above shows the result."},
 		{"Pause", "Stops syncing this folder until you tap Resume. Files already on the MPC still open, and changes wait."},
 		{"Sync history", "Everything this folder uploaded and downloaded, newest first, with the files transferring now at the top. While files upload, this bar shows how many are left and how much of the whole batch is uploaded. Tap it to see each file, and tap an entry to see all of it."},

@@ -51,9 +51,10 @@ func pathLines(s string, width int, sizes ...float64) ([]string, float64) {
 	return ls, z
 }
 
-// tile is one count: its name, the number, and a size or a word beside it.
+// tile is one count: its name, the number with a size beside it, and what it means in a few plain words.
 type tile struct {
 	label, value, sub string
+	means             string
 	tap               func()
 }
 
@@ -68,7 +69,17 @@ func (u *UI) tiles(c *Canvas, r image.Rectangle, ts []tile) {
 		}
 		c.RoundRect(b, 14, cPanel)
 		x, mid := b.Min.X+24, b.Min.Y+b.Dy()/2
-		c.TextIn(image.Rect(x, mid-44, b.Max.X-24, mid-10), t.label, 20, true, cDim)
+		// the label, the number and the words; a tile too low for all three (very long names above) has no words
+		ly, vy := mid-20, mid+32
+		if b.Dy() >= 118 {
+			ly, vy = mid-32, mid+12
+			var z float64 = 18
+			for z > 15 && TextWidth(t.means, z, false) > b.Dx()-48 {
+				z--
+			}
+			c.Text(x, mid+44, Ellipsize(t.means, b.Dx()-48, z, false), z, false, cDim)
+		}
+		c.Text(x, ly, Ellipsize(t.label, b.Dx()-72, 20, true), 20, true, cText)
 		// the number, with what's beside it on the same line, as large as both fit
 		room := b.Dx() - 48
 		subW := 0
@@ -79,12 +90,12 @@ func (u *UI) tiles(c *Canvas, r image.Rectangle, ts []tile) {
 		for z > 22 && TextWidth(t.value, z, true)+subW > room {
 			z -= 2
 		}
-		c.Text(x, mid+32, t.value, z, true, cText)
+		c.Text(x, vy, t.value, z, true, cText)
 		if t.sub != "" {
-			c.Text(x+TextWidth(t.value, z, true)+12, mid+32, t.sub, 20, false, cDim)
+			c.Text(x+TextWidth(t.value, z, true)+12, vy, t.sub, 20, false, cDim)
 		}
 		if t.tap != nil {
-			c.iconChevron(b.Max.X-26, mid-26, 18, false, cDim)
+			c.iconChevron(b.Max.X-26, ly-7, 18, false, cDim)
 			u.onTap(b.Add(image.Pt(c.DX, c.DY)), t.tap)
 		}
 	}
@@ -230,20 +241,20 @@ func (f *folderScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snaps
 		}
 		return formatBytes(n)
 	}
-	ts := []tile{{label: "Files", value: commas(st.Files), sub: size(st.AllBytes)}}
+	ts := []tile{{label: "All files", value: commas(st.Files), sub: size(st.AllBytes), means: "In this folder"}}
 	if backup {
-		ts = append(ts, tile{label: "Backed up", value: commas(max(0, st.Files-st.Pending-st.Problems))})
+		ts = append(ts, tile{label: "Backed up", value: commas(max(0, st.Files-st.Pending-st.Problems)), means: "Copied to the cloud"})
 	} else {
-		ts = append(ts, tile{label: "On the MPC", value: commas(st.LocalFiles), sub: size(st.LocalBytes)},
-			tile{label: "Cloud only", value: commas(st.CloudOnly)})
+		ts = append(ts, tile{label: "On the MPC", value: commas(st.LocalFiles), sub: size(st.LocalBytes), means: "Open without internet"},
+			tile{label: "In the cloud only", value: commas(st.CloudOnly), means: "Download when opened"})
 	}
-	w := tile{label: "Waiting", value: commas(st.Pending)}
+	w := tile{label: "Waiting to sync", value: commas(st.Pending), means: "No changes waiting"}
 	if st.Pending > 0 {
-		w.tap = openWaiting
+		w.means, w.tap = "Changes not synced yet", openWaiting
 	}
 	ts = append(ts, w)
 	if st.Left > 0 { // tap it for the list, to sync any of them again
-		ts = append(ts, tile{label: "Not syncing", value: commas(st.Left), tap: openProblems})
+		ts = append(ts, tile{label: "Not syncing", value: commas(st.Left), means: "On the MPC only", tap: openProblems})
 	}
 	u.tiles(c, mid, ts)
 }

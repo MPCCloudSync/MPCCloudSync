@@ -49,6 +49,7 @@ func TestFolderScreen(t *testing.T) {
 		"driveout": with(projects, func(r *app.RootView) {
 			r.Problem, r.Status = "Its drive (MPC ONE SD) isn't connected", vault.Status{State: "waiting"}
 		}),
+		"notsyncing": with(projects, func(r *app.RootView) { r.Status.Left, r.Status.Pending = 12, 2 }),
 		"longest": with(base(vault.KindCloudBacked, long+" "+long, "/Documents/MPCCloudSync/MPC Live III Studio B Main Unit/"+long+"/"+long, "MPC ONE SD › Projects › "+long+" › "+long), func(r *app.RootView) {
 			r.Status.Files, r.Status.LocalFiles, r.Status.CloudOnly, r.Status.Pending, r.Status.Left = 1234567, 1234000, 567, 7948, 9876
 			r.Status.AllBytes, r.Status.LocalBytes = 5e12, 4e12
@@ -80,6 +81,12 @@ func TestFolderScreen(t *testing.T) {
 		u.mu.Unlock()
 		if out := os.Getenv("STRESS"); out != "" {
 			os.WriteFile(filepath.Join(out, "folder-"+name+"-new.png"), pic, 0o644)
+		}
+	}
+	// the words on the tiles fit even with five side by side (184 px)
+	for _, w := range []string{"In this folder", "Open without internet", "Download when opened", "No changes waiting", "Changes not synced yet", "On the MPC only", "Copied to the cloud"} {
+		if TextWidth(w, 15, false) > 184 {
+			t.Errorf("too long for a tile: %q", w)
 		}
 	}
 	// a name like the viewer's, and its whole path, is never shortened
