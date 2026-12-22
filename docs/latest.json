@@ -1,9 +1,9 @@
 {
-  "version": "1.4.2",
+  "version": "1.4.3",
   "message": "An important fix. Adding a folder that the cloud already has could lose your version of a file. Both versions are kept now.",
   "notices": [],
   "downloads": {
-    "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.2/MPCCloudSync-1.4.2.zip", "sha256": "9246601fc29b6b7e1d445a0e47d65d9c2856fe8658e625a16b12f4207db4e05e"},
-    "aarch64": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.2/MPCCloudSync-1.4.2.zip", "sha256": "9246601fc29b6b7e1d445a0e47d65d9c2856fe8658e625a16b12f4207db4e05e"}
+    "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.3/MPCCloudSync-1.4.3.zip", "sha256": "1e788d62674e25cbb47dc30343812cc4ed237d773ccdd46d86be6980014001c8"},
+    "aarch64": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.3/MPCCloudSync-1.4.3.zip", "sha256": "1e788d62674e25cbb47dc30343812cc4ed237d773ccdd46d86be6980014001c8"}
   }
 }
