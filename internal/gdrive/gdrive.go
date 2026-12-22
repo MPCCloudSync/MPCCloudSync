@@ -10,7 +10,10 @@
 //
 // Drive differs from OneDrive in ways the sync engine doesn't see: names aren't unique in a folder (Mkdir, Upload and
 // Move check first and report cloud.ErrConflict, like OneDrive's conflictBehavior=fail), there are no If-Match
-// preconditions (the file's version is compared first), and deletes go to the trash.
+// preconditions (what the file has now is compared first), and deletes go to the trash.
+//
+// Drive raises a file's version number on its own a few seconds after an upload, so the number can't tell whether
+// someone changed the file. A file's ETag here is its content's fingerprint instead.
 package gdrive
 
 import (
@@ -146,8 +149,17 @@ func (f file) item() cloud.Item {
 	}
 	if it.Folder {
 		it.Hash, it.CTag = "", ""
+	} else if f.MD5 != "" {
+		it.ETag = md5Tag + f.MD5
 	}
 	return it
+}
+
+const md5Tag = "md5:"
+
+// is reports whether f is still what ifMatch says. Lists saved by 1.4.4 and earlier have the version number.
+func (f file) is(ifMatch string) bool {
+	return ifMatch == "" || ifMatch == f.item().ETag || ifMatch == f.Version
 }
 
 type apiError struct {
@@ -355,14 +367,22 @@ func (c *Client) Item(ctx context.Context, id string) (cloud.Item, error) {
 	if id == "root" {
 		return c.RootItem(ctx)
 	}
-	var f file
-	if err := c.getJSON(ctx, "/drive/v3/files/"+url.PathEscape(id)+"?fields="+fileFields, &f); err != nil {
+	f, err := c.file(ctx, id)
+	if err != nil {
 		return cloud.Item{}, err
 	}
-	if f.Trashed {
-		return cloud.Item{}, fmt.Errorf("%w: in the trash", cloud.ErrNotFound)
-	}
 	return f.item(), nil
+}
+
+func (c *Client) file(ctx context.Context, id string) (file, error) {
+	var f file
+	if err := c.getJSON(ctx, "/drive/v3/files/"+url.PathEscape(id)+"?fields="+fileFields, &f); err != nil {
+		return file{}, err
+	}
+	if f.Trashed {
+		return file{}, fmt.Errorf("%w: in the trash", cloud.ErrNotFound)
+	}
+	return f, nil
 }
 
 // quote makes a string literal for a Drive query.
@@ -509,17 +529,17 @@ func (c *Client) Download(ctx context.Context, id string, offset int64, w io.Wri
 	return nil
 }
 
-// checkVersion stands in for If-Match: Drive v3 has no preconditions, so the version is compared first.
+// checkVersion stands in for If-Match: Drive v3 has no preconditions, so what the file has now is compared first.
 func (c *Client) checkVersion(ctx context.Context, id, ifMatch string) error {
 	if ifMatch == "" {
 		return nil
 	}
-	it, err := c.Item(ctx, id)
+	f, err := c.file(ctx, id)
 	if err != nil {
 		return err
 	}
-	if it.ETag != ifMatch {
-		return fmt.Errorf("%w: version %s, expected %s", cloud.ErrPrecondition, it.ETag, ifMatch)
+	if !f.is(ifMatch) {
+		return fmt.Errorf("%w: it has %s, expected %s", cloud.ErrPrecondition, f.item().ETag, ifMatch)
 	}
 	return nil
 }
@@ -784,12 +804,13 @@ func (c *Client) Move(ctx context.Context, id, newParentID, newName, ifMatch str
 	if newName != "" && c.BadName(newName) {
 		return cloud.Item{}, cloud.ErrBadName
 	}
-	cur, err := c.Item(ctx, id)
+	cf, err := c.file(ctx, id)
 	if err != nil {
 		return cloud.Item{}, err
 	}
-	if ifMatch != "" && cur.ETag != ifMatch {
-		return cloud.Item{}, fmt.Errorf("%w: version %s, expected %s", cloud.ErrPrecondition, cur.ETag, ifMatch)
+	cur := cf.item()
+	if !cf.is(ifMatch) {
+		return cloud.Item{}, fmt.Errorf("%w: it has %s, expected %s", cloud.ErrPrecondition, cur.ETag, ifMatch)
 	}
 	dest, name := cur.ParentID, cur.Name
 	if newParentID != "" {

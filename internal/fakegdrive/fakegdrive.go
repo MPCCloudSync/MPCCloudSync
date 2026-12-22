@@ -585,6 +585,7 @@ func (s *Server) finish(w http.ResponseWriter, id string, meta map[string]any, d
 			return
 		}
 		writeJSON(w, 200, n.json())
+		s.touch(n) // as Drive does: the version goes up again on its own soon after an upload
 		return
 	}
 	n := s.resolve(id)
@@ -601,6 +602,7 @@ func (s *Server) finish(w http.ResponseWriter, id string, meta map[string]any, d
 	}
 	s.touch(n)
 	writeJSON(w, 200, n.json())
+	s.touch(n)
 }
 
 func (s *Server) sessionPut(w http.ResponseWriter, r *http.Request) {

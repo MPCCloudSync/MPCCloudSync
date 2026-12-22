@@ -1,6 +1,6 @@
 {
   "version": "@VERSION@",
-  "message": "Backup Folders no longer replace a file you changed in the cloud. If you have 1.4.3 or earlier, this also fixes extra copies of files in Google Drive after you add a folder again.",
+  "message": "Fixes false conflicts when you save a file again soon after it was uploaded to Google Drive. Backup Folders no longer replace a file you changed in the cloud. If you have 1.4.3 or earlier, this also fixes extra copies of files in Google Drive after you add a folder again.",
   "notices": [],
   "downloads": {
     "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v@VERSION@/MPCCloudSync-@VERSION@.zip", "sha256": "@SHA@"},

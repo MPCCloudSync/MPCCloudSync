@@ -1663,6 +1663,13 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	defer r.setTransfer(rel, 0, -1, true)
 	prog := func(n int64) { r.setTransfer(rel, n, fi.Size(), true) }
 	it, err := p.Upload(ctx, parentRID, name, f, fi.Size(), fi.ModTime(), rid, etag, prog)
+	if errors.Is(err, cloud.ErrPrecondition) && rid != "" && remoteHash != "" {
+		// a cloud can give a file a new version without a new content, for example when it's shared or renamed there:
+		// that isn't a change by someone else
+		if now, ierr := p.Item(ctx, rid); ierr == nil && now.Hash == remoteHash && now.ETag != etag {
+			it, err = p.Upload(ctx, parentRID, name, f, fi.Size(), fi.ModTime(), rid, now.ETag, prog)
+		}
+	}
 	switch {
 	case errors.Is(err, cloud.ErrNotFound) && rid == "":
 		// new file, "not found": either its folder is gone from the cloud (make it again), or the upload's session

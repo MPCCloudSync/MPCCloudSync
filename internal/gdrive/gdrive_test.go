@@ -127,6 +127,11 @@ func TestDrive(t *testing.T) {
 		t.Fatalf("replace: %+v %v", bi2, err)
 	}
 
+	// a file with other content than expected isn't deleted
+	if err := c.Delete(ctx, bi.ID, bi.ETag); !errors.Is(err, cloud.ErrPrecondition) {
+		t.Fatalf("delete of a changed file: %v", err)
+	}
+
 	// download from an offset
 	var buf bytes.Buffer
 	if err := c.Download(ctx, bi.ID, 1000, &buf); err != nil || !bytes.Equal(buf.Bytes(), big[1000:]) {
