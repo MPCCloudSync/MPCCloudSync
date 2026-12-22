@@ -77,7 +77,7 @@ func TestReturningMessage(t *testing.T) {
 	u.pageDir = testdir.New(t)
 	before := u.fullFrame()
 	u.mu.Lock()
-	u.exitToMPC()
+	u.exitToMPC("test")
 	u.mu.Unlock()
 	msg := u.fullFrame()
 	if bytes.Equal(msg.Pix, before.Pix) || len(u.hits) != 0 {

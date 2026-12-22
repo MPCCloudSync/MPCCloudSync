@@ -2,6 +2,17 @@
 
 What changed in each version of MPC Cloud Sync, newest first. To install or update, see the [setup guide](https://mpccloudsync.com/setup.html).
 
+## 1.4.0
+
+MPC no longer closes when you open Cloud Sync. It pauses, and your project stays open.
+
+- **MPC pauses:** While Cloud Sync is open, MPC is paused. When you return, it carries on where it was, with your project open, and there's no wait for MPC to start.
+- **Save your project first?** Cloud Sync asks each time you open it. Tap **Go back** to save your project, or **Continue** to open Cloud Sync. Without an answer, it goes back to MPC after 30 seconds.
+- **Drives:** Return to MPC before you connect or remove an SD card or USB drive.
+- **Keyboards and other gear:** What you play on a MIDI keyboard while MPC is paused is ignored. Notes that MPC is playing on other gear over MIDI end when it pauses, and MIDI clock stops until you return.
+- **No time limit:** Cloud Sync stays open until you return to MPC, so you can watch a long sync.
+- **On an MPC that can't be paused,** MPC closes and starts again, as before. Unsaved changes are lost, so save first.
+
 ## 1.3.1
 
 A small update.

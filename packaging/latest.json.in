@@ -1,6 +1,6 @@
 {
   "version": "@VERSION@",
-  "message": "A small update: the anonymous install count now goes to a form owned by the MPC Cloud Sync project. What it sends is the same. Cloud Sync needs MPC 3.11 or later.",
+  "message": "MPC now pauses while Cloud Sync is open instead of closing, so your project stays open. Cloud Sync asks about saving first each time. It needs MPC 3.11 or later.",
   "notices": [],
   "downloads": {
     "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v@VERSION@/MPCCloudSync-@VERSION@.zip", "sha256": "@SHA@"},

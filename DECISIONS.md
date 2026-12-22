@@ -129,25 +129,47 @@ remains readable. Open questions go at the end until they're settled.
 - **The build needs only Go.** The C helper is built from `helper/nsmount.c` when the cross compilers are there, and
   otherwise the copies in `helper/`, built from the same source, are used. The tile's icon is drawn by
   `internal/glyph`, which has no Linux-only code. (Dec 2026)
-- **The tile shows Cloud Sync full-screen, and MPC closes meanwhile.** A launcher gets no screen inside MPC, and the
-  screens are the only way to sign in, add folders and uninstall. After installing or repairing, a tap from the mode
-  menu runs `mpccloudsync-screen`. It stops MPC (`sync; systemctl stop acvs`, as mpc-sdk
-  `features/code/launchers/docs/launching.md` describes), draws the service's page on the framebuffer, passes touches
-  from the touch screen, and starts MPC again. Unsaved work in MPC is lost, so the docs say to save first. The service
-  isn't affected: syncing carries on while the screens are shown and after. The screen host checks everything it needs
-  (the service answering, the framebuffer, the touch screen) before it stops MPC, and gives up without stopping it
-  otherwise. MPC is started again in every case: the home screen's back arrow, 10 minutes without a touch, Cloud
-  Sync being uninstalled, a signal or a crash, and `launch.sh` starts it if the screen host didn't. The install
-  command and Update now never show the screens. The framebuffer and touch screen aren't in the SDK; they're checked
-  only on a first-generation MPC One. (Dec 2026)
+- **The tile shows Cloud Sync full-screen, and MPC is paused meanwhile, not closed.** A launcher gets no screen inside
+  MPC, and the screens are the only way to sign in, add folders and uninstall. The MPC SDK's way to show one is to stop
+  MPC (`features/code/launchers/docs/launching.md`), which loses unsaved work, and it gives a launcher no way to warn
+  about that. So a tap runs `mpccloudsync-screen`, which freezes MPC's service (`systemctl freeze acvs`). MPC keeps
+  its memory, with the project open, and carries on from the same spot when it's thawed, sound included. MPC is never
+  stopped or started. The SDK doesn't describe this. (Dec 2026)
+  - **It always asks about saving first,** and there's no setting to skip it. MPC doesn't say whether anything is
+    unsaved, and a paused MPC is still lost if the power goes or it can't carry on. Go back returns to MPC, and so do 30
+    seconds without an answer.
+  - **The picture.** A paused MPC still holds the display, so the framebuffer isn't seen. The screens are drawn into
+    the picture MPC has on the panel (`cmd/mpccloudsync-screen/shown.go`), and MPC's own is put back before it wakes. No
+    display setting changes. Showing our picture on a display layer above a running MPC was rejected as too dependent
+    on the hardware.
+  - **Touches.** MPC gets every tap made while it was paused when it wakes, so the touch screen is taken over for the
+    visit, and taken and given back only with no finger on it.
+  - **Notes.** What's played on a MIDI keyboard meanwhile waits in MPC's queue in the kernel, and MPC would record it all
+    at once when it wakes. It's taken out just before, through MPC's own open connection (`notes.go`). Only the end of a
+    note or pedal that was held since before gets through, so nothing keeps sounding. Pad hits come another way, and MPC
+    doesn't record those.
+  - **Outside synths.** A paused MPC can't end a note it started on another instrument, so right after the pause each MIDI
+    output it uses gets "pedal up", "all notes off" and "all sound off" (`outputs.go`). MIDI clock stops with MPC, and
+    CV outputs keep their last value: nothing is done about those. Not checked with a real synth.
+  - **Drives.** A drive has to be ejected in MPC before it's removed, which a paused MPC can't do, so the manual says to
+    return to MPC first. Removing one during a visit isn't supported or tested.
+  - **No time limit.** The screens stay until you leave them, because watching a long sync is a reason to have them open.
+    Only the question about saving gives up, after 30 seconds.
+  - **MPC always wakes:** with the home screen's back arrow, when Cloud Sync is uninstalled, and on a
+    signal or a crash. A guard in a systemd unit of its own wakes it if the screen host dies, and `launch.sh` checks once
+    more. Only one screen host runs at a time.
+  - **When MPC can't be paused** (systemd can't freeze it, or the picture isn't of a known kind), it's stopped and
+    started again, as in 1.3. If a pause that should work fails, MPC keeps running and nothing is shown, because
+    closing it then would lose work without warning.
+  - Checked only on a first-generation MPC One, with MPC 3.11.0.
 - **The screens open and respond quickly.** When syncing runs and the installed build is this tile's, a tap opens the
   screens at once; the files' checksums are checked after MPC is back. The service hands the screen host raw pixels
   (`frame.raw`), because packing and unpacking a PNG for every touch was slow, and the host copies only what changed to
-  the panel. A touched control lights up on the last picture, before anything is drawn again. MPC takes several seconds
-  to start and that can't be shortened from outside, so "Returning to MPC..." shows until MPC draws. Nothing can be
-  shown between the tap on the tile and MPC closing: a launcher has no screen until then. (Dec 2026)
-- **MPC's graphics cache is cleared before MPC starts again.** Each time MPC starts, it writes about 160 MB of
-  graphics files under new names to `/var/tmp/filmstrips`, on `/data`. Akai's
+  the panel. A touched control lights up on the last picture, before anything is drawn again. A paused MPC is
+  back at once. One that had to be stopped takes several seconds to start, so "Returning to MPC..." shows until it
+  draws. (Dec 2026)
+- **MPC's graphics cache is cleared before MPC starts again,** when it had to be stopped. Each time MPC
+  starts, it writes about 160 MB of graphics files under new names to `/var/tmp/filmstrips`, on `/data`. Akai's
   `/usr/lib/tmpfiles.d/acvs-filmstrips.conf` empties the folder only at power-on, so each visit to Cloud Sync would
   leave another 160 MB until then. While MPC is stopped, the screen host removes the old files, as a power-on would.
   MPC doesn't keep them open, and the SDK doesn't mention them. (Dec 2026)

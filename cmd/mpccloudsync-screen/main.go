@@ -1,24 +1,26 @@
 //go:build linux
 
 // mpccloudsync-screen shows Cloud Sync's screens full-screen when the Cloud Sync tile is tapped. A launcher gets no
-// screen inside MPC, so, as the MPC SDK's launchers documentation describes (features/code/launchers/docs/
-// launching.md), it stops the MPC application (the systemd service acvs), shows the service's page, and starts MPC
-// again when it ends. Syncing isn't affected: it runs in its own service the whole time.
+// screen inside MPC, so it pauses the MPC application (the systemd service acvs), shows the service's page in MPC's
+// place, and wakes MPC again when it ends (pause.go). MPC isn't closed: the project stays open. Syncing isn't affected:
+// it runs in its own service the whole time.
 //
-// It is the page host for mpccloudsyncd: it sends "size W H", "enter", "fullscreen", "down/drag/up X Y" and "leave"
-// datagrams to <page-dir>/input.sock and shows <page-dir>/frame.raw (16-byte header "MCSF", width, height, 0; then RGBA). Drawing uses the kernel's framebuffer
-// (/dev/fb0) and touches come from the touch screen's evdev device. The SDK documents neither, so both are found and
-// checked before MPC is stopped.
+// On an MPC that can't be paused, it stops MPC and starts it again instead, as the MPC SDK's launchers documentation
+// describes (features/code/launchers/docs/launching.md). Unsaved changes are lost then.
 //
-// MPC is started again whatever happens: when the home screen's back arrow writes <page-dir>/exit, after -idle with no
-// touch, when Cloud Sync is uninstalled (its program is gone), on a signal, or on a panic. Before MPC starts, the
-// graphics files MPC writes to /var/tmp/filmstrips at each start are removed (Akai's tmpfiles setting empties that
-// folder only at power-on, and each start adds about 160 MB).
+// It is the page host for mpccloudsyncd: it sends "ask" (MPC is paused: ask about saving first), "size W H", "enter",
+// "fullscreen", "down/drag/up X Y" and "leave" datagrams to <page-dir>/input.sock and shows <page-dir>/frame.raw
+// (16-byte header "MCSF", width, height, 0; then RGBA). With MPC paused it draws into the picture MPC has on the panel
+// (shown.go), and with MPC stopped on the kernel's framebuffer (/dev/fb0). Touches come from the touch screen's evdev
+// device. The SDK documents none of these, so all are found and checked first.
 //
-//	mpccloudsync-screen [-page-dir DIR] [-idle 10m] [-rotate ccw|cw] [-no-stop]
+// MPC comes back whatever happens: when the home screen's back arrow or Go back writes <page-dir>/exit, when Cloud Sync is uninstalled (its program is gone), on a signal, on a panic, or through the guard
+// (pause.go). When MPC had to be stopped, the graphics files it writes to /var/tmp/filmstrips at each start are removed
+// before it starts (Akai's tmpfiles setting empties that folder only at power-on, and each start adds about 160 MB).
 //
-// Exit status: 0 when it showed the screens; 2 when Cloud Sync wasn't ready or the screen or touch screen couldn't be
-// used, in which case MPC wasn't stopped.
+//	mpccloudsync-screen [-page-dir DIR] [-idle 0] [-rotate ccw|cw] [-stop] [-no-stop]
+//
+// Exit status: 0 when it showed the screens; 2 when they couldn't be shown, in which case MPC kept running.
 package main
 
 import (
@@ -51,36 +53,70 @@ const (
 func main() {
 	pageDir := flag.String("page-dir", "/run/mpccloudsync/page", "the service's page folder (frame.png, input.sock)")
 	program := flag.String("program", "/data/mpc-addins/mpccloudsync/mpccloudsyncd", "the service's program: when it's gone, Cloud Sync was uninstalled, so MPC gets the screen back")
-	idle := flag.Duration("idle", 10*time.Minute, "give the screen back to MPC after this long without a touch (0 = never)")
+	idle := flag.Duration("idle", 0, "give the screen back to MPC after this long without a touch (0 = never)")
 	rotate := flag.String("rotate", "ccw", "how the landscape page is turned onto a portrait panel: ccw (checked on a first-generation MPC One) or cw")
-	noStop := flag.Bool("no-stop", false, "don't stop or start MPC (for testing with MPC already stopped)")
+	stop := flag.Bool("stop", false, "stop MPC even if it can be paused (for testing)")
+	noStop := flag.Bool("no-stop", false, "don't pause, stop or start MPC (for testing with MPC already stopped)")
+	guardPid := flag.Int("guard", 0, "wake MPC when this process has ended (started by this program itself)")
+	picture := flag.String("picture", "/run/mpccloudsync/mpc-picture", "where MPC's picture is kept while it's paused")
 	logTouch := flag.Bool("log-touch", false, "log every touch")
 	flag.Parse()
 	log.SetFlags(0)
 	log.SetPrefix("mpccloudsync-screen: ")
+	if *guardPid > 0 {
+		guard(*guardPid, *picture)
+		return
+	}
 
-	// Everything that could fail is checked while MPC still has the screen.
+	// Everything that could fail is checked while MPC still runs.
 	if !ready(*pageDir, 15*time.Second) {
 		log.Printf("Cloud Sync's service isn't ready (no %s), so MPC keeps the screen", filepath.Join(*pageDir, "input.sock"))
 		os.Exit(2)
 	}
-	fb, err := openFB("/dev/fb0")
-	if err != nil {
-		send(*pageDir, "leave")
-		log.Printf("framebuffer: %v, so MPC keeps the screen", err)
+	// Each tap on the tile starts a new copy. A second one would find the touch screen taken, and close MPC.
+	if !onlyOne(filepath.Join(filepath.Dir(*picture), "screen.lock")) {
+		log.Printf("the screens are already open")
 		os.Exit(2)
 	}
-	defer fb.f.Close()
 	tp, err := openTouch()
 	if err != nil {
 		send(*pageDir, "leave")
 		log.Printf("touch screen: %v, so MPC keeps the screen", err)
 		os.Exit(2)
 	}
+	var ps *pause // set when MPC is paused, not stopped
+	if !*noStop && !*stop {
+		if ps, err = canPause(tp, *picture); err != nil && !isCantPause(err) {
+			send(*pageDir, "leave")
+			log.Printf("%v, so MPC keeps the screen", err)
+			os.Exit(2)
+		} else if err != nil {
+			log.Printf("%v: it's stopped and started again instead", err)
+		}
+	}
 	exitFile := filepath.Join(*pageDir, "exit")
 	frame := filepath.Join(*pageDir, "frame.raw")
 	os.Remove(exitFile)
 	os.Remove(frame) // the last visit's final picture
+	var fb *framebuffer
+	if ps != nil {
+		if fb, err = ps.begin(); err != nil && !isCantPause(err) {
+			send(*pageDir, "leave")
+			log.Printf("%v, so MPC keeps the screen", err)
+			os.Exit(2)
+		} else if err != nil {
+			log.Printf("%v: it's stopped and started again instead", err)
+			ps = nil
+		}
+	}
+	if ps == nil {
+		if fb, err = openFB("/dev/fb0"); err != nil {
+			send(*pageDir, "leave")
+			log.Printf("framebuffer: %v, so MPC keeps the screen", err)
+			os.Exit(2)
+		}
+		defer fb.f.Close()
+	}
 	portrait, ccw := fb.v.Yres > fb.v.Xres, *rotate == "ccw"
 
 	stopped := false // MPC has given up the screen, so it's ours to draw on
@@ -88,6 +124,11 @@ func main() {
 	finish := func(why string) {
 		once.Do(func() {
 			log.Printf("back to MPC: %s", why)
+			if ps != nil { // it's back at once, so there's nothing to say meanwhile
+				ps.end()
+				send(*pageDir, "leave")
+				return
+			}
 			started := make(chan struct{})
 			go func() { // MPC takes seconds to draw, so it starts while the message is put up
 				defer close(started)
@@ -118,19 +159,26 @@ func main() {
 		send(*pageDir, fmt.Sprintf("size %d %d", pageW, pageH))
 		send(*pageDir, "fullscreen")
 	}
+	if ps != nil {
+		send(*pageDir, "ask") // before anything that makes the service draw, so no other screen shows first
+	}
 	hello()
 	send(*pageDir, "enter")
 	// the service draws its first picture while MPC stops
-	if !*noStop {
+	if ps == nil && !*noStop {
 		if !stopMPC() {
 			finish("MPC didn't stop")
 			return
 		}
 	}
-	stopped = true
+	stopped = ps == nil
 	log.Printf("framebuffer %dx%d (virtual %dx%d, offset %d,%d) %d bpp, line %d bytes",
 		fb.v.Xres, fb.v.Yres, fb.v.XresVirtual, fb.v.YresVirtual, fb.v.Xoffset, fb.v.Yoffset, fb.v.BitsPerPixel, fb.lineLen)
-	fb.pan()
+	if ps != nil {
+		log.Printf("MPC is paused")
+	} else {
+		fb.pan()
+	}
 	go func() {
 		// the service expects "size" every 2 s while its page is shown, and after it restarts (an update) it learns
 		// again from "fullscreen" that it's shown here
@@ -140,8 +188,12 @@ func main() {
 	}()
 
 	var lastTouch atomic.Int64
+	var seen atomic.Bool // a picture of ours is on the panel: a tap before that was meant for MPC
 	lastTouch.Store(time.Now().UnixNano())
 	go tp.run(func(kind string, x, y int) {
+		if ps != nil && !seen.Load() {
+			return
+		}
 		lastTouch.Store(time.Now().UnixNano())
 		px, py := panelToPage(x, y, int(fb.v.Xres), int(fb.v.Yres), portrait, ccw)
 		if *logTouch {
@@ -161,13 +213,17 @@ func main() {
 			return
 		case <-tick.C:
 		}
-		if _, err := os.Stat(exitFile); err == nil {
+		if why, err := os.ReadFile(exitFile); err == nil {
 			os.Remove(exitFile)
-			finish("the back arrow")
+			finish(string(why))
 			return
 		}
 		if *idle > 0 && time.Since(time.Unix(0, lastTouch.Load())) > *idle {
 			finish(fmt.Sprintf("no touch for %v", *idle))
+			return
+		}
+		if ps != nil && n%8 == 0 && !isFrozen(ps.cgroup) {
+			finish("something else woke or restarted MPC")
 			return
 		}
 		if n%80 == 0 { // about once a second
@@ -180,9 +236,28 @@ func main() {
 				gone = 0
 			}
 		}
-		fb.showFile(frame, portrait, ccw)
+		if fb.showFile(frame, portrait, ccw) {
+			seen.Store(true)
+		}
 	}
 }
+
+// onlyOne holds the lock until this process ends, and says whether it got it.
+func onlyOne(path string) bool {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|syscall.O_CLOEXEC, 0o600)
+	if err != nil {
+		log.Printf("%v", err)
+		return true
+	}
+	if syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) != nil {
+		f.Close()
+		return false
+	}
+	lockFile = f // kept open, or the lock goes
+	return true
+}
+
+var lockFile *os.File
 
 // sayLeaving has the service draw "Returning to MPC" and shows it: it stays on the screen while MPC starts.
 func sayLeaving(pageDir, frame string, fb *framebuffer, portrait, ccw bool) {
@@ -284,6 +359,7 @@ type fbVar struct { // struct fb_var_screeninfo (only the leading fields are use
 
 type framebuffer struct {
 	f       *os.File
+	mem     []byte // the picture a paused MPC has on the panel, drawn on instead of f
 	v       fbVar
 	lineLen int
 	buf     []byte // what the panel shows
@@ -388,7 +464,11 @@ func (fb *framebuffer) showFile(path string, portrait, ccw bool) bool {
 	if !same {
 		lo, hi = 0, int(fb.v.Yres) // the first picture: everything MPC left on the panel goes
 	}
-	fb.f.WriteAt(fb.buf[lo*fb.lineLen:hi*fb.lineLen], int64(lo*fb.lineLen))
+	if part := fb.buf[lo*fb.lineLen : hi*fb.lineLen]; fb.mem != nil {
+		copy(fb.mem[lo*fb.lineLen:], part)
+	} else {
+		fb.f.WriteAt(part, int64(lo*fb.lineLen))
+	}
 	return true
 }
 
