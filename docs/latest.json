@@ -1,6 +1,6 @@
 {
   "version": "1.4.3",
-  "message": "An important fix. Adding a folder that the cloud already has could lose your version of a file. Both versions are kept now.",
+  "message": "When a file changed on the MPC and in the cloud, you can now choose which version to use. The other one is kept. If you have 1.4.1 or earlier, this also has an important fix for adding a folder that the cloud already has.",
   "notices": [],
   "downloads": {
     "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.3/MPCCloudSync-1.4.3.zip", "sha256": "1e788d62674e25cbb47dc30343812cc4ed237d773ccdd46d86be6980014001c8"},
