@@ -125,7 +125,7 @@ func (h *homeScreen) Help() []helpTopic {
 	return append(t,
 		helpTopic{"Conflicts", helpConflicts},
 		helpTopic{"Top right", "The list icon opens Recent activity. The gear opens Settings."},
-		helpTopic{"Back to MPC", "MPC pauses while Cloud Sync is open. The arrow at the top left returns to MPC, which carries on where it was. Syncing carries on in the background. To open Cloud Sync again, press Menu and tap Cloud Sync."})
+		helpTopic{"Back to the MPC", "The MPC pauses while Cloud Sync is open. The arrow at the top left returns to the MPC, which carries on where it was. Syncing carries on in the background. To open Cloud Sync again, press Menu and tap Cloud Sync."})
 }
 
 func (p *providerScreen) Help() []helpTopic {
@@ -209,7 +209,7 @@ func (us *uninstallScreen) Help() []helpTopic {
 	return []helpTopic{
 		{"What remains", "Every file on the MPC remains where it is. A Backup Folder remains as it is. A Cloud Sync Folder becomes a plain folder in the same place in the Browser. Cloud-only files remain in the cloud, and a note in the folder lists them. Nothing is deleted from OneDrive or Google Drive."},
 		{"Download", "Downloads a folder's cloud-only files before uninstalling, so every file is on the MPC. It's offered only when the files fit on the drive, with room to spare. Download all turns it on for every folder that fits."},
-		{"Uninstall", "Downloads what you chose, then removes Cloud Sync, including its tile in the mode menu. If a download fails, nothing is uninstalled. To use Cloud Sync again, install it again and add your folders."},
+		{"Uninstall", "Downloads what you chose, then removes Cloud Sync from the MPC. If a download fails, nothing is uninstalled. To use Cloud Sync again, install it again and add your folders."},
 	}
 }
 

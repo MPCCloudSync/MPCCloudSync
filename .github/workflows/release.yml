@@ -78,6 +78,11 @@ jobs:
           done
       - name: Test the tile
         run: sh launcher/test.sh "build/MPCCloudSync-$VERSION"
+      - name: Test it again with BusyBox, as on the MPC
+        run: |
+          command -v busybox > /dev/null || sudo apt-get install -y -qq busybox-static > /dev/null
+          mkdir "$RUNNER_TEMP/bb" && busybox --install -s "$RUNNER_TEMP/bb"
+          PATH="$RUNNER_TEMP/bb:$PATH" sh -c 'readlink -f "$(command -v sh)"; exec sh launcher/test.sh "$0"' "build/MPCCloudSync-$VERSION"
       - name: Make the draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -97,4 +102,5 @@ jobs:
           path: |
             docs/get.sh
             docs/i
+            docs/u
             docs/latest.json

@@ -33,7 +33,10 @@ Use one name for each thing, everywhere. The left column is the name to use.
 
 | Use | Meaning | Don't use |
 | --- | --- | --- |
-| MPC Cloud Sync | The product, on the website, GitHub and first mention in a document | MPCCloudSync (except in folder names and URLs), the add-on, the app. To say what kind of thing it is, use *add-in*. |
+| MPC Cloud Sync | The product, on the website, GitHub and first mention in a document | MPCCloudSync (except in folder names and URLs), the add-on, the add-in |
+| app | What MPC Cloud Sync is: "a free app for Akai MPC standalone hardware", "the Cloud Sync app". Akai's word is *launcher*. Use it once in the setup guide, where people turn launchers on. | add-in, tile, launcher (elsewhere) |
+| the cloud | OneDrive and Google Drive together. Name the service when it matters which one, and say so when something works with only one. | the Cloud; OneDrive or Google Drive (when both are meant) |
+| the MPC | The hardware and its software: "The MPC pauses while Cloud Sync is open". Write *the MPC software* only when the difference matters. | MPC (without *the*, except in names such as MPC 3.11) |
 | Cloud Sync | The product on the MPC, and after first mention | CS, Sync |
 | + Add folder; A folder on the MPC, A folder in the cloud | The button that adds a folder, and its two choices, named for where the files are now. A folder on the MPC becomes a Cloud Sync Folder or a Backup Folder. A folder in the cloud, OneDrive only, becomes a Cloud Sync Folder. | Cloud Folder, + Cloud Folder, + MPC folder, + OneDrive folder, remote folder |
 | Sync to; Folder type | The two choices for a folder on the MPC: the account it syncs to, then Cloud Sync Folder or Backup Folder. Neither is chosen until the reader taps one. With more than three accounts, Sync to is one row that opens the full list. | destination, mode, sync with |
@@ -47,9 +50,9 @@ Use one name for each thing, everywhere. The left column is the name to use.
 | MPC folder | Any folder on the MPC's SD card or drive (before or after it syncs) | local folder, working folder |
 | free up, free up space | Remove a file from the MPC after it's safely in the cloud | evict, offload, release |
 | in the cloud only; cloud-only files | Files that are in the cloud and not on the MPC. Write "Cloud-only files download when you open them". "Files in the cloud only download" can be read two ways. | remote, not local |
-| All files; On the MPC; In the cloud only; Backed up; Waiting to sync; Not syncing | The cards on a folder's screen. Each has a few plain words under its number, such as "Open without internet". Not syncing counts files the reader stopped syncing. | Files (alone), Cloud files, Cloud only, Waiting (alone) |
+| All files; On the MPC; In the cloud only; Backed up; Waiting to sync; Not syncing | The numbers on a folder's screen. Each has a few plain words under its number, such as "Open without internet". Not syncing counts files the reader stopped syncing. | Files (alone), Cloud files, Cloud only, Waiting (alone), card (it reads as SD card) |
 | pause, pauses | What MPC does while Cloud Sync is open: it doesn't close, and the project remains open. Also the folder button that stops syncing until the reader taps Resume. | freeze, suspend, sleep |
-| mode menu | The MPC's menu of modes, where the Cloud Sync tile is | Mode Menu, launcher page |
+| mode menu | The MPC's menu of modes, with the Cloud Sync app on its last page | Mode Menu, launcher page |
 | remain, remains | Doesn't move or change: a file on the MPC or in the cloud, a folder in the Browser, an account that's signed in | stay, stays |
 | Stop syncing this file | Stop syncing a file that can't sync; it remains on the MPC. The buttons are Stop syncing this file and Stop syncing all; Resume syncing undoes it. Stop syncing alone is the folder button. | ignore, exclude |
 | sync (verb), syncing, synced | Copy changes in either direction | synchronize, push, pull |

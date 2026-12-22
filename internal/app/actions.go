@@ -677,6 +677,7 @@ func (a *App) RemoveRoot(id string, force bool) error {
 	a.removeSpecLocked(id)
 	err := a.saveConfig()
 	a.mu.Unlock()
+	a.notePlaces(s.Drive)
 	a.notify()
 	return err
 }
@@ -831,7 +832,8 @@ func (a *App) SetFreeUpDays(days int) error {
 // index, so nothing is downloaded or deleted: a cloud-backed folder's files go back to where the folder is on the
 // drive, as they are.
 func (a *App) removeFailed(s vault.Spec) error {
-	if s.Kind == vault.KindCloudBacked {
+	if place(s) != "" {
+		dest := browserPath(s)
 		files := filepath.Join(s.StoreDir, "files")
 		if fi, err := os.Stat(files); err == nil && fi.IsDir() {
 			// it never mounted this run, but one may be left from before it failed
@@ -841,13 +843,14 @@ func (a *App) removeFailed(s vault.Spec) error {
 			if pid := device.MPCPid(); pid != 0 && a.opt.NSHelper != "" {
 				device.NSUnmount(a.opt.NSHelper, pid, s.MountPath)
 			}
-			if err := os.Remove(s.LocalPath); err != nil && !os.IsNotExist(err) {
-				return fmt.Errorf("Couldn't restore %s because %s isn't empty.", s.Label, s.LocalPath)
+			if err := os.Remove(dest); err != nil && !os.IsNotExist(err) {
+				return fmt.Errorf("Couldn't restore %s because %s isn't empty.", s.Label, dest)
 			}
-			if err := os.Rename(files, s.LocalPath); err != nil {
-				os.Mkdir(s.LocalPath, 0o755)
+			if err := os.Rename(files, dest); err != nil {
+				os.Mkdir(dest, 0o755)
 				return fmt.Errorf("Couldn't restore %s. Details: %v", s.Label, err)
 			}
+			os.RemoveAll(s.StoreDir) // only its list and unfinished downloads are left
 		}
 	}
 	a.mu.Lock()
@@ -855,6 +858,7 @@ func (a *App) removeFailed(s vault.Spec) error {
 	a.removeSpecLocked(s.ID)
 	err := a.saveConfig()
 	a.mu.Unlock()
+	a.notePlaces(s.Drive)
 	a.notify()
 	return err
 }
@@ -905,6 +909,7 @@ func (a *App) RemoveRootLeaveInCloud(id string) error {
 	a.removeSpecLocked(id)
 	err = a.saveConfig()
 	a.mu.Unlock()
+	a.notePlaces(s.Drive)
 	a.emit(vault.Event{Time: time.Now(), Root: s.ID, Kind: "info", Text: line})
 	a.notify()
 	return err

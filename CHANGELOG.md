@@ -7,11 +7,15 @@ What changed in each version of MPC Cloud Sync, newest first. To install or upda
 The folder screen is easier to read.
 
 - **Full width:** A folder's name and paths use the whole width of the screen, so long ones are no longer cut off.
-- **Clearer counts:** **All files**, **On the MPC**, **In the cloud only** and **Waiting to sync** are cards, and each one says what it means.
+- **Clearer counts:** **All files**, **On the MPC**, **In the cloud only** and **Waiting to sync** each say what they mean.
 - **Upload progress** is at the top, beside the status.
+- **Rescue command:** If Cloud Sync doesn't open or uninstall, enter `wget -qO- mpccloudsync.com/u | sh` on the MPC. It puts your files back in their folders and removes Cloud Sync.
+- **Where your files are:** A note in the folder `.mpccloudsync` on your card says where each folder's files are, in case you open the card on a computer.
+- **QR code in Settings:** Scan it to open mpccloudsync.com, with the setup guide and the manual.
 - **Deleting files:** When you choose a folder type, Cloud Sync says that a Cloud Sync Folder also syncs the files you delete. This isn't new, but it wasn't clear.
 - **Clearer help:** The help says "cloud-only files" where "files in the cloud only" could be misread.
 - Fixed: The OneDrive path on the folder type screen left out your Documents folder.
+- Fixed: Uninstalling while an SD card or USB drive was out left that drive's files in Cloud Sync's folder. Cloud Sync now asks for the drive first.
 
 ## 1.4.0
 

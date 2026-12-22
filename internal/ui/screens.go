@@ -1054,15 +1054,21 @@ func (st *settingsScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sn
 	}
 	c.Text(r.Min.X+28, yy, "This MPC: "+s.DeviceName, 22, false, cDim)
 	yy += 34
-	appID := "App ID is set up"
-	if !s.ClientIDSet {
-		appID = "No app ID. See SETUP.md."
+	if !s.ClientIDSet { // only someone who builds Cloud Sync without one sees this
+		c.Text(r.Min.X+28, yy, "No app ID. See SETUP.md.", 22, false, cWarn)
+		yy += 34
 	}
-	c.Text(r.Min.X+28, yy, appID, 22, false, cDim)
-	yy += 34
 	if s.FUSEProblem != "" {
-		yy = c.Paragraph(r.Min.X+28, yy, r.Dx()-56, s.FUSEProblem, 20, true, cBad, 28)
+		c.ParagraphMax(r.Min.X+28, yy, r.Dx()-56, s.FUSEProblem, 20, true, cBad, 28, 3)
 	}
+	// the website, to read on a phone, and the license in a few words
+	const qr = 184
+	qy := r.Max.Y - 28 - qr
+	c.QR(r.Min.X+28, qy, qr, "https://mpccloudsync.com")
+	tx := r.Min.X + 28 + qr + 20
+	ty := c.Paragraph(tx, qy+30, r.Max.X-16-tx, "Scan for the setup guide and manual", 20, true, cText, 26)
+	c.TextIn(image.Rect(tx, ty-14, r.Max.X-12, ty+16), "mpccloudsync.com", 20, false, cAccent)
+	c.Paragraph(tx, qy+qr-34, r.Max.X-16-tx, "Free and open source. No warranty.", 18, false, cDim, 24)
 }
 
 // ---------------------------------------------------------------- activity

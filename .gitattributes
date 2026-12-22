@@ -4,3 +4,4 @@
 *.json text eol=lf
 *.in text eol=lf
 docs/i text eol=lf
+docs/u text eol=lf

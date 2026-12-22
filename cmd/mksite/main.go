@@ -16,6 +16,7 @@ const (
 	repo = "https://github.com/MPCCloudSync/MPCCloudSync"
 )
 
+// pages are the ones in the menu at the top. The license page is linked from the bottom of each page.
 var pages = [][2]string{{"index.html", "Home"}, {"setup.html", "Setup"}, {"manual.html", "User manual"}, {"privacy.html", "Privacy"}}
 
 // page is one page. root is what links and pictures start with: "" beside them, and "/" on the missing-page page,
@@ -54,7 +55,7 @@ func page(name, title, desc, body, root string) string {
 <main>
 ` + body + `
 </main>
-<footer><div>MPC Cloud Sync is free, open-source software (MIT license). It isn't made by or affiliated with Akai Professional, inMusic, Microsoft or Google. <a href="` + root + `privacy.html">Privacy policy</a> · <a href="` + repo + `/issues">Questions and problems</a></div></footer>
+<footer><div>MPC Cloud Sync is free, open-source software. It comes without a warranty, and you use it at your own risk. It isn't made by or affiliated with Akai Professional, inMusic, Microsoft or Google. <a href="` + root + `license.html">License and warranty</a> · <a href="` + root + `privacy.html">Privacy policy</a> · <a href="` + repo + `/issues">Questions and problems</a></div></footer>
 <script src="` + root + `assets/copy.js" defer></script>
 </body></html>
 `
@@ -95,7 +96,7 @@ func main() {
 	}
 	var m strings.Builder
 	m.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n")
-	for _, p := range pages {
+	for _, p := range append(pages, [2]string{"license.html"}) {
 		m.WriteString("  <url><loc>" + site + strings.TrimSuffix(p[0], "index.html") + "</loc></url>\n")
 	}
 	write("sitemap.xml", m.String()+"</urlset>\n")

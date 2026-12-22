@@ -102,6 +102,9 @@ func (a *App) Uninstall(download map[string]bool) error {
 	if _, err := os.Stat(script); err != nil {
 		return errors.New("Couldn't find the uninstaller. To uninstall, run the command in the manual's Uninstall section.")
 	}
+	if err := a.driveFirst(); err != nil {
+		return err
+	}
 	if msg := UninstallNeed(a.UninstallPlan(), download); msg != "" {
 		return errors.New(msg)
 	}

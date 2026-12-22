@@ -90,6 +90,15 @@ remains readable. Open questions go at the end until they're settled.
 - **Say what can surprise people about their files:** deleting syncs both ways in a Cloud Sync Folder, and the folder
   looks empty when Cloud Sync isn't running, because its files are in `.mpccloudsync` on the drive. The website also
   says what was tested, and that Akai doesn't test or support launchers. (Dec 2026)
+- **Files can always be put back without Cloud Sync.** `launcher/rescue.sh`, at mpccloudsync.com/u, needs neither a
+  working program nor its settings. `folder.txt` beside each folder's files says where they belong, and *Where your
+  files are.txt* says it to a person with the card in a computer. It overwrites nothing, and removes Cloud Sync only
+  after every file is back. The address is /u, not /fu, which reads as an insult. (Dec 2026)
+- **Uninstalling needs every drive that has Cloud Sync Folders.** Without the drive, its files would remain in
+  `.mpccloudsync` with nothing to show them. For a drive that's gone for good, the rescue command takes `lost`.
+  (Dec 2026)
+- **An app, not a tile or an add-in.** That's the word people know. Akai's word, launcher, is used once in the setup
+  guide. The website has a License and warranty page, and says to back up the SD card before installing. (Dec 2026)
 
 ## Identity, hosting and accounts
 

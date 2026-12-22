@@ -82,6 +82,8 @@ URL=$REPO/releases/download/v$VERSION/$TOP.zip
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHA@/$SHA/" -e "s|@URL@|$URL|" -e "s/@WHAT@/MPC Cloud Sync/" \
     packaging/get.sh.in > docs/get.sh
 cp docs/get.sh docs/i
+# docs/u, the rescue command: it puts files back and removes Cloud Sync when Cloud Sync itself can't
+cp launcher/rescue.sh docs/u
 # docs/latest.json, what Update now reads (edit packaging/latest.json.in for a message, or a notice for older
 # versions: {"text": "...", "before": "2.0.0"})
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHA@/$SHA/" packaging/latest.json.in > docs/latest.json
