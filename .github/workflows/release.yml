@@ -78,11 +78,17 @@ jobs:
           done
       - name: Test the tile
         run: sh launcher/test.sh "build/MPCCloudSync-$VERSION"
-      - name: Test it again with BusyBox, as on the MPC
+      # the MPC's awk, sed, grep, mv and so on are BusyBox's. Its shell isn't used for the tests: it runs its own mount and
+      # umount instead of the tests' stand-ins. It only has to be able to read the scripts.
+      - name: Test it again with BusyBox's tools, as on the MPC
         run: |
           command -v busybox > /dev/null || sudo apt-get install -y -qq busybox-static > /dev/null
-          mkdir "$RUNNER_TEMP/bb" && busybox --install -s "$RUNNER_TEMP/bb"
-          PATH="$RUNNER_TEMP/bb:$PATH" sh -c 'readlink -f "$(command -v sh)"; exec sh launcher/test.sh "$0"' "build/MPCCloudSync-$VERSION"
+          for f in launcher/*.sh docs/i docs/u; do busybox sh -n "$f"; done
+          bb="$RUNNER_TEMP/bb"
+          mkdir "$bb" && busybox --install -s "$bb"
+          rm -f "$bb/sh" "$bb/ash"
+          PATH="$bb:$PATH" sh -c 'readlink -f "$(command -v awk)"; exec sh launcher/test.sh "$0"' "build/MPCCloudSync-$VERSION"
+
       - name: Make the draft release
         env:
           GH_TOKEN: ${{ github.token }}
