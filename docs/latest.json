@@ -1,9 +1,9 @@
 {
-  "version": "1.4.5",
-  "message": "Fixes false conflicts when you save a file again soon after it was uploaded to Google Drive. Backup Folders no longer replace a file you changed in the cloud. If you have 1.4.3 or earlier, this also fixes extra copies of files in Google Drive after you add a folder again.",
+  "version": "1.4.6",
+  "message": "An important fix. Files that you replaced or moved while the MPC was offline could be deleted when it connected again. Without internet, the status now shows Offline within a minute or two, and opening a file that's only in the cloud no longer waits for minutes.",
   "notices": [],
   "downloads": {
-    "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.5/MPCCloudSync-1.4.5.zip", "sha256": "41fb57c4cafa9804c990c78a800836a3ec2d8f8193bd46d5eb4569b87a66674b"},
-    "aarch64": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.5/MPCCloudSync-1.4.5.zip", "sha256": "41fb57c4cafa9804c990c78a800836a3ec2d8f8193bd46d5eb4569b87a66674b"}
+    "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.6/MPCCloudSync-1.4.6.zip", "sha256": "bad04d8e965594d94ed9c7b54f475c80022b52eb03d64d8794c5cb64b1ac52be"},
+    "aarch64": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.6/MPCCloudSync-1.4.6.zip", "sha256": "bad04d8e965594d94ed9c7b54f475c80022b52eb03d64d8794c5cb64b1ac52be"}
   }
 }
