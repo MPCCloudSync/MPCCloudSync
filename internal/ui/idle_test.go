@@ -46,9 +46,57 @@ func TestIdleDrawsNothing(t *testing.T) {
 		t.Fatal("still drawing for a host that's gone")
 	}
 
+	// a host that's there is never counted as gone: its "size" comes every 2 s, long before the limit
+	u.Touch("enter", 0, 0)
+	u.Touch("fullscreen", 0, 0)
+	for range 10 {
+		u.mu.Lock()
+		u.hostAt = u.hostAt.Add(-hostGone + 2*time.Second)
+		u.mu.Unlock()
+		if !u.watched() {
+			t.Fatal("a host that still says \"size\" counts as gone")
+		}
+		u.Touch("size", 1280, 800)
+	}
+
+	// gone, too: one that never got as far as "fullscreen", or whose last touch came after its "leave"; and the next one is
+	// drawn for right away
+	for _, last := range []string{"size", "down", "up", "enter", "ask", "fullscreen"} {
+		u.Touch("leave", 0, 0)
+		u.Touch(last, 1280, 800)
+		if shown := last != "up" && last != "ask"; u.watched() != shown {
+			t.Fatalf("after %q: watched is %v", last, !shown)
+		}
+		u.mu.Lock()
+		u.hostAt = time.Now().Add(-hostGone - time.Second)
+		u.mu.Unlock()
+		if u.watched() {
+			t.Fatalf("still drawing for a host that's gone after %q", last)
+		}
+		if last != "size" && last != "down" {
+			continue
+		}
+		time.Sleep(300 * time.Millisecond) // let a pending redraw finish
+		v = version()
+		time.Sleep(1500 * time.Millisecond)
+		if n := version() - v; n != 0 {
+			t.Fatalf("%d frames drawn for a host that's gone after %q", n, last)
+		}
+		start := time.Now()
+		u.Touch("size", 1280, 800)
+		waitUntil(t, "a frame for the next host", func() bool { return version() > v })
+		t.Logf("the next host's first frame took %v", time.Since(start))
+	}
+
 	u.Touch("leave", 0, 0)
 	v = version()
 	if _, got := u.WaitFrame(v, 5*time.Second); got <= v {
 		t.Fatal("no frame for the demo's web page")
+	}
+	u.mu.Lock()
+	u.hostAt = time.Time{}
+	u.mu.Unlock()
+	if !u.watched() {
+		t.Fatal("the demo's web page has no host, but it's being looked at")
 	}
 }

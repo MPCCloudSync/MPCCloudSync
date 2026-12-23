@@ -223,6 +223,9 @@ remains readable. Open questions go at the end until they're settled.
   the panel. A touched control lights up on the last picture, before anything is drawn again. A paused MPC is
   back at once. One that had to be stopped takes several seconds to start, so "Returning to MPC..." shows until it
   draws. (Dec 2026)
+- **Nothing is drawn while nobody sees the screens.** Drawing one picture takes about 0.2 seconds of an MPC One's
+  processor, and the MPC is an instrument. The screens count as closed when the screen host says so, or when nothing has
+  come from it for 10 seconds, whatever its last message was. (Dec 2026)
 - **MPC's graphics cache is cleared before MPC starts again,** when it had to be stopped. Each time MPC
   starts, it writes about 160 MB of graphics files under new names to `/var/tmp/filmstrips`, on `/data`. Akai's
   `/usr/lib/tmpfiles.d/acvs-filmstrips.conf` empties the folder only at power-on, so each visit to Cloud Sync would
