@@ -2,6 +2,12 @@
 
 What changed in each version of MPC Cloud Sync, newest first. To install or update, see the [setup guide](https://mpccloudsync.com/setup.html).
 
+## 1.4.7
+
+A small fix for how much of the MPC's processor Cloud Sync uses.
+
+- Fixed: If Cloud Sync closed at the wrong moment, such as while it was opening, it could keep drawing its screens in the background. On an MPC One, that used about 20% of one processor core until you opened and closed Cloud Sync again or restarted the MPC. It now stops after 10 seconds.
+
 ## 1.4.6
 
 An important fix for changes you make while the MPC is offline.

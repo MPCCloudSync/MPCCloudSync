@@ -63,6 +63,7 @@ After each test in sections B and C, check these:
 | A2. Ask before opening | With a project playing, tap **Cloud Sync**. Tap **Go back**. Open it again and wait 30 seconds. | Both times, the MPC carries on with the project open. |
 | A3. Open and return | Tap **Continue**. Look at each screen, and then tap the arrow at the top left of the home screen. | The MPC pauses. When you return, playback carries on where it was. Taps and notes you played while it was paused do nothing. |
 | A4. Restart | Turn the MPC off and on. Don't open Cloud Sync. Save a file in a synced folder. | The file uploads. Cloud Sync Folders show their files. |
+| A5. Processor use when closed | Close Cloud Sync, and wait until every folder is **Up to date**. Over one minute, measure the processor time of `mpccloudsyncd` in `/proc/<its process ID>/stat`. Then send only a touch to the service's `input.sock`, wait 15 seconds, and measure again. | Both times, it uses less than 2% of one processor core. |
 
 ## B. Cloud Sync Folder
 
@@ -142,6 +143,34 @@ Afterward, install Cloud Sync again if the MPC is one you use.
 
 Add a table for each release, newest first. For each test, enter **Passed**, **Failed** or **Not run**. If a test ran on an
 earlier draft, say so. Don't include addresses, account names, serial numbers or passwords.
+
+### 1.4.7, December 22, 2026
+
+First-generation MPC One, MPC 3.11.0. All of these ran on the draft release. 1.4.7 only changes when Cloud Sync stops
+drawing its screens, so sections B and C were only sampled.
+
+| Test | OneDrive | Google Drive |
+| --- | --- | --- |
+| B1. First sync | Passed | Passed |
+| B2. Quick saves | Passed | Passed |
+| B3. Delete right after an upload | Passed | Passed |
+| B4. Change in the cloud | Passed | Not run |
+| B10. Free up and download | Not run | Passed |
+| Others in B, and C1 to C5 | Not run | Not run |
+
+| Test | Result |
+| --- | --- |
+| A1. Update with the draft | Passed. The draft was copied to the MPC over the network, not from an SD card. |
+| A2. Ask before opening | Passed. Cloud Sync was opened by a script that does what the tile does. No project was playing, and nobody checked the sound. |
+| A3. Open and return | Passed, in the same way, with the home screen and **Settings** only. The screens also stayed open for 25 seconds without a touch. |
+| A4. Restart | Not run |
+| A5. Processor use when closed | Passed: 0.3% after closing, and 0.2% after a lone touch. 1.4.6 used 18% after the same touch. |
+| D1, D2 | Not run |
+| E1 to E3 | Not run. They remove Cloud Sync from an MPC that's in use. E3 hasn't run since 1.4.5 changed the rescue command. |
+| G1 to G4 | Not run yet. They run after the release. |
+
+Found, and not fixed: If a Cloud Sync Folder has no files, **Stop syncing** asks what to do with "0 files" that are only in
+the cloud. Both choices are safe.
 
 ### 1.4.6, December 22, 2026
 
