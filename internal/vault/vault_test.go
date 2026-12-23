@@ -77,12 +77,13 @@ func (g *rig) sync(r *Root) {
 	g.t.Helper()
 	ctx := context.Background()
 	for i := 0; i < 2; i++ {
+		asked := time.Now()
 		ch, err := g.prov.Delta(ctx, g.cursor)
 		if err != nil {
 			g.t.Fatal(err)
 		}
 		g.cursor = ch.Next
-		r.ApplyChanges(ch.Items)
+		r.ApplyChanges(ch.Items, asked)
 		time.Sleep(5 * time.Millisecond)
 		if err := r.Push(ctx); err != nil {
 			g.t.Fatal(err)

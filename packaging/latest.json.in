@@ -1,6 +1,6 @@
 {
   "version": "@VERSION@",
-  "message": "Fixes false conflicts when you save a file again soon after it was uploaded to Google Drive. Backup Folders no longer replace a file you changed in the cloud. If you have 1.4.3 or earlier, this also fixes extra copies of files in Google Drive after you add a folder again.",
+  "message": "An important fix. Files that you replaced or moved while the MPC was offline could be deleted when it connected again. Without internet, the status now shows Offline within a minute or two, and opening a file that's only in the cloud no longer waits for minutes.",
   "notices": [],
   "downloads": {
     "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v@VERSION@/MPCCloudSync-@VERSION@.zip", "sha256": "@SHA@"},

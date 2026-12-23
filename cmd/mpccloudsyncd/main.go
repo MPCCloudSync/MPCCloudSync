@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"mpccloudsync.com/cloudsync/internal/app"
+	"mpccloudsync.com/cloudsync/internal/netclient"
 	"mpccloudsync.com/cloudsync/internal/ui"
 )
 
@@ -45,7 +46,8 @@ func main() {
 	log.SetFlags(0)
 	log.SetPrefix("mpccloudsync: ")
 
-	opt := app.Options{Dir: *dir, ClientID: clientID, GoogleID: googleID, GoogleSecret: googleSecret, Version: version, NSHelper: filepath.Join(exeDir, "mpccloudsync-nsmount")}
+	opt := app.Options{Dir: *dir, ClientID: clientID, GoogleID: googleID, GoogleSecret: googleSecret, Version: version, NSHelper: filepath.Join(exeDir, "mpccloudsync-nsmount"),
+		Connected: netclient.Connected}
 	if *demo {
 		if err := demoSetup(&opt); err != nil {
 			log.Fatal(err)

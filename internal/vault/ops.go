@@ -102,7 +102,7 @@ func (r *Root) OpenFile(ctx context.Context, p string, flags int) (*Handle, erro
 	r.mu.Unlock()
 
 	if needFetch {
-		if err := r.Fetch(ctx, p); err != nil {
+		if err := r.fetch(ctx, p, true); err != nil {
 			r.mu.Lock()
 			r.open[e]--
 			if r.open[e] <= 0 {
@@ -257,7 +257,7 @@ func (r *Root) Truncate(ctx context.Context, p string, size int64) error {
 	local := e.Local && !e.Stale
 	r.mu.Unlock()
 	if !local && size > 0 {
-		if err := r.Fetch(ctx, p); err != nil {
+		if err := r.fetch(ctx, p, true); err != nil {
 			return err
 		}
 	}
@@ -327,9 +327,7 @@ func (r *Root) Remove(p string) error {
 	if e.Dir {
 		return syscall.EISDIR
 	}
-	if e.RID != "" {
-		r.ix.Tomb = append(r.ix.Tomb, Tombstone{RID: e.RID, ETag: e.ETag, Path: p})
-	}
+	r.buryLocked(p, e)
 	os.Remove(r.local(p))
 	r.ix.del(p)
 	r.markDirty()
@@ -351,9 +349,7 @@ func (r *Root) Rmdir(p string) error {
 	if len(r.ix.children(p)) > 0 {
 		return syscall.ENOTEMPTY
 	}
-	if e.RID != "" {
-		r.ix.Tomb = append(r.ix.Tomb, Tombstone{RID: e.RID, ETag: "", Path: p})
-	}
+	r.buryLocked(p, e)
 	os.RemoveAll(r.local(p))
 	r.ix.del(p)
 	r.markDirty()
@@ -394,9 +390,7 @@ func (r *Root) Rename(p, q string, noReplace bool) error {
 			if len(r.ix.children(q)) > 0 {
 				return syscall.ENOTEMPTY
 			}
-			if t.RID != "" {
-				r.ix.Tomb = append(r.ix.Tomb, Tombstone{RID: t.RID, Path: q})
-			}
+			r.buryLocked(q, t)
 			os.RemoveAll(r.local(q))
 			r.ix.del(q)
 		} else if e.RID == "" && t.RID != "" && !e.Dir {
@@ -415,9 +409,7 @@ func (r *Root) Rename(p, q string, noReplace bool) error {
 			r.Wake()
 			return nil
 		} else {
-			if t.RID != "" {
-				r.ix.Tomb = append(r.ix.Tomb, Tombstone{RID: t.RID, ETag: t.ETag, Path: q})
-			}
+			r.buryLocked(q, t)
 			os.Remove(r.local(q))
 			r.ix.del(q)
 		}
@@ -425,10 +417,8 @@ func (r *Root) Rename(p, q string, noReplace bool) error {
 	if err := r.renameLocalLocked(p, q); err != nil {
 		return err
 	}
+	r.movedLocked(p, e)
 	r.ix.move(p, q)
-	if e.RID != "" {
-		e.Moved = true
-	}
 	r.markDirty()
 	r.Wake()
 	return nil

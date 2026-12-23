@@ -198,8 +198,8 @@ func (r *Root) resolve(copyPath string, useMPC bool, cloud string) (string, erro
 		if err := r.renameLocalLocked(from, to); err != nil {
 			return fmt.Errorf("Couldn't rename %s. Nothing was changed. Details: %w", baseOf(from), err)
 		}
+		r.movedLocked(from, e)
 		r.ix.move(from, to)
-		e.Moved = e.RID != ""
 		return nil
 	}
 	if !useMPC {

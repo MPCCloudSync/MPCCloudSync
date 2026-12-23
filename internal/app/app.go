@@ -53,6 +53,8 @@ type Options struct {
 	UpdateTmp   string
 	Arch        string
 	RunDetached func(script string) error
+	// Connected reports whether the MPC is on a network (default: always, for tests).
+	Connected func() bool
 }
 
 type account struct {
@@ -63,6 +65,7 @@ type account struct {
 	state  string
 	detail string
 	infoAt time.Time
+	link   *cloud.Link
 	wake   chan struct{}
 	cancel context.CancelFunc
 }
@@ -287,6 +290,7 @@ func (a *App) Start(ctx context.Context) error {
 		go a.checkUpdates(ctx)
 	}
 	go a.watchDrives(ctx)
+	go a.watchNetwork(ctx)
 	go func() {
 		<-ctx.Done()
 		a.Stop()
@@ -334,7 +338,7 @@ func (a *App) uploadsFile(id string) string {
 }
 
 func (a *App) addAccount(af AccountFile) *account {
-	ac := &account{file: af, state: "starting", wake: make(chan struct{}, 1)}
+	ac := &account{file: af, state: "starting", link: &cloud.Link{}, wake: make(chan struct{}, 1)}
 	if af.Provider == "" {
 		af.Provider = "onedrive"
 	}
@@ -351,8 +355,10 @@ func (a *App) addAccount(af AccountFile) *account {
 	ac.prov = a.newProvider(af.Provider, ac.src)
 	switch c := ac.prov.(type) {
 	case *onedrive.Client:
+		c.Link = ac.link
 		c.Uploads = &cloud.Uploads{File: a.uploadsFile(af.ID)}
 	case *gdrive.Client:
+		c.Link = ac.link
 		c.Uploads = &cloud.Uploads{File: a.uploadsFile(af.ID)}
 	}
 	a.mu.Lock()
@@ -422,7 +428,7 @@ func (a *App) runAccount(ac *account) {
 				a.setAccountState(ac, "offline", "No connection")
 				if backoff == 0 {
 					backoff = 10 * time.Second
-				} else if backoff < 5*time.Minute {
+				} else if backoff < time.Minute {
 					backoff *= 2
 				}
 				wait = backoff
@@ -492,6 +498,7 @@ func (a *App) pollAccount(ctx context.Context, ac *account) error {
 			rt.r.MarkReady()
 		}
 	}
+	asked := time.Now()
 	ch, err := ac.prov.Delta(ctx, cursor)
 	if err != nil {
 		return err
@@ -511,7 +518,7 @@ func (a *App) pollAccount(ctx context.Context, ac *account) error {
 	}
 	if len(ch.Items) > 0 {
 		for _, rt := range a.rootsOf(ac.file.ID) {
-			rt.r.ApplyChanges(ch.Items)
+			rt.r.ApplyChanges(ch.Items, asked)
 		}
 		a.notify()
 	}
@@ -525,8 +532,9 @@ func (a *App) pollAccount(ctx context.Context, ac *account) error {
 
 func (a *App) env(acct string) vault.Env {
 	return vault.Env{
-		Provider: a.provider(acct),
-		Emit:     a.emit,
+		Provider:  a.provider(acct),
+		Emit:      a.emit,
+		Connected: a.opt.Connected,
 		HashFile: func(r io.Reader) (string, error) {
 			a.mu.Lock()
 			ac := a.accounts[acct]
@@ -886,10 +894,18 @@ func (a *App) Snapshot() Snapshot {
 	for _, rt := range a.roots {
 		counts[rt.r.Spec.Account]++
 	}
+	offline := map[string]bool{}
 	for _, ac := range a.accounts {
+		state, detail := ac.state, ac.detail
+		if a.offline(ac) {
+			offline[ac.file.ID] = true
+			if state == "ok" || state == "starting" || state == "error" {
+				state, detail = "offline", "No connection"
+			}
+		}
 		labels[ac.file.ID], cloudNames[ac.file.ID] = ac.file.Label, CloudName(ac.file.Provider)
 		s.Accounts = append(s.Accounts, AccountView{ID: ac.file.ID, Provider: ac.file.Provider, Label: ac.file.Label, Name: ac.file.DisplayName,
-			Email: ac.file.Email, DriveType: ac.file.DriveType, State: ac.state, Detail: ac.detail,
+			Email: ac.file.Email, DriveType: ac.file.DriveType, State: state, Detail: detail,
 			Used: ac.info.Used, Total: ac.info.Total, Folders: counts[ac.file.ID]})
 	}
 	var rts []*rootRT
@@ -911,6 +927,13 @@ func (a *App) Snapshot() Snapshot {
 		v := RootView{ID: sp.ID, Kind: string(sp.Kind), Label: sp.Label, Account: sp.Account, AccountLabel: labels[sp.Account],
 			RemotePath: sp.RemotePath, LocalPath: sp.LocalPath, KeepLocal: sp.KeepLocal, Paused: sp.Paused, MirrorDeletes: sp.MirrorDeletes,
 			FreeUpDays: sp.FreeUpDays, Status: rt.r.Status()}
+		if offline[sp.Account] {
+			switch v.Status.State {
+			case "ok", "syncing", "listing", "starting":
+				v.Status.State, v.Status.Detail = "offline", "Waiting for the network"
+				v.Status.Transfers = nil // they're waiting too
+			}
+		}
 		if v.Status.Problems > 0 {
 			v.ProblemFiles = rt.r.ProblemFiles(50, false)
 		}

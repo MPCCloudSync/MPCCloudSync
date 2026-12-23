@@ -21,7 +21,8 @@ func demoSetup(opt *app.Options) error {
 	base := fg.Start()
 	demoContent(fg)
 	opt.Authority, opt.Graph, opt.ClientID = base, base+"/v1.0", "demo"
-	opt.Version = "" // no update check in the demo
+	opt.Version = ""    // no update check in the demo
+	opt.Connected = nil // its cloud is on this computer
 	log.Printf("demo mode: fake OneDrive at %s", base)
 	return nil
 }
