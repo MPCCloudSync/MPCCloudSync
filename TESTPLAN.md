@@ -166,7 +166,9 @@ drawing its screens, so sections B and C were only sampled.
 | A4. Restart | Not run |
 | A5. Processor use when closed | Passed: 0.3% after closing, and 0.2% after a lone touch. 1.4.6 used 18% after the same touch. |
 | D1, D2 | Not run |
-| E1 to E3 | Not run. They remove Cloud Sync from an MPC that's in use. E3 hasn't run since 1.4.5 changed the rescue command. |
+| E1. Uninstall | Not run. It passed with 1.4.1, and the uninstaller hasn't changed since. |
+| E2. Install on a clean MPC | Partly run, after E3. The install command installed Cloud Sync. Signing in and adding the folders again wasn't part of the test. |
+| E3. Rescue command | Passed after the release, on December 23, with `wget -qO- mpccloudsync.com/u \| sh`. It took 5 seconds. All 167 synced files that were on the MPC were back, with the same checksums and dates. Nothing else on the drives changed, the cloud still had all 7,962 files in Projects, and the MPC software kept running. Cloud Sync was working, so it put the files back itself. There was no Backup Folder, and the MPC wasn't restarted afterward. |
 | G1. Public download | Passed |
 | G2. Website | Passed |
 | G3. Update now | Not run |
