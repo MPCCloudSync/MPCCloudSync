@@ -63,6 +63,7 @@ After each test in sections B and C, check these:
 | A2. Ask before opening | With a project playing, tap **Cloud Sync**. Tap **Go back**. Open it again and wait 30 seconds. | Both times, the MPC carries on with the project open. |
 | A3. Open and return | Tap **Continue**. Look at each screen, and then tap the arrow at the top left of the home screen. | The MPC pauses. When you return, playback carries on where it was. Taps and notes you played while it was paused do nothing. |
 | A4. Restart | Turn the MPC off and on. Don't open Cloud Sync. Save a file in a synced folder. | The file uploads. Cloud Sync Folders show their files. |
+| A5. Processor use when closed | Close Cloud Sync, and wait until every folder is **Up to date**. Over one minute, measure the processor time of `mpccloudsyncd` in `/proc/<its process ID>/stat`. Then send only a touch to the service's `input.sock`, wait 15 seconds, and measure again. | Both times, it uses less than 2% of one processor core. |
 
 ## B. Cloud Sync Folder
 

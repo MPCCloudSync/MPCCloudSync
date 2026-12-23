@@ -1,6 +1,6 @@
 {
   "version": "@VERSION@",
-  "message": "An important fix. Files that you replaced or moved while the MPC was offline could be deleted when it connected again. Without internet, the status now shows Offline within a minute or two, and opening a file that's only in the cloud no longer waits for minutes.",
+  "message": "Closing Cloud Sync at the wrong moment could leave it drawing its screens in the background, which used some of the MPC's processor. It now stops after 10 seconds.",
   "notices": [],
   "downloads": {
     "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v@VERSION@/MPCCloudSync-@VERSION@.zip", "sha256": "@SHA@"},
