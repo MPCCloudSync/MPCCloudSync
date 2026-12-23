@@ -143,6 +143,44 @@ Afterward, install Cloud Sync again if the MPC is one you use.
 Add a table for each release, newest first. For each test, enter **Passed**, **Failed** or **Not run**. If a test ran on an
 earlier draft, say so. Don't include addresses, account names, serial numbers or passwords.
 
+### 1.4.6, December 22, 2026
+
+First-generation MPC One, MPC 3.11.0. All of these ran on the draft release.
+
+| Test | OneDrive | Google Drive |
+| --- | --- | --- |
+| B1. First sync | Passed | Passed |
+| B2. Quick saves | Passed | Passed |
+| B3. Delete right after an upload | Passed | Passed |
+| B4. Change in the cloud | Passed | Passed |
+| B5. Conflict | Passed, also with a new file of the same name on both sides | Passed |
+| B6. Use the MPC's version | Passed | Passed |
+| B7. Use the cloud's version | Passed | Passed, with **Resolve all** only |
+| B8. Resolve all | Passed, with two conflicts | Passed, with two conflicts |
+| B9. Renamed in the cloud | Passed | Passed |
+| B10. Free up and download | Passed | Passed |
+| B11. Offline | Passed | Passed |
+| B12. Moved while offline | Passed | Passed |
+| B13. Add again | Passed | Passed |
+| C1. First backup | Passed, over files that were already in the cloud | Passed, in the same way |
+| C2. Delete on the MPC | Passed | Passed |
+| C3. Add again, no changes | Passed, together with C4 | Passed, together with C4 |
+| C4. Add again, one change | Passed | Passed |
+| C5. Changed in the cloud, then saved | Passed | Passed |
+
+| Test | Result |
+| --- | --- |
+| A1. Update with the draft | Passed. The draft was copied to the MPC over the network, not from an SD card. |
+| A2 to A4 | Not run. 1.4.6 doesn't change how Cloud Sync opens, pauses MPC or starts. |
+| D1. A folder in the cloud | Passed |
+| D2. A name OneDrive doesn't allow | Passed, with `CON.wav` |
+| E1 to E3 | Not run. They remove Cloud Sync from an MPC that's in use. E3 hasn't run since 1.4.5 changed the rescue command. |
+| G1 to G4 | Not run yet. They run after the release. |
+
+B11 and B12 ran twice: once with the network port off, and once with the network on but no internet. A file that's only in
+the cloud gave an error at once without a network, and after 15 seconds without internet. Without internet, the home
+screen showed **Offline** within 30 seconds.
+
 ### 1.4.5, December 22, 2026
 
 First-generation MPC One, MPC 3.11.0. This plan was written after the release. A2 to A4, B4, B10, B11, C2, C3 with
