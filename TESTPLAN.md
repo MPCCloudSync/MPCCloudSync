@@ -167,7 +167,10 @@ drawing its screens, so sections B and C were only sampled.
 | A5. Processor use when closed | Passed: 0.3% after closing, and 0.2% after a lone touch. 1.4.6 used 18% after the same touch. |
 | D1, D2 | Not run |
 | E1 to E3 | Not run. They remove Cloud Sync from an MPC that's in use. E3 hasn't run since 1.4.5 changed the rescue command. |
-| G1 to G4 | Not run yet. They run after the release. |
+| G1. Public download | Passed |
+| G2. Website | Passed |
+| G3. Update now | Not run |
+| G4. Install command | Passed, over the installed 1.4.7 |
 
 Found, and not fixed: If a Cloud Sync Folder has no files, **Stop syncing** asks what to do with "0 files" that are only in
 the cloud. Both choices are safe.
