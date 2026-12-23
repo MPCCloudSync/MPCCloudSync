@@ -668,12 +668,16 @@ func (u *UI) WaitFrame(v int64, timeout time.Duration) ([]byte, int64) {
 	return u.frame, u.version
 }
 
+// hostGone is how long the page host can be silent. It sends "size" every 2 s while the page is shown.
+const hostGone = 10 * time.Second
+
 // watched says whether anyone sees the page: the page host shows it, or the demo's web page waits for frames. A host that
-// ended without saying "leave" (a crash) counts as gone after 10 s without its "size".
+// ended without saying "leave" (a crash) counts as gone after 10 s without a word, whatever it said before: a lone
+// "size" or touch, with no "fullscreen" after it, once had a frame drawn every second until the service restarted.
 func (u *UI) watched() bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	if u.canExit && time.Since(u.hostAt) > 10*time.Second {
+	if time.Since(u.hostAt) > hostGone {
 		u.left()
 	}
 	return u.shown || time.Since(u.watchedAt) < 30*time.Second
