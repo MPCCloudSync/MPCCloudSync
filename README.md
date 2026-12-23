@@ -6,7 +6,7 @@ MPC Cloud Sync adds OneDrive and Google Drive to a standalone Akai MPC. Syncing 
 
 ## Install
 
-**Back up your SD card first.** MPC Cloud Sync comes without a warranty, and you use it at your own risk. For details, see [License and warranty](https://mpccloudsync.com/license.html).
+As a precaution, it's good practice to back up your SD card first. MPC Cloud Sync comes without a warranty, and you use it at your own risk. For details, see [License and warranty](https://mpccloudsync.com/license.html).
 
 You need MPC 3.11 or later, with **Preferences** > **Enhancements** > **Enable Enhancements** turned on. That shows launchers, such as the Cloud Sync app, in the mode menu.
 

@@ -125,7 +125,9 @@ remains readable. Open questions go at the end until they're settled.
   `.mpccloudsync` with nothing to show them. For a drive that's gone for good, the rescue command takes `lost`.
   (Dec 2026)
 - **An app, not a tile or an add-in.** That's the word people know. Akai's word, launcher, is used once in the setup
-  guide. The website has a License and warranty page, and says to back up the SD card before installing. (Dec 2026)
+  guide. The website has a License and warranty page. (Dec 2026)
+- **Backing up the SD card is good practice, not a required step.** The website, README, installer and release notes
+  recommend it as a precaution. (Dec 2026)
 - **Pause is for a folder, not for all of Cloud Sync.** Each folder's screen has **Pause**, and the folder remains paused after a
   restart, until someone taps **Resume**. There's no switch that stops the service: it runs until Cloud Sync is
   uninstalled, and without it, Cloud Sync Folders look empty. (Dec 2026)

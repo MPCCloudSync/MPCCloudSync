@@ -29,7 +29,7 @@ fetch() {
 W=$(mktemp -d /tmp/mpccloudsync.XXXXXX)
 trap 'rm -rf "$W"' EXIT
 Z=MPCCloudSync-$VERSION.zip
-echo "MPC Cloud Sync comes without a warranty. Back up your SD card before you sync folders."
+echo "MPC Cloud Sync comes without a warranty. As a precaution, it's good practice to back up your SD card."
 echo "Downloading $WHAT $VERSION..."
 fetch "$URL" "$W/$Z" || die "The download failed. Check that the MPC is connected to the internet. Nothing was installed."
 [ "$(sha256sum "$W/$Z" | cut -d' ' -f1)" = "$SHA" ] || die "The download doesn't match its checksum. Nothing was installed."
