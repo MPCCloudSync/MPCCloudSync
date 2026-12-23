@@ -68,6 +68,8 @@ func topName(u *UI) string {
 		return "help"
 	case *providerScreen:
 		return "provider"
+	case *addFolderScreen:
+		return "add"
 	}
 	return "?"
 }
@@ -184,6 +186,9 @@ func TestScreens(t *testing.T) {
 	fg.Approve()
 	waitUntil(t, "signed in", func() bool { s := a.Snapshot(); return s.SignIn != nil && s.SignIn.State == "done" })
 	save(u, "04-signed-in")
+	if topName(u) != "add" {
+		t.Fatalf("after signing in: %s", topName(u))
+	}
 	acct := a.Snapshot().Accounts[0]
 
 	u.mu.Lock()

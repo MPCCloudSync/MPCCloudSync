@@ -112,7 +112,7 @@ an MPC that someone else set up unless they agree.
 | Test | Steps | Expected |
 | --- | --- | --- |
 | E1. Uninstall | Go to **Settings** and tap **Uninstall Cloud Sync**. Leave cloud-only files in the cloud. | Every file that was on the MPC is in its folder, unchanged. Each Cloud Sync Folder with cloud-only files has a list of them. Nothing is deleted from the cloud. Cloud Sync and its folder in `Launchers` are gone. |
-| E2. Install on a clean MPC | Copy the draft's folder to `Launchers` on the drive. Tap **Cloud Sync**. Sign in to both accounts, and add the folders again. | Cloud Sync installs and opens. Files that didn't change aren't uploaded again. |
+| E2. Install on a clean MPC | Copy the draft's folder to `Launchers` on the drive. Tap **Cloud Sync**. Sign in to both accounts, and add the folders again. | Cloud Sync installs and opens. After each sign-in, **Add a folder** opens. Files that didn't change aren't uploaded again. |
 | E3. Rescue command | Run the file `u` from the build's `website-files` artifact on the MPC. | Every file is back in its folder, unchanged. Cloud Sync, its sign-ins and *Where your files are.txt* are gone. The MPC software keeps running. |
 
 Afterward, install Cloud Sync again if the MPC is one you use.

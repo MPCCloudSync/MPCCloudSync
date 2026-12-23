@@ -304,15 +304,18 @@ func rootState(rv app.RootView) (string, color.Color) {
 }
 
 // startAddCloud continues + Add folder for a folder that's already in the cloud: the drive for cloud files first if
-// there's none, then the account (straight to its folders when it's the only account and it's OneDrive).
-func (u *UI) startAddCloud(s app.Snapshot) {
+// there's none, then the account (straight to its folders when it's OneDrive, and the only account or the one just signed
+// in to, acct).
+func (u *UI) startAddCloud(s app.Snapshot, acct string) {
 	if s.NeedsStorage {
 		u.Push(&driveScreen{})
 		return
 	}
-	if len(s.Accounts) == 1 && s.Accounts[0].Provider != "gdrive" {
-		u.Push(&remoteBrowseScreen{acct: s.Accounts[0].ID, label: s.Accounts[0].Label, path: "/"})
-		return
+	for _, a := range s.Accounts {
+		if a.Provider != "gdrive" && (len(s.Accounts) == 1 || a.ID == acct) {
+			u.Push(&remoteBrowseScreen{acct: a.ID, label: a.Label, path: "/"})
+			return
+		}
 	}
 	u.Push(&cloudAccountScreen{})
 }
@@ -360,6 +363,30 @@ func (si *signInScreen) Back(u *UI) bool {
 	return false
 }
 
+// signedIn leaves the sign-in screen as soon as the account is signed in. A new account has no folders, so Add a folder
+// comes next, with the account chosen already. An account that has folders was signed in again: it goes back to the
+// screen the sign-in started from.
+func (u *UI) signedIn(s *app.Snapshot) {
+	v := *s.SignIn
+	u.App.CancelSignIn()
+	s.SignIn = nil
+	u.Toast("Signed in to " + providerName(v.Provider) + ".")
+	acct := ""
+	for _, a := range s.Accounts {
+		if a.Email == v.Who && a.Provider == v.Provider {
+			acct = a.ID
+		}
+	}
+	for _, r := range s.Roots {
+		if acct != "" && r.Account == acct {
+			u.Pop()
+			return
+		}
+	}
+	u.Home()
+	u.Push(&addFolderScreen{acct: acct})
+}
+
 func (si *signInScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapshot) {
 	if !si.started {
 		si.started = true
@@ -381,34 +408,6 @@ func (si *signInScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snap
 		u.button(c, image.Rect(u.w/2-160, y+30, u.w/2+160, y+104), "Try again", true, func() {
 			si.started = false
 			u.App.CancelSignIn()
-		})
-		return
-	case "done":
-		c.iconCheck(u.w/2, body.Min.Y+150, 120, cGood)
-		c.TextCenter(image.Rect(0, body.Min.Y+220, u.w, body.Min.Y+280), "Signed in", 40, true, cText)
-		c.TextCenter(image.Rect(0, body.Min.Y+280, u.w, body.Min.Y+320), v.Who, 26, false, cDim)
-		u.button(c, image.Rect(u.w/2-330, body.Min.Y+380, u.w/2-10, body.Min.Y+456), "Done", false, func() {
-			u.App.CancelSignIn()
-			u.Home()
-		})
-		u.button(c, image.Rect(u.w/2+10, body.Min.Y+380, u.w/2+330, body.Min.Y+456), "Choose folders", true, func() {
-			u.App.CancelSignIn()
-			u.Home()
-			snap := u.App.Snapshot()
-			for _, a := range snap.Accounts {
-				if a.Email == v.Who && a.Provider == v.Provider {
-					if a.Provider == "gdrive" {
-						u.Push(&localBrowseScreen{acct: a.ID})
-						return
-					}
-					if snap.NeedsStorage {
-						u.Push(&driveScreen{})
-						return
-					}
-					u.Push(&remoteBrowseScreen{acct: a.ID, label: a.Label, path: "/"})
-					return
-				}
-			}
 		})
 		return
 	}

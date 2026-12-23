@@ -14,6 +14,10 @@ remains readable. Open questions go at the end until they're settled.
   scan a QR code with a phone and finish there. (Nov 2026)
 - **OneDrive first, then Google Drive.** OneDrive works with personal and work or school accounts, and the user can
   switch between them. Google Drive has to work for everyone, so there is no personal-only setup. (Nov–Dec 2026)
+- **Add a folder opens right after a sign-in.** An account does nothing until it has a folder, so there's no "Signed in"
+  screen to tap through. Both clouds open the same screen, with the new account chosen already. With only Google Drive
+  accounts, **A folder in the cloud** says why it can't be used and leads to a OneDrive sign-in. Signing in again to an
+  account that has folders goes back to where it started. (Dec 2026)
 - **Google Drive uses the `drive.file` permission.** Cloud Sync sees only the files it creates or is given, not the
   whole Drive. This keeps Google's review light and keeps the app's reach small. (Dec 2026)
 - **SD cards and external drives only.** The first versions don't use the MPC's internal drive. (Dec 2026)
