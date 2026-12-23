@@ -145,7 +145,7 @@ earlier draft, say so. Don't include addresses, account names, serial numbers or
 
 ### 1.4.6, December 22, 2026
 
-First-generation MPC One, MPC 3.11.0. All of these ran on the draft release.
+First-generation MPC One, MPC 3.11.0. Sections A to D ran on the draft release, which was published unchanged.
 
 | Test | OneDrive | Google Drive |
 | --- | --- | --- |
@@ -175,7 +175,10 @@ First-generation MPC One, MPC 3.11.0. All of these ran on the draft release.
 | D1. A folder in the cloud | Passed |
 | D2. A name OneDrive doesn't allow | Passed, with `CON.wav` |
 | E1 to E3 | Not run. They remove Cloud Sync from an MPC that's in use. E3 hasn't run since 1.4.5 changed the rescue command. |
-| G1 to G4 | Not run yet. They run after the release. |
+| G1. Public download | Passed |
+| G2. Website | Passed |
+| G3. Update now | Not run |
+| G4. Install command | Passed, over the installed 1.4.6 |
 
 B11 and B12 ran twice: once with the network port off, and once with the network on but no internet. A file that's only in
 the cloud gave an error at once without a network, and after 15 seconds without internet. Without internet, the home
