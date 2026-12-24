@@ -1159,7 +1159,13 @@ func TestCutOffUploadsCarryOn(t *testing.T) {
 		t.Helper()
 		g.fg.SetThrottle(2 * time.Millisecond)
 		ctx, cancel := context.WithCancel(context.Background())
-		time.AfterFunc(60*time.Millisecond, cancel)
+		before := g.fg.Received()
+		go func() { // once some of it has arrived, however slow this computer is
+			for end := time.Now().Add(10 * time.Second); g.fg.Received() < before+320 && time.Now().Before(end); {
+				time.Sleep(time.Millisecond)
+			}
+			cancel()
+		}()
 		if _, err := g.prov.Upload(ctx, r.ix.RootRID, name, bytes.NewReader(data), int64(len(data)), mt, "", "", nil); err == nil {
 			t.Fatal("the upload wasn't cut off")
 		}
