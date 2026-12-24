@@ -107,7 +107,7 @@
   <tr><td>Pause</td><td>Stops syncing this folder until you tap <b>Resume</b>. Files already on the MPC still open, and changes wait.</td></tr>
   <tr><td>Keep all files on the MPC</td><td>Cloud Sync Folders only. Downloads every file in the folder and never frees up space. The whole folder then works without internet, for example at a gig. Syncing continues in both directions.</td></tr>
   <tr><td>Free up after</td><td>Cloud Sync Folders only. Sets how long a file can go unopened before it's kept in the cloud only. Tap − or + to choose from 7 days to 2 years or <b>Never</b>, or tap the number to enter 1 to 3,650 days. <b>Default</b> uses the setting in <b>Settings</b>, which is 365 days on a new installation. For files that were in the folder when it became a Cloud Sync Folder, the count starts then.</td></tr>
-  <tr><td>Free up space now</td><td>Cloud Sync Folders only. Removes every file that's safely in the cloud from the MPC right away.</td></tr>
+  <tr><td>Free up space now</td><td>Cloud Sync Folders only. Removes every file that's safely in the cloud from the MPC right away. A file counts as safely in the cloud only after its checksum there matches the file on the MPC.</td></tr>
   <tr><td>Delete from the cloud too</td><td>Backup Folders only. Off by default, so deleting a file on the MPC leaves its copy in the cloud. When it's on, deleting a file on the MPC deletes it in the cloud too. The cloud keeps it in its recycle bin or trash for a while.</td></tr>
   <tr><td>Stop syncing</td><td>A Backup Folder stops copying and remains as it is. Nothing is deleted from the cloud. If some files in a Cloud Sync Folder are only in the cloud, you choose <b>Leave them in the cloud</b> or <b>Bring everything back</b>. <b>Leave them in the cloud</b> downloads nothing. The folder becomes a plain folder in the same place in the Browser. It has the files already on the MPC and a list of the rest. <b>Bring everything back</b> downloads the rest first, and it's available only when the files fit on the drive.</td></tr>
 </table>
@@ -163,6 +163,10 @@
 <p>When the Cloud Sync service can't start, the MPC keeps running and Cloud Sync doesn't open. Each tap writes what happened to <code>/data/mpc-addins/mpccloudsync/launcher.log</code>. On the MPC's command line, <code>systemctl status mpccloudsync</code> shows the service's state, and <code>journalctl -u mpccloudsync</code> shows its log. To get your files back, see <a href="#rescue">If something goes wrong</a>.</p>
 <h3>A file doesn't open</h3>
 <p>A file that's only in the cloud downloads first. Check that the MPC is connected to the internet. Large files take a moment.</p>
+<h3>A file you just saved hasn't uploaded</h3>
+<p>Cloud Sync waits until the program that's saving the file closes it, and then 10 more seconds, so that only complete files upload. Before you turn the MPC off, check that the status is <b>Up to date</b>. If a file hasn't uploaded by then, it uploads the next time the MPC is on.</p>
+<h3>The copy in the cloud doesn't match the file on the MPC</h3>
+<p>After each upload, Cloud Sync compares the cloud's checksum with the file on the MPC. If they differ, it uploads the file again. After 3 tries, it shows the file as one that can't sync. The file on the MPC isn't changed or removed. To try again, tap <b>Sync now</b>.</p>
 <h3>An upload stopped partway</h3>
 <p>When an upload stops partway, for example because the MPC restarts or the network drops, Cloud Sync continues it from where it stopped. This works with OneDrive and Google Drive. A file that changed in the meantime starts over.</p>
 <h3>Sync history says OneDrive is holding a file's name</h3>

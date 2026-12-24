@@ -93,6 +93,7 @@ func (r *Root) uploadedLocked(p string, e *Entry) {
 	e.Dirty = false
 	delete(r.looks, e)
 	delete(r.check, p)
+	delete(r.fails, e)
 }
 
 // nextDue is how long until the next waiting file's turn comes. A file that's open has no time of its own: closing it

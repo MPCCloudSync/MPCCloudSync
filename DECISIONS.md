@@ -49,6 +49,12 @@ remains readable. Open questions go at the end until they're settled.
   isn't enough: opening Cloud Sync pauses MPC, so a half-written file can sit unchanged for as long as the screens are
   open. The 10 seconds are for programs that close a file and open it again to write more. A longer wait would make it
   more likely that someone turns the MPC off before a save is in the cloud. (Dec 2026)
+- **An upload counts only when the cloud's checksum matches the file on the MPC.** Until then, the file is still waiting,
+  and it's never freed up. If they differ because the file changed during the upload, the wait starts again. If the
+  cloud's copy is wrong, the file uploads again, and after 3 tries it's listed as a file that can't sync. If the cloud
+  gives no checksum, even when it's asked again, the file counts as uploaded but isn't freed up. A cloud that changes a
+  file on its own, as OneDrive for work or school can do with Office documents, shows up as a file that can't sync.
+  It's in `internal/vault/confirm.go`, for both clouds and both folder types. (Dec 2026)
 - **Events, not polling.** In a Cloud Sync Folder, every open, write and close goes through Cloud Sync. In a Backup Folder,
   Linux reports them (inotify), including when a program closes a file it was writing. Cloud Sync sleeps until then, and
   one timer runs until the next file is due. It searches all open files only when it can't know from events: at the

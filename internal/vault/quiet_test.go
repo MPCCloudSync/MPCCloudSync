@@ -24,6 +24,10 @@ type quietRig struct {
 	clock    time.Time
 	uploads  int
 	onUpload func()
+	onSend   func()            // runs before an upload, after the file's checksum was worked out
+	spoil    bool              // the cloud receives something else than was sent
+	answer   func(*cloud.Item) // changes what the cloud says about a file
+	asked    int               // how often the cloud was asked about a file
 }
 
 type hookedProvider struct {
@@ -33,11 +37,36 @@ type hookedProvider struct {
 
 func (h hookedProvider) Upload(ctx context.Context, parentID, name string, f io.ReaderAt, size int64, mtime time.Time, id, etag string, progress func(int64)) (cloud.Item, error) {
 	h.q.uploads++
+	if h.q.onSend != nil {
+		h.q.onSend()
+	}
+	if h.q.spoil {
+		f = spoiled{f}
+	}
 	it, err := h.Provider.Upload(ctx, parentID, name, f, size, mtime, id, etag, progress)
+	if err == nil && h.q.answer != nil {
+		h.q.answer(&it)
+	}
 	if h.q.onUpload != nil {
 		h.q.onUpload()
 	}
 	return it, err
+}
+
+func (h hookedProvider) Item(ctx context.Context, id string) (cloud.Item, error) {
+	h.q.asked++
+	return h.Provider.Item(ctx, id)
+}
+
+// spoiled is a file whose first byte arrives wrong.
+type spoiled struct{ io.ReaderAt }
+
+func (s spoiled) ReadAt(b []byte, off int64) (int, error) {
+	n, err := s.ReaderAt.ReadAt(b, off)
+	if off == 0 && n > 0 {
+		b[0] ^= 1
+	}
+	return n, err
 }
 
 func newQuietRig(t *testing.T, kind Kind) *quietRig {

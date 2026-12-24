@@ -13,6 +13,9 @@ Fewer steps from signing in to adding a folder, and more reliable Backup Folders
 - Fixed: In a Backup Folder, a new file could upload while it was still being written, such as during a long recording or a large copy, and then upload again when it was done. Cloud Sync now waits until the program that's writing a file closes it, and then 10 more seconds, in both folder types.
 - Fixed: In a Backup Folder, a file that kept changing could hold up the uploads of other changed files.
 - Fixed: In a Backup Folder, if a file had a date in the future, for example because the MPC's clock was wrong, later changes to it weren't backed up until that date.
+- After each upload, Cloud Sync now compares the cloud's checksum with the file on the MPC. If they don't match, it uploads the file again. Before, it checked only downloads this way.
+- **Free up after** and **Free up space now** now remove a file from the MPC only if its checksum in the cloud matched, and the file hasn't changed since.
+- Fixed: If you turned the MPC off right after a file downloaded, the file on the MPC could be damaged.
 
 ## 1.4.7
 

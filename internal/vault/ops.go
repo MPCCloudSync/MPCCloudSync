@@ -295,6 +295,9 @@ func (r *Root) SetMTime(p string, t time.Time) error {
 	}
 	if e.Local && !e.Dir {
 		os.Chtimes(r.local(p), t, t)
+		if !e.Dirty {
+			r.noteLocalStat(p, e)
+		}
 	}
 	e.MTime = t
 	r.markDirty()

@@ -131,5 +131,5 @@ All tests use stand-ins for the clouds. They cover:
 - **MPC 3.11 or later, with enhancements on** Launchers are a beta enhancement in MPC 3.11. They appear only while **Enable Enhancements** is on.
 - **SD cards and USB drives only** Cloud files, the Cloud folder and synced folders never use the MPC's own storage: Akai's partitions under `/media`, including `az01-*`, `acvs-*` and internal storage, the second-generation NVMe drive, `/sdcard` and `/data`. That storage isn't offered and can't be chosen. A folder set up there by an earlier version waits, untouched. An SSD you installed in a Live or X counts as an external drive.
 - **Google Drive supports MPC folders only** Google's device sign-in grants access only to files the app creates, so folders already in someone's Drive can't appear in the Browser.
-- **Whole-file downloads** A file downloads completely when opened. Downloads resume after interruptions, and their content is checked.
+- **Whole-file downloads** A file downloads completely when opened. Downloads resume after interruptions, and their content is checked. After each upload, the cloud's checksum is compared with the file on the MPC.
 - **Names OneDrive refuses** Names with `" * : < > ? / \ |` or a trailing period are listed as files that can't sync. Cloud Sync doesn't rename them, because renaming breaks projects.

@@ -1377,6 +1377,8 @@ func shortErr(err error) string {
 		return "The folder for this file is missing in the cloud."
 	case errors.Is(err, cloud.ErrConflict):
 		return "A file with this name is already in the cloud."
+	case errors.Is(err, errNotConfirmed):
+		return errNotConfirmed.Error()
 	}
 	return "The upload failed 3 times in a row."
 }
@@ -1922,6 +1924,7 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	case err != nil:
 		return err
 	}
+	same, bad := r.confirm(ctx, p, &it, f, hash)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	cur := r.ix.get(rel)
@@ -1955,12 +1958,14 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	}
 	r.ix.setRID(rel, it.ID)
 	cur.ETag, cur.Hash, cur.MTime = it.ETag, it.Hash, it.ModTime
-	if r.looks[cur].n == change && sameStat(r.local(rel), fi) {
-		r.uploadedLocked(rel, cur)
+	r.sentLocked(rel, cur, fi, change, same, bad)
+	if !cur.Dirty {
 		cur.Size = fi.Size()
-		r.noteLocalStat(rel, cur)
 	}
 	r.markDirty()
+	if bad != nil {
+		return bad
+	}
 	r.emit("upload", rel, "Uploaded", fi.Size())
 	return nil
 }
@@ -1989,10 +1994,12 @@ func (r *Root) beside(ctx context.Context, p cloud.Provider, rel string, e *Entr
 		q = r.altName(rel, "MPC conflict", t)
 	}
 	r.mu.Unlock()
+	same, bad := true, error(nil) // one that was there already has the right checksum
 	if it.ID == "" {
 		if it, err = p.Upload(ctx, parentRID, baseOf(q), f, fi.Size(), fi.ModTime(), "", "", prog); err != nil {
 			return err
 		}
+		same, bad = r.confirm(ctx, p, &it, f, hash)
 		it.Name = baseOf(q)
 		r.emit("conflict", q, "The cloud has a different version of this file. It was kept, and the MPC's version was uploaded beside it as a conflict copy.", fi.Size())
 	}
@@ -2003,12 +2010,9 @@ func (r *Root) beside(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	}
 	r.ix.setRID(rel, it.ID)
 	e.As, e.ETag, e.Hash = it.Name, it.ETag, it.Hash
-	if r.looks[e].n == change && sameStat(r.local(rel), fi) {
-		r.uploadedLocked(rel, e)
-		r.noteLocalStat(rel, e)
-	}
+	r.sentLocked(rel, e, fi, change, same, bad)
 	r.markDirty()
-	return nil
+	return bad
 }
 
 func sameStat(file string, before os.FileInfo) bool {
