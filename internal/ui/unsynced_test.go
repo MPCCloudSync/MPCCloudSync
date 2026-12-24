@@ -10,6 +10,25 @@ import (
 	"mpccloudsync.com/cloudsync/internal/vault"
 )
 
+// A folder is only said to be stuck when nothing is moving: "can't sync now: Uploading" was wrong.
+func TestStuckWhy(t *testing.T) {
+	up := []vault.Progress{{Path: "a.wav", Done: 1, Total: 10, Up: true}}
+	for _, c := range []struct {
+		state   string
+		pending int
+		moving  []vault.Progress
+		stuck   bool
+	}{
+		{"ok", 3, nil, false}, {"syncing", 3, up, false}, {"error", 3, up, false}, {"offline", 0, nil, false},
+		{"error", 3, nil, true}, {"offline", 3, nil, true}, {"signin", 3, nil, true}, {"paused", 3, nil, true}, {"waiting", 3, nil, true},
+	} {
+		why := stuckWhy(app.RootView{Status: vault.Status{State: c.state, Pending: c.pending, Transfers: c.moving}})
+		if (why != "") != c.stuck {
+			t.Errorf("%s, %d waiting, %d moving: %q", c.state, c.pending, len(c.moving), why)
+		}
+	}
+}
+
 // Uninstall asks about changes that haven't synced, and only then. Finish syncing doesn't uninstall, and neither does the
 // end of the syncing: that's always a tap and a confirmation.
 func TestUninstallAsksAboutWaitingChanges(t *testing.T) {

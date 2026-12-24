@@ -31,9 +31,8 @@ func (us *unsyncedScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sn
 		for _, w := range r.Waiting {
 			rows = append(rows, waitingRow{w: w, root: r.ID, label: r.Label, provider: provs[r.Account], dest: cloudPath(r.AccountLabel, r.RemotePath)})
 		}
-		if st := r.Status.State; stuck == "" && r.Status.Pending > 0 && st != "ok" && st != "syncing" && st != "listing" && st != "starting" {
-			why, _ := rootState(r)
-			stuck = Ellipsize(r.Label, 300, 20, true) + " can't sync now: " + why + "."
+		if why := stuckWhy(r); stuck == "" && why != "" {
+			stuck = Ellipsize(r.Label, 300, 20, true) + " can't sync now. " + why
 		}
 	}
 	n := unsynced(s)
@@ -82,6 +81,29 @@ func (us *unsyncedScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sn
 			return nil
 		}, "")
 	})
+}
+
+// stuckWhy is why a folder's waiting changes can't sync now, or "" when they can. A folder that's uploading isn't stuck,
+// whatever its state says. The folder's own status text isn't used: it says other things first, such as conflicts.
+func stuckWhy(r app.RootView) string {
+	if r.Status.Pending == 0 || len(r.Status.Transfers) > 0 {
+		return ""
+	}
+	switch r.Status.State {
+	case "waiting":
+		return "Its drive isn't connected."
+	case "internal":
+		return "It's on the internal drive."
+	case "offline":
+		return "The MPC is offline."
+	case "signin":
+		return "Sign in to its account again."
+	case "paused":
+		return "It's paused."
+	case "error":
+		return "To see why, tap the folder on the home screen."
+	}
+	return ""
 }
 
 // unsynced is how many changes haven't reached the cloud, in every folder.
