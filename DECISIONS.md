@@ -44,6 +44,11 @@ remains readable. Open questions go at the end until they're settled.
   never replaced. The MPC's version goes beside it once, and later saves update that copy. (Dec 2026)
 - **A file counts as changed in the cloud only if its content changed.** Google Drive raises a file's version number on
   its own after an upload, so Cloud Sync compares the content's fingerprint. (Dec 2026)
+- **A file uploads only after nothing has changed it for 3 seconds.** The rule is the same for both folder types, for new
+  and changed files, and after a restart. It's in one place, `internal/vault/quiet.go`. Cloud Sync doesn't see writes to a
+  Backup Folder as they happen, so it looks at the file again just before the upload, and waits again if its size or date
+  changed. A program that pauses for longer than that while it writes can still cause an early upload. The file uploads
+  again when it's done. (Dec 2026)
 - **One file in the cloud is on the list once.** If an upload finds its name taken by a file the list has under another
   name, that file was renamed in the cloud: the rename is applied first. A list that has a file twice is repaired at the
   start, and what's on the MPC is uploaded again rather than guessed about. (Dec 2026)

@@ -37,9 +37,8 @@ func (r *Root) Scan() error {
 		return nil
 	}
 	type seenFile struct {
-		dir   bool
-		size  int64
-		mtime time.Time
+		dir bool
+		fi  os.FileInfo
 	}
 	seen := map[string]seenFile{"": {dir: true}}
 	err := filepath.WalkDir(r.files, func(full string, d fs.DirEntry, err error) error {
@@ -67,7 +66,7 @@ func (r *Root) Scan() error {
 		if err != nil {
 			return nil
 		}
-		seen[rel] = seenFile{dir: d.IsDir(), size: fi.Size(), mtime: fi.ModTime()}
+		seen[rel] = seenFile{dir: d.IsDir(), fi: fi}
 		return nil
 	})
 	if err != nil {
@@ -106,9 +105,10 @@ func (r *Root) Scan() error {
 		s := seen[p]
 		e := r.ix.get(p)
 		if e == nil {
-			e = &Entry{Dir: s.dir, Local: true, MTime: s.mtime, Size: s.size}
+			e = &Entry{Dir: s.dir, Local: true, MTime: s.fi.ModTime(), Size: s.fi.Size()}
 			if !s.dir {
 				e.Dirty = true
+				r.sawLocked(e, s.fi)
 			}
 			r.ix.put(p, e)
 			changed = true
@@ -117,13 +117,15 @@ func (r *Root) Scan() error {
 		if s.dir {
 			continue
 		}
-		if s.size != e.LSize || !s.mtime.Equal(e.LMTime) {
+		if s.fi.Size() != e.LSize || !s.fi.ModTime().Equal(e.LMTime) {
 			if !e.Dirty {
 				e.Dirty, e.Err = true, ""
 				changed = true
 			}
-			e.Size, e.MTime = s.size, s.mtime
-			r.lastWrite[e] = r.now()
+			e.Size, e.MTime = s.fi.Size(), s.fi.ModTime()
+		}
+		if e.Dirty {
+			r.sawLocked(e, s.fi)
 		}
 	}
 	if changed {
@@ -260,7 +262,7 @@ func (r *Root) Adopt() error {
 		e := &Entry{Dir: f.fi.IsDir(), Local: true, Size: f.fi.Size(), MTime: f.fi.ModTime(), LMTime: f.fi.ModTime(), Access: r.now()}
 		if !e.Dir {
 			e.Dirty = true
-			e.Size = f.fi.Size()
+			r.sawLocked(e, f.fi)
 		}
 		r.ix.put(f.rel, e)
 	}

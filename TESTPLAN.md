@@ -84,6 +84,7 @@ Add `Cloud Sync test` as a Cloud Sync Folder. Run every test with OneDrive, and 
 | B11. Offline | Save a file and let it upload. Disconnect the MPC right away. Save the file again, and replace another file by deleting it and copying a new one to the same name. Open a file that's only in the cloud. Look at the home screen, and then connect again. | The status shows **Offline**. Files on the MPC open. The file that's only in the cloud gives an error within a minute. After you connect, both changes upload, and no file is missing on the MPC or in the cloud. |
 | B12. Moved while offline | Disconnect the MPC. Move two files out of a folder to another one, one of them a file that's only in the cloud. Delete the folder they were in. Connect again. | Both files are in their new folder, on the MPC and in the cloud. The old folder is gone from both. |
 | B13. Add again | Tap **Stop syncing**. Change one file on the MPC. Add the folder again, to the same account. | The file you changed is a conflict, with both versions kept. The other files don't upload again and have no extra copies. |
+| B14. A file that's still being written | Copy a file of at least 500 MB into the folder. While it copies, save a project in the folder. | The project uploads while the large file is still copying. The large file uploads once, only after it's complete. |
 
 ## C. Backup Folder
 
@@ -96,6 +97,7 @@ Add `Cloud Sync test` as a Backup Folder. Run every test with OneDrive, and then
 | C3. Add again, no changes | Tap **Stop syncing**. Add the folder again. | Nothing uploads again. There are no extra copies. |
 | C4. Add again, one change | Tap **Stop syncing**. Change one file on the MPC. Add the folder again. | The cloud's version remains, with the MPC's version beside it once. |
 | C5. Changed in the cloud, then saved | Change a file in the cloud. Save the same file on the MPC three times, and let each save upload. | The cloud's version is never replaced. There's one conflict copy, with the last save. The MPC's file is unchanged by Cloud Sync. |
+| C6. A file that's still being written | Copy a file of at least 500 MB into the folder. While it copies, save a project in the folder. Then record a sample for a few minutes and save it there. Watch **Recent activity**. | The project uploads while the large file is still copying. Each file uploads once, only after it's complete. |
 
 ## D. A folder in the cloud and files that can't sync
 

@@ -122,7 +122,7 @@ type Root struct {
 	files                 string // where local copies live (backup: the folder itself)
 	open                  map[*Entry]int
 	writers               map[*Entry]int
-	lastWrite             map[*Entry]time.Time
+	looks                 map[*Entry]look // when each waiting file last changed (quiet.go)
 	fetching              map[*Entry]*fetchOp
 	transfers             map[string]*Progress
 	claimed               map[string]bool // jobs running now (Push)
@@ -168,7 +168,7 @@ func Open(spec Spec, env Env) (*Root, error) {
 		files = spec.LocalPath
 	}
 	r := &Root{Spec: spec, env: env, ix: ix, files: files, open: map[*Entry]int{}, writers: map[*Entry]int{},
-		lastWrite: map[*Entry]time.Time{}, fetching: map[*Entry]*fetchOp{}, transfers: map[string]*Progress{},
+		looks: map[*Entry]look{}, fetching: map[*Entry]*fetchOp{}, transfers: map[string]*Progress{},
 		state: "starting", wake: make(chan struct{}, 1)}
 	if spec.Kind != KindBackup {
 		if err := os.MkdirAll(files, 0o755); err != nil {
@@ -1454,13 +1454,9 @@ func (r *Root) nextJob(parallel bool) (job, bool) {
 		case e.Moved && e.RID != "":
 			consider("move", p, e, 2)
 		case !e.Dir && e.Dirty && e.Local:
-			if r.writers[e] > 0 || now.Sub(r.lastWrite[e]) < r.env.QuietPeriod {
-				continue
+			if r.settledLocked(e) {
+				consider("upload", p, e, 3)
 			}
-			if r.Spec.Kind == KindBackup && now.Sub(e.LMTime) < 0 {
-				continue
-			}
-			consider("upload", p, e, 3)
 		}
 	}
 	if found {
@@ -1787,13 +1783,26 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	if err != nil {
 		return err
 	}
+	r.mu.Lock()
+	same := r.sameLookLocked(e, fi)
+	r.mu.Unlock()
+	if !same {
+		return nil // still being written: its quiet period starts again
+	}
 	hash, err := r.hashOf(f)
+	if err != nil {
+		return err
+	}
+	after, err := f.Stat() // reading a long file takes a while
 	if err != nil {
 		return err
 	}
 
 	r.mu.Lock()
-	if r.ix.get(rel) != e {
+	if r.ix.get(rel) != e || !after.ModTime().Equal(fi.ModTime()) || after.Size() != fi.Size() {
+		if r.ix.get(rel) == e {
+			r.sawLocked(e, after)
+		}
 		r.mu.Unlock()
 		return nil
 	}
@@ -1804,7 +1813,8 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	if rid != "" && remoteHash == hash {
 		r.mu.Lock()
 		if r.ix.get(rel) == e && sameStat(r.local(rel), fi) {
-			e.Dirty, e.Size = false, fi.Size()
+			r.uploadedLocked(e)
+			e.Size = fi.Size()
 			r.noteLocalStat(rel, e)
 			r.markDirty()
 			r.matched, r.matchedBytes = r.matched+1, r.matchedBytes+e.Size
@@ -1942,7 +1952,7 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	r.ix.setRID(rel, it.ID)
 	cur.ETag, cur.Hash, cur.MTime = it.ETag, it.Hash, it.ModTime
 	if sameStat(r.local(rel), fi) {
-		cur.Dirty = false
+		r.uploadedLocked(cur)
 		cur.Size = fi.Size()
 		r.noteLocalStat(rel, cur)
 	}
@@ -1990,7 +2000,7 @@ func (r *Root) beside(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	r.ix.setRID(rel, it.ID)
 	e.As, e.ETag, e.Hash = it.Name, it.ETag, it.Hash
 	if sameStat(r.local(rel), fi) {
-		e.Dirty = false
+		r.uploadedLocked(e)
 		r.noteLocalStat(rel, e)
 	}
 	r.markDirty()

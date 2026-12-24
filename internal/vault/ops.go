@@ -134,7 +134,7 @@ func (r *Root) OpenFile(ctx context.Context, p string, flags int) (*Handle, erro
 	e.Access = r.now()
 	if trunc {
 		e.Local, e.Stale, e.Dirty, e.Size = true, false, true, 0
-		r.lastWrite[e] = r.now()
+		r.wroteLocked(e)
 	}
 	h := &Handle{r: r, e: e, F: f, write: write}
 	if write {
@@ -189,7 +189,7 @@ func (r *Root) Create(p string, flags int) (*Handle, error) {
 	}
 	r.open[e]++
 	r.writers[e]++
-	r.lastWrite[e] = now
+	r.wroteLocked(e)
 	r.markDirty()
 	return &Handle{r: r, e: e, F: f, write: true, wrote: true}, nil
 }
@@ -199,7 +199,7 @@ func (h *Handle) Wrote() {
 	h.r.mu.Lock()
 	h.wrote = true
 	h.e.Dirty = true
-	h.r.lastWrite[h.e] = h.r.now()
+	h.r.wroteLocked(h.e)
 	h.r.mu.Unlock()
 }
 
@@ -218,7 +218,7 @@ func (h *Handle) Close() error {
 	if h.wrote {
 		h.e.Dirty = true
 		h.e.Err = ""
-		r.lastWrite[h.e] = r.now()
+		r.wroteLocked(h.e)
 		for p, v := range r.ix.Entries {
 			if v == h.e {
 				if fi, err := os.Stat(r.local(p)); err == nil {
@@ -276,7 +276,7 @@ func (r *Root) Truncate(ctx context.Context, p string, size int64) error {
 		return err
 	}
 	e.Local, e.Stale, e.Dirty, e.Size = true, false, true, size
-	r.lastWrite[e] = r.now()
+	r.wroteLocked(e)
 	r.markDirty()
 	r.Wake()
 	return nil
@@ -404,7 +404,7 @@ func (r *Root) Rename(p, q string, noReplace bool) error {
 			r.ix.move(p, q)
 			r.ix.setRID(q, rid)
 			e.ETag, e.Hash, e.Dirty = etag, hash, true
-			r.lastWrite[e] = r.now()
+			r.wroteLocked(e)
 			r.markDirty()
 			r.Wake()
 			return nil

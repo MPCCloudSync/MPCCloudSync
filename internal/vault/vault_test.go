@@ -721,6 +721,7 @@ func TestPauseStopsUploading(t *testing.T) {
 		os.WriteFile(filepath.Join(r.Spec.LocalPath, fmt.Sprintf("s%02d.wav", i)), []byte(fmt.Sprint(i)), 0o644)
 	}
 	r.Scan()
+	time.Sleep(5 * time.Millisecond)
 	done := make(chan error)
 	go func() { done <- r.Push(context.Background()) }()
 	time.Sleep(60 * time.Millisecond) // a few uploads in
@@ -900,6 +901,7 @@ func TestLeaveOnMPC(t *testing.T) {
 	if n := r2.SyncAgain(); n != 1 {
 		t.Fatalf("synced again %d", n)
 	}
+	r2.Push(context.Background()) // after a restart, a waiting file has its quiet period first
 	time.Sleep(5 * time.Millisecond)
 	r2.Push(context.Background())
 	if _, ok := g.fg.Get("/P/b.wav"); !ok || r2.Status().Left != 0 {
@@ -909,6 +911,7 @@ func TestLeaveOnMPC(t *testing.T) {
 	// a name problem
 	os.WriteFile(filepath.Join(r2.FilesDir(), "CON.wav"), []byte("c"), 0o644)
 	r2.Adopt()
+	time.Sleep(5 * time.Millisecond)
 	r2.Push(context.Background())
 	if r2.Status().Problems != 1 || r2.LeaveOnMPC() != 1 || r2.Status().Problems != 0 {
 		t.Fatalf("leaving a name problem: %+v", r2.Status())

@@ -444,7 +444,7 @@ func (r *Root) WaitingChanges(most int) (out []WaitingChange, n int) {
 				r.held[e].Local().Format("3:04 PM") + "."
 		case parent == nil || parent.RID == "":
 			w.Why = "Waiting for its folder to be created in the cloud."
-		case w.Kind == "upload" && (r.writers[e] > 0 || now.Sub(r.lastWrite[e]) < r.env.QuietPeriod):
+		case w.Kind == "upload" && r.changingLocked(e):
 			w.Why = "Waiting for the file to stop changing."
 		case r.fails[e] > 0:
 			w.Why = "The last try didn't work. Cloud Sync tries again soon."
@@ -492,7 +492,9 @@ func (r *Root) setAside(p string, e *Entry, hash string) error {
 	if err := r.renameLocalLocked(p, q); err != nil {
 		return err
 	}
-	r.ix.put(q, &Entry{Local: true, Dirty: true, Size: fi.Size(), MTime: fi.ModTime(), LSize: fi.Size(), LMTime: fi.ModTime(), Access: r.now()})
+	ne := &Entry{Local: true, Dirty: true, Size: fi.Size(), MTime: fi.ModTime(), LSize: fi.Size(), LMTime: fi.ModTime(), Access: r.now()}
+	r.ix.put(q, ne)
+	r.sawLocked(ne, fi)
 	r.conflictN++
 	r.markDirty()
 	r.emit("conflict", q, "Changed on the MPC and in the cloud. Both versions were kept.", 0)
