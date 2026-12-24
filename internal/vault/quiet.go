@@ -5,22 +5,32 @@ import (
 	"time"
 )
 
-// When a changed file is uploaded: one rule for every folder type and every way a file can change. It's uploaded only
-// after nothing has changed it for the quiet period (Env.QuietPeriod), so a recording or a copy that's still being
-// written doesn't go to the cloud half done.
+// When a changed file is uploaded: one rule for every folder type and every way a file can change. It's uploaded
+// QuietPeriod after the program that was writing it closed it, if it stays closed and nothing changes it. So a
+// recording or a copy that's still being written doesn't go to the cloud half done, however long it pauses.
 //
-// Cloud Sync sees every write that goes through it (a Cloud Sync Folder), and notes when it was (wroteLocked). It
-// doesn't see writes to a Backup Folder, or to a file it just took in that a program still has open. So for those it
-// notes what the file looked like (sawLocked), and looks again just before the upload (sameLookLocked): a file that
-// looks different then starts its quiet period again.
+// Cloud Sync knows that a file is open for writing, or was written to, in two ways:
+//   - In a Cloud Sync Folder, every open, write and close goes through Cloud Sync (writers, wroteLocked).
+//   - In a Backup Folder, Linux reports them (watch.go: writing, changedLocked).
+//
+// Neither covers a file that was open before Cloud Sync started to look. Those are searched for once (findOpen). And
+// Linux reports that a waiting file was opened, but not whether for writing, so such a file is looked up when its turn
+// comes (check, openElsewhere).
+//
+// As a safety net, for a change that wasn't reported, the file's size and date are compared just before the upload
+// with what they were when it started waiting (sameLookLocked).
 //
 // Code that marks a file Dirty doesn't have to do anything for this. A file without a note gets one when its turn
 // comes, and waits from then. That's also how files that were waiting when Cloud Sync stopped start over.
 
+// QuietPeriod is how long a file has to be closed and unchanged before it's uploaded.
+var QuietPeriod = 10 * time.Second
+
 // look is when a file was last known to change, and what it looked like then.
 type look struct {
 	at    time.Time
-	known bool // size and mtime are noted
+	n     uint64 // a new number for each change, so that a change during an upload shows
+	known bool   // size and mtime are noted
 	size  int64
 	mtime time.Time
 }
@@ -29,32 +39,46 @@ func (l look) same(fi os.FileInfo) bool {
 	return l.known && l.size == fi.Size() && l.mtime.Equal(fi.ModTime())
 }
 
-// wroteLocked notes a write that went through Cloud Sync.
-func (r *Root) wroteLocked(e *Entry) { r.looks[e] = look{at: r.now()} }
+// changedLocked notes that the file changed now, or was closed: its quiet period starts again. fi is what it looks
+// like, or nil if that isn't known.
+func (r *Root) changedLocked(e *Entry, fi os.FileInfo) {
+	r.lookN++
+	l := look{at: r.now(), n: r.lookN}
+	if fi != nil {
+		l.known, l.size, l.mtime = true, fi.Size(), fi.ModTime()
+	}
+	r.looks[e] = l
+}
+
+// wroteLocked notes a write that Cloud Sync saw as it happened.
+func (r *Root) wroteLocked(e *Entry) { r.changedLocked(e, nil) }
 
 // sawLocked notes what the file looks like on the drive. If that's what it looked like before, its quiet period goes on.
 func (r *Root) sawLocked(e *Entry, fi os.FileInfo) {
 	if !r.looks[e].same(fi) {
-		r.looks[e] = look{at: r.now(), known: true, size: fi.Size(), mtime: fi.ModTime()}
+		r.changedLocked(e, fi)
 	}
 }
 
-// changingLocked: something has the file open for writing, or it changed within the quiet period.
-func (r *Root) changingLocked(e *Entry) bool {
+// openLocked: a program has the file at p open for writing.
+func (r *Root) openLocked(p string, e *Entry) bool { return r.writers[e] > 0 || r.writing[p] }
+
+// changingLocked: a program has the file open for writing, or it changed within the quiet period.
+func (r *Root) changingLocked(p string, e *Entry) bool {
 	l, ok := r.looks[e]
-	return r.writers[e] > 0 || ok && r.now().Sub(l.at) < r.env.QuietPeriod
+	return r.openLocked(p, e) || ok && r.now().Sub(l.at) < r.env.QuietPeriod
 }
 
 // settledLocked reports whether e's turn to upload has come. The first time it's asked about a file, the wait starts.
-func (r *Root) settledLocked(e *Entry) bool {
+func (r *Root) settledLocked(p string, e *Entry) bool {
 	if _, ok := r.looks[e]; !ok {
 		r.wroteLocked(e)
 	}
-	return !r.changingLocked(e)
+	return !r.changingLocked(p, e)
 }
 
 // sameLookLocked is the second look, just before the upload: fi is the file as it is now. If it changed unseen, or this
-// is the first look at a file whose writes Cloud Sync doesn't see, it isn't uploaded yet.
+// is the first look at a file in a Backup Folder, it isn't uploaded yet.
 func (r *Root) sameLookLocked(e *Entry, fi os.FileInfo) bool {
 	l := r.looks[e]
 	if l.same(fi) || !l.known && r.Spec.Kind != KindBackup {
@@ -64,8 +88,33 @@ func (r *Root) sameLookLocked(e *Entry, fi os.FileInfo) bool {
 	return false
 }
 
-// uploadedLocked: the cloud has the file as it is on the MPC.
-func (r *Root) uploadedLocked(e *Entry) {
+// uploadedLocked: the cloud has the file at p as it is on the MPC.
+func (r *Root) uploadedLocked(p string, e *Entry) {
 	e.Dirty = false
 	delete(r.looks, e)
+	delete(r.check, p)
+}
+
+// nextDue is how long until the next waiting file's turn comes. A file that's open has no time of its own: closing it
+// wakes the worker. One whose turn has come and that still waits (its upload failed, or its folder isn't in the cloud
+// yet) is looked at again after a quiet period.
+func (r *Root) nextDue() (time.Duration, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.Spec.Paused {
+		return 0, false
+	}
+	now, next, found := r.now(), r.env.QuietPeriod, false
+	for p, e := range r.ix.Entries {
+		if !e.Dirty || e.Dir || e.Err != "" || e.Left || r.openLocked(p, e) || now.Before(r.held[e]) {
+			continue
+		}
+		found = true
+		if l, ok := r.looks[e]; ok {
+			if left := r.env.QuietPeriod - now.Sub(l.at); left > 0 && left < next {
+				next = left
+			}
+		}
+	}
+	return next, found
 }

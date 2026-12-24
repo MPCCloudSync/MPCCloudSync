@@ -444,7 +444,9 @@ func (r *Root) WaitingChanges(most int) (out []WaitingChange, n int) {
 				r.held[e].Local().Format("3:04 PM") + "."
 		case parent == nil || parent.RID == "":
 			w.Why = "Waiting for its folder to be created in the cloud."
-		case w.Kind == "upload" && r.changingLocked(e):
+		case w.Kind == "upload" && r.openLocked(p, e):
+			w.Why = "Waiting for the file to be closed. A program is still writing it."
+		case w.Kind == "upload" && r.changingLocked(p, e):
 			w.Why = "Waiting for the file to stop changing."
 		case r.fails[e] > 0:
 			w.Why = "The last try didn't work. Cloud Sync tries again soon."

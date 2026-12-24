@@ -44,11 +44,17 @@ remains readable. Open questions go at the end until they're settled.
   never replaced. The MPC's version goes beside it once, and later saves update that copy. (Dec 2026)
 - **A file counts as changed in the cloud only if its content changed.** Google Drive raises a file's version number on
   its own after an upload, so Cloud Sync compares the content's fingerprint. (Dec 2026)
-- **A file uploads only after nothing has changed it for 3 seconds.** The rule is the same for both folder types, for new
-  and changed files, and after a restart. It's in one place, `internal/vault/quiet.go`. Cloud Sync doesn't see writes to a
-  Backup Folder as they happen, so it looks at the file again just before the upload, and waits again if its size or date
-  changed. A program that pauses for longer than that while it writes can still cause an early upload. The file uploads
-  again when it's done. (Dec 2026)
+- **A file uploads 10 seconds after the program writing it closes it, if it stays closed.** The rule is the same for both
+  folder types, for new and changed files, and after a restart. It's in one place, `internal/vault/quiet.go`. A wait alone
+  isn't enough: opening Cloud Sync pauses MPC, so a half-written file can sit unchanged for as long as the screens are
+  open. The 10 seconds are for programs that close a file and open it again to write more. A longer wait would make it
+  more likely that someone turns the MPC off before a save is in the cloud. (Dec 2026)
+- **Events, not polling.** In a Cloud Sync Folder, every open, write and close goes through Cloud Sync. In a Backup Folder,
+  Linux reports them (inotify), including when a program closes a file it was writing. Cloud Sync sleeps until then, and
+  one timer runs until the next file is due. It searches all open files only when it can't know from events: at the
+  start, for new folders, after events were lost, and when a waiting file was opened again. The fsnotify library didn't
+  offer the close event, so `internal/vault/watch.go` asks Linux itself. A look at the whole folder every 15 minutes is
+  only a safety net. (Dec 2026)
 - **One file in the cloud is on the list once.** If an upload finds its name taken by a file the list has under another
   name, that file was renamed in the cloud: the rename is applied first. A list that has a file twice is repaired at the
   start, and what's on the MPC is uploaded again rather than guessed about. (Dec 2026)

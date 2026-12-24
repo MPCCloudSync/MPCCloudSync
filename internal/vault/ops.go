@@ -227,6 +227,8 @@ func (h *Handle) Close() error {
 				break
 			}
 		}
+	} else if h.write && h.e.Dirty { // open for writing, but nothing was written: the wait starts again all the same
+		r.wroteLocked(h.e)
 	}
 	if r.open[h.e] == 0 && h.e.Stale && !h.e.Dirty {
 		// the cloud changed it while it was open: drop the old copy now
@@ -238,9 +240,10 @@ func (h *Handle) Close() error {
 			}
 		}
 	}
+	wake := h.write && h.e.Dirty
 	r.markDirty()
 	r.mu.Unlock()
-	if h.wrote {
+	if wake {
 		r.Wake()
 	}
 	return err

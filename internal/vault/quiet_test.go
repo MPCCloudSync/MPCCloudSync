@@ -53,7 +53,7 @@ func newQuietRig(t *testing.T, kind Kind) *quietRig {
 // use makes r the rig's folder, with the rig's clock and hook.
 func (q *quietRig) use(r *Root) {
 	q.r, q.dir = r, r.FilesDir()
-	r.env.QuietPeriod = 3 * time.Second
+	r.env.QuietPeriod = 10 * time.Second
 	r.env.Now = func() time.Time { return q.clock }
 	r.env.Provider = func() (cloud.Provider, error) { return hookedProvider{q.prov, q}, nil }
 }
@@ -122,20 +122,20 @@ func TestGrowingFileWaits(t *testing.T) {
 		q.later(0)
 		q.want("a new file, at once", "take.wav", 0, "")
 		for _, more := range []string{"b", "c", "d"} {
-			q.later(2 * time.Second)
+			q.later(6 * time.Second)
 			q.add("take.wav", more)
 			q.later(0)
 			q.want("still growing", "take.wav", 0, "")
 		}
-		q.later(4 * time.Second)
+		q.later(11 * time.Second)
 		q.want("quiet", "take.wav", 1, "abcd")
 		q.later(time.Minute)
 		q.want("nothing more to do", "take.wav", 1, "abcd")
 
 		q.add("take.wav", "e")
-		q.later(2 * time.Second)
+		q.later(6 * time.Second)
 		q.want("changed again", "take.wav", 1, "abcd")
-		q.later(2 * time.Second)
+		q.later(6 * time.Second)
 		q.want("quiet again", "take.wav", 2, "abcde")
 	})
 }
@@ -146,15 +146,15 @@ func TestChangedDuringUpload(t *testing.T) {
 		q.later(0)
 		q.add("take.wav", "a")
 		q.onUpload = func() { q.onUpload = nil; q.add("take.wav", "b") }
-		q.later(4 * time.Second)
+		q.later(11 * time.Second)
 		if q.uploads != 1 {
 			t.Fatalf("%d uploads right after the change, want 1", q.uploads)
 		}
-		q.later(2 * time.Second)
+		q.later(6 * time.Second)
 		if q.uploads != 1 {
-			t.Fatalf("%d uploads 2 seconds after the change, want 1", q.uploads)
+			t.Fatalf("%d uploads 6 seconds after the change, want 1", q.uploads)
 		}
-		q.later(2 * time.Second)
+		q.later(6 * time.Second)
 		q.want("quiet again", "take.wav", 2, "ab")
 	})
 }
@@ -169,12 +169,12 @@ func TestUnseenWriteWaits(t *testing.T) {
 			t.Fatal(err)
 		}
 		q.addUnseen("take.wav", "b")
-		q.later(4 * time.Second)
+		q.later(11 * time.Second)
 		q.want("changed since the scan", "take.wav", 0, "")
 		q.addUnseen("take.wav", "c")
-		q.later(4 * time.Second)
+		q.later(11 * time.Second)
 		q.want("changed again", "take.wav", 0, "")
-		q.later(4 * time.Second)
+		q.later(11 * time.Second)
 		q.want("quiet", "take.wav", 1, "abc")
 	})
 }
@@ -184,13 +184,13 @@ func TestGrowingFileHoldsUpNoOther(t *testing.T) {
 	bothKinds(t, func(t *testing.T, q *quietRig) {
 		q.later(0)
 		q.add("song.xpj", "1")
-		q.later(4 * time.Second)
+		q.later(11 * time.Second)
 		q.want("first version", "song.xpj", 1, "1")
 		q.add("song.xpj", "2")
 		q.add("take.wav", "a")
-		q.later(2 * time.Second)
+		q.later(6 * time.Second)
 		q.add("take.wav", "b")
-		q.later(2 * time.Second)
+		q.later(6 * time.Second)
 		q.want("the project, while the take is recorded", "song.xpj", 2, "12")
 		q.want("the take", "take.wav", 2, "")
 	})
@@ -212,9 +212,9 @@ func TestQuietPeriodAfterRestart(t *testing.T) {
 		q.later(time.Minute)
 		q.want("right after the restart", "take.wav", 0, "")
 		q.add("take.wav", "b")
-		q.later(2 * time.Second)
+		q.later(6 * time.Second)
 		q.want("still growing", "take.wav", 0, "")
-		q.later(2 * time.Second)
+		q.later(6 * time.Second)
 		q.want("quiet", "take.wav", 1, "ab")
 	})
 }
@@ -227,11 +227,83 @@ func TestFutureDateUploads(t *testing.T) {
 		future := q.clock.Add(1000 * time.Hour)
 		os.Chtimes(filepath.Join(q.dir, "song.xpj"), future, future)
 		q.r.Scan()
-		q.later(4 * time.Second)
-		q.later(4 * time.Second)
+		q.later(11 * time.Second)
+		q.later(11 * time.Second)
 		q.want("dated in the future", "song.xpj", 1, "1")
 		q.add("song.xpj", "2")
-		q.later(4 * time.Second)
+		q.later(11 * time.Second)
 		q.want("changed", "song.xpj", 2, "12")
 	})
+}
+
+// A program can keep a file open for as long as it likes without writing anything: a recording that waits for a trigger,
+// or MPC while Cloud Sync's screens pause it. The file is uploaded once it's closed, and not before.
+func TestOpenFileWaits(t *testing.T) {
+	bothKinds(t, func(t *testing.T, q *quietRig) {
+		q.later(0)
+		closeIt := q.openAndWrite("take.wav", "a")
+		q.later(time.Hour)
+		q.want("open for an hour", "take.wav", 0, "")
+		if _, ok := q.r.nextDue(); ok {
+			t.Fatal("the worker looks again although only closing the file matters")
+		}
+		closeIt()
+		q.later(6 * time.Second)
+		q.want("just closed", "take.wav", 0, "")
+		if d, ok := q.r.nextDue(); !ok || d != 4*time.Second {
+			t.Fatalf("next look in %v (%v), want 4s", d, ok)
+		}
+		q.later(6 * time.Second)
+		q.want("closed", "take.wav", 1, "a")
+	})
+}
+
+// A file has to stay closed: opening it again to write starts the wait again, even if nothing is written.
+func TestReopenedFileWaits(t *testing.T) {
+	bothKinds(t, func(t *testing.T, q *quietRig) {
+		q.later(0)
+		q.openAndWrite("take.wav", "a")()
+		q.later(6 * time.Second)
+		closeIt := q.openAndWrite("take.wav", "")
+		q.later(6 * time.Second)
+		q.want("open again", "take.wav", 0, "")
+		q.later(time.Hour)
+		q.want("still open", "take.wav", 0, "")
+		closeIt()
+		q.later(6 * time.Second)
+		q.want("just closed", "take.wav", 0, "")
+		q.later(6 * time.Second)
+		q.want("closed", "take.wav", 1, "a")
+	})
+}
+
+// openAndWrite opens a file for writing the way a program on the MPC does, writes text, and returns what closes it. In a
+// Backup Folder, it stands in for what Linux reports; watch_test.go has the real thing.
+func (q *quietRig) openAndWrite(name, text string) (closeIt func()) {
+	q.t.Helper()
+	if q.kind != KindBackup {
+		h, err := q.r.Create(name, os.O_RDWR)
+		if err != nil {
+			q.t.Fatal(err)
+		}
+		if text != "" {
+			h.F.WriteString(text)
+			h.Wrote()
+		}
+		return func() { h.Close() }
+	}
+	q.r.setWatching(true)
+	q.addUnseen(name, text)
+	if text != "" {
+		q.r.noteWriting(name)
+	}
+	q.r.Scan()
+	q.r.noteOpened(name)
+	fi, err := os.Stat(filepath.Join(q.dir, name))
+	if err != nil {
+		q.t.Fatal(err)
+	}
+	id, _ := fileID(fi)
+	q.r.env.OpenForWriting = func() map[FileID]bool { return map[FileID]bool{id: true} }
+	return func() { q.r.env.OpenForWriting = nil; q.r.noteClosed(name) }
 }

@@ -10,7 +10,7 @@ Fewer steps from signing in to adding a folder, and more reliable Backup Folders
 - **Add a folder** now shows only what works with your accounts. **A folder in the cloud** needs OneDrive, so it no longer appears if you use only Google Drive, and Google Drive accounts are no longer listed for it.
 - When you choose a folder on the MPC and only one SD card or USB drive is connected, its folders show right away.
 - The back arrow in the folder list now goes back to **Add a folder**, not to the home screen.
-- Fixed: In a Backup Folder, a new file could upload while it was still being written, such as during a long recording or a large copy, and then upload again when it was done. Cloud Sync now waits until a new or changed file hasn't changed for 3 seconds, in both folder types.
+- Fixed: In a Backup Folder, a new file could upload while it was still being written, such as during a long recording or a large copy, and then upload again when it was done. Cloud Sync now waits until the program that's writing a file closes it, and then 10 more seconds, in both folder types.
 - Fixed: In a Backup Folder, a file that kept changing could hold up the uploads of other changed files.
 - Fixed: In a Backup Folder, if a file had a date in the future, for example because the MPC's clock was wrong, later changes to it weren't backed up until that date.
 

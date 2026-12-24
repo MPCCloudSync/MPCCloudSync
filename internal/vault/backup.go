@@ -1,14 +1,10 @@
 package vault
 
 import (
-	"context"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
-
-	"github.com/fsnotify/fsnotify"
 )
 
 // NoteName is Cloud Sync's own list, left in a folder that stopped syncing, of the files that stayed in the cloud. It's for
@@ -151,71 +147,6 @@ func sortByDepth(keys []string) {
 	}
 }
 
-// Watch rescans a backup root when its folder changes (and every interval anyway), until ctx ends.
-func (r *Root) Watch(ctx context.Context, interval time.Duration) {
-	if r.Spec.Kind != KindBackup {
-		return
-	}
-	if err := r.Scan(); err != nil {
-		r.mu.Lock()
-		r.state, r.detail, r.tech = "error", "Can't read this folder on the MPC. Check that its drive is connected.", err.Error()
-		r.mu.Unlock()
-	}
-	w, err := fsnotify.NewWatcher()
-	if err == nil {
-		defer w.Close()
-		addTree(w, r.files)
-	}
-	var events <-chan fsnotify.Event
-	var errs <-chan error
-	if w != nil {
-		events, errs = w.Events, w.Errors
-	}
-	full := time.NewTicker(interval)
-	defer full.Stop()
-	var debounce <-chan time.Time
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case ev, ok := <-events:
-			if !ok {
-				events = nil
-				continue
-			}
-			if ev.Op&fsnotify.Create != 0 {
-				if fi, err := os.Stat(ev.Name); err == nil && fi.IsDir() && !skipName(fi.Name()) {
-					addTree(w, ev.Name)
-				}
-			}
-			if debounce == nil {
-				debounce = time.After(2 * time.Second)
-			}
-		case <-errs:
-		case <-debounce:
-			debounce = nil
-			r.Scan()
-		case <-full.C:
-			r.Scan()
-		}
-	}
-}
-
-func addTree(w *fsnotify.Watcher, dir string) {
-	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
-		if d.IsDir() {
-			if p != dir && skipName(d.Name()) {
-				return filepath.SkipDir
-			}
-			w.Add(p)
-		}
-		return nil
-	})
-}
-
 // Adopt takes in the files already in a cloud-backed root's store (just moved there from the working folder) as new,
 // unsynced files. Files the index already knows are left alone, except the ones it takes to be in the cloud only
 // (claim).
@@ -248,6 +179,7 @@ func (r *Root) Adopt() error {
 	if err != nil {
 		return err
 	}
+	open := r.openFiles() // a program can still have one of these open: it did so before the files went through Cloud Sync
 	var unseen []string
 	r.mu.Lock()
 	for _, f := range found {
@@ -263,6 +195,9 @@ func (r *Root) Adopt() error {
 		if !e.Dir {
 			e.Dirty = true
 			r.sawLocked(e, f.fi)
+			if id, ok := fileID(f.fi); ok && open[id] {
+				r.check[f.rel] = true
+			}
 		}
 		r.ix.put(f.rel, e)
 	}
