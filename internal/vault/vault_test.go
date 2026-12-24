@@ -147,6 +147,67 @@ func mount(t *testing.T, r *Root) string {
 	return dir
 }
 
+// closed waits until Cloud Sync knows that every file is closed. On the mounted folder, Linux says so a moment after the
+// program's close returns, and until then a file rightly waits.
+func closed(t *testing.T, r *Root) {
+	t.Helper()
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(time.Millisecond) {
+		r.mu.Lock()
+		n := len(r.writers)
+		r.mu.Unlock()
+		if n == 0 {
+			return
+		}
+		if time.Now().After(end) {
+			t.Fatalf("%d files are still open", n)
+		}
+	}
+}
+
+// A file changes in the cloud while a program on the MPC is still writing it. The MPC's version is kept as a conflict
+// copy right away, nothing uploads until the program closes it, and what it writes meanwhile isn't lost.
+func TestConflictWhileOpen(t *testing.T) {
+	g := newRig(t)
+	g.fg.Put("/Samples/kick.wav", []byte("KICK"))
+	r := g.root(KindCloud, "/Samples", "")
+	if err := r.Relist(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	h, err := r.OpenFile(context.Background(), "kick.wav", os.O_WRONLY|os.O_TRUNC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write := func(s string) {
+		t.Helper()
+		if _, err := h.F.Write([]byte(s)); err != nil {
+			t.Fatal(err)
+		}
+		h.Wrote()
+	}
+	write("KICK-")
+	g.fg.Put("/Samples/kick.wav", []byte("KICK-CLOUD"))
+	g.sync(r)
+	eq(t, remoteList(g.fg, "/Samples"), []string{"kick.wav"})
+	write("MPC")
+	g.sync(r)
+	eq(t, remoteList(g.fg, "/Samples"), []string{"kick.wav"})
+	if err := h.Close(); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(5 * time.Millisecond) // the quiet period
+	g.sync(r)
+	list := remoteList(g.fg, "/Samples")
+	if len(list) != 2 || !strings.Contains(list[0], "kick (MPC conflict ") {
+		t.Fatalf("conflict copies: %q", list)
+	}
+	if b, _ := g.fg.Get("/Samples/" + list[0]); string(b) != "KICK-MPC" {
+		t.Fatalf("MPC's version: %q", b)
+	}
+	if b, _ := g.fg.Get("/Samples/kick.wav"); string(b) != "KICK-CLOUD" {
+		t.Fatalf("cloud's version: %q", b)
+	}
+}
+
 func TestCloudRootThroughFUSE(t *testing.T) {
 	needFUSE(t)
 	g := newRig(t)
@@ -189,6 +250,7 @@ func TestCloudRootThroughFUSE(t *testing.T) {
 	}
 	os.Mkdir(filepath.Join(dir, "Loops"), 0o755)
 	os.WriteFile(filepath.Join(dir, "Loops", "loop1.wav"), bytes.Repeat([]byte("L"), 100), 0o644)
+	closed(t, r)
 	g.sync(r)
 	if b, ok := g.fg.Get("/Samples/Drums/hat.wav"); !ok || string(b) != "HAT" {
 		t.Fatalf("hat not uploaded: %q", b)
@@ -200,6 +262,7 @@ func TestCloudRootThroughFUSE(t *testing.T) {
 	// editing an existing file replaces it in place (same cloud item)
 	kickID := ridOf(r, "Drums/kick.wav")
 	os.WriteFile(filepath.Join(dir, "Drums", "kick.wav"), []byte("KICK2"), 0o644)
+	closed(t, r)
 	g.sync(r)
 	if b, _ := g.fg.Get("/Samples/Drums/kick.wav"); string(b) != "KICK2" {
 		t.Fatalf("edit not uploaded: %q", b)
@@ -215,6 +278,7 @@ func TestCloudRootThroughFUSE(t *testing.T) {
 	if err := os.Rename(tmp, filepath.Join(dir, "Drums", "snare.wav")); err != nil {
 		t.Fatal(err)
 	}
+	closed(t, r)
 	g.sync(r)
 	if b, _ := g.fg.Get("/Samples/Drums/snare.wav"); string(b) != "SNARE2" {
 		t.Fatalf("atomic save not uploaded: %q", b)
@@ -226,17 +290,20 @@ func TestCloudRootThroughFUSE(t *testing.T) {
 	// rename and delete
 	os.Rename(filepath.Join(dir, "Drums", "hat.wav"), filepath.Join(dir, "Loops", "hat moved.wav"))
 	os.Remove(filepath.Join(dir, "Keys", "rhodes.wav"))
+	closed(t, r)
 	g.sync(r)
 	eq(t, remoteList(g.fg, "/Samples"), []string{"Drums/", "Drums/kick.wav", "Drums/snare.wav", "Keys/", "Loops/", "Loops/hat moved.wav", "Loops/loop1.wav"})
 
 	// changed in the cloud: the old local copy goes, the next open gets the new one
 	g.fg.Put("/Samples/Drums/kick.wav", []byte("KICK-FROM-PHONE"))
+	closed(t, r)
 	g.sync(r)
 	if got := readFile(t, filepath.Join(dir, "Drums", "kick.wav")); got != "KICK-FROM-PHONE" {
 		t.Fatalf("remote change: %q", got)
 	}
 	// new in the cloud shows up
 	g.fg.Put("/Samples/Keys/organ.wav", []byte("ORGAN"))
+	closed(t, r)
 	g.sync(r)
 	time.Sleep(1100 * time.Millisecond) // the kernel's entry cache
 	if got := readFile(t, filepath.Join(dir, "Keys", "organ.wav")); got != "ORGAN" {
@@ -246,6 +313,7 @@ func TestCloudRootThroughFUSE(t *testing.T) {
 	// changed on both sides: both kept
 	os.WriteFile(filepath.Join(dir, "Drums", "kick.wav"), []byte("KICK-MPC"), 0o644)
 	g.fg.Put("/Samples/Drums/kick.wav", []byte("KICK-CLOUD"))
+	closed(t, r)
 	g.sync(r)
 	list := remoteList(g.fg, "/Samples/Drums")
 	if len(list) != 3 || !strings.Contains(list[0], "kick (MPC conflict ") {
