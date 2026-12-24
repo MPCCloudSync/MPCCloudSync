@@ -1,6 +1,6 @@
 {
   "version": "@VERSION@",
-  "message": "In a Backup Folder, a file no longer uploads while it's still being written. After you sign in to an account, Add a folder opens right away.",
+  "message": "Files now upload only when they're complete, and each upload is checked. After you sign in to an account, Add a folder opens right away.",
   "notices": [],
   "downloads": {
     "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v@VERSION@/MPCCloudSync-@VERSION@.zip", "sha256": "@SHA@"},
