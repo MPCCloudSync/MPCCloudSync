@@ -78,12 +78,12 @@ func TestSitePictures(t *testing.T) {
 		s    *app.Snapshot
 	}{
 		{"home", nil, s}, {"folder", &folderScreen{id: "l"}, s}, {"provider", &providerScreen{}, s}, {"signin", &signInScreen{provider: "onedrive", started: true}, s},
-		{"mode", &workModeScreen{local: "/media/MPC SD/Projects", acct: "od", label: "OneDrive", mode: vault.KindCloudBacked}, s}, {"settings", &settingsScreen{}, s},
+		{"mode", &workModeScreen{local: "/media/MPC SD/Projects", acct: "od", mode: vault.KindCloudBacked}, s}, {"settings", &settingsScreen{}, s},
 		{"welcome", nil, &first}, {"signin-google", &signInScreen{provider: "gdrive", started: true}, &google},
-		{"add", &addFolderScreen{acct: "od"}, &one}, {"add-google", &addFolderScreen{acct: "gd"}, &google},
+		{"accounts", &accountPickScreen{}, s}, {"add", &addFolderScreen{acct: "od"}, &one}, {"add-google", &addFolderScreen{acct: "gd"}, &google},
 		{"pick-mpc", &localBrowseScreen{path: "/media/MPC SD", loadedFor: "/media/MPC SD", loaded: true, folders: onSD}, s},
 		{"pick-cloud", &remoteBrowseScreen{acct: "od", label: "OneDrive", path: "/Music", loadedFor: "/Music", folders: inCloud}, s},
-		{"mode-google", &workModeScreen{local: "/media/MPC SD/Projects", acct: "gd", label: "Google Drive", mode: vault.KindBackup}, &google},
+		{"mode-google", &workModeScreen{local: "/media/MPC SD/Projects", acct: "gd", mode: vault.KindBackup}, &google},
 		{"uninstall", &uninstallScreen{measured: true, plan: plan, download: map[string]bool{}}, s},
 	} {
 		u.mu.Lock()

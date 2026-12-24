@@ -87,21 +87,6 @@ func TestAfterSignIn(t *testing.T) {
 			}
 		})
 	}
-
-	// in the cloud: straight to the folders of the OneDrive account just signed in to, though there are others
-	u := New(a, "test")
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	three := app.Snapshot{Accounts: []app.AccountView{od, gd, od2}}
-	u.startAddCloud(three, "od-2")
-	if r, ok := u.top().(*remoteBrowseScreen); !ok || r.acct != "od-2" {
-		t.Fatalf("in the cloud, after signing in to the second OneDrive: %T", u.top())
-	}
-	u.Home()
-	u.startAddCloud(three, "gd-1")
-	if _, ok := u.top().(*cloudAccountScreen); !ok {
-		t.Fatalf("in the cloud, after signing in to Google Drive: %T", u.top())
-	}
 }
 
 // Add a folder, right after a sign-in, leads to the next account and back to itself: the back arrow in the folder list

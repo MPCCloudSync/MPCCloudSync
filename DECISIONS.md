@@ -30,8 +30,11 @@ remains readable. Open questions go at the end until they're settled.
 
 - **Two folder types only: Cloud Sync Folder and Backup Folder.** A Cloud Sync Folder syncs both ways; a Backup
   Folder copies one way, from the MPC to the cloud. Both terms are capitalized. (Dec 2026)
-- **One "+ Add folder" flow.** It asks where the folder is: "A folder on the MPC" or "A folder in the cloud", then
-  walks through the rest. (Dec 2026)
+- **One "+ Add folder" flow, and the account comes first.** With no account, it signs in. With one, it uses that one.
+  With more, it asks which, and offers to add another. Then it asks where the files are, "A folder on the MPC" or
+  "A folder in the cloud", then for the folder, and for a folder on the MPC, its type. Before, the account was asked
+  last, beside the folder type, so other accounts still showed up after one was chosen. Now each screen shows only
+  the chosen account and what it can do, and it's the same flow as after a sign-in. (Dec 2026)
 - **Cloud folders appear under `Cloud/<account>/<folder>` on the drive.** Files download when they're opened, and
   files not used for a while can be freed up from the MPC while they remain in the cloud. (Dec 2026)
 - **Conflicts keep both copies.** Nothing is overwritten silently. (Nov 2026)

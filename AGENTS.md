@@ -19,8 +19,8 @@ When you add or change a screen:
   the rows and their tap areas to the view and adds the scroll bar). Never draw such rows in a plain loop that adds
   to `y`.
 - **Cards side by side don't grow without limit.** A row of cards (one per account, for example) is fine up to about
-  three. Past that, switch to one row that opens a scrolling list. The "Sync to" row on the folder type screen is the
-  pattern to copy.
+  three. Past that, use a scrolling list. **Which account?**, the first screen of **+ Add folder**, is the pattern to
+  copy.
 - **Long names are shortened, never cut off or overlapping.** Use `TextIn` or `Ellipsize` with a box that leaves
   room for what's to the right (sizes, switches, chevrons). Paths are shortened from the middle with `fitPath`.
 - **Big numbers fit.** Counts use thousands separators, and sizes go up to TB.

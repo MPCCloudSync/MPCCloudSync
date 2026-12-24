@@ -78,7 +78,7 @@ func (h *homeScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapsho
 		c.RoundRect(r, 16, cPanel)
 		yy := c.Paragraph(r.Min.X+32, r.Min.Y+56, rw-64, "Nothing synced yet.", 28, true, cText, 40)
 		yy = c.Paragraph(r.Min.X+32, yy+8, rw-64, "Tap + Add folder to sync a folder on your MPC, such as Projects or Samples, with OneDrive or Google Drive.", 22, false, cDim, 32)
-		if len(oneDrives(s)) > 0 {
+		if hasOneDrive(s) {
 			c.Paragraph(r.Min.X+32, yy+12, rw-64, "You can also add a folder that's already in OneDrive, such as a sample library. Its files download the first time you open them.", 22, false, cDim, 32)
 		}
 		return
@@ -305,24 +305,6 @@ func rootState(rv app.RootView) (string, color.Color) {
 	return "Up to date", cGood
 }
 
-// startAddCloud continues + Add folder for a folder that's already in the cloud: the drive for cloud files first if
-// there's none, then the account (straight to its folders when it's OneDrive, and the only account or the one just signed
-// in to, acct).
-func (u *UI) startAddCloud(s app.Snapshot, acct string) {
-	if s.NeedsStorage {
-		u.Push(&driveScreen{})
-		return
-	}
-	accts := oneDrives(&s)
-	for _, a := range accts {
-		if len(accts) == 1 || a.ID == acct {
-			u.Push(&remoteBrowseScreen{acct: a.ID, label: a.Label, path: "/"})
-			return
-		}
-	}
-	u.Push(&cloudAccountScreen{})
-}
-
 // ---------------------------------------------------------------- sign-in
 
 type providerScreen struct{}
@@ -469,30 +451,6 @@ func spaced(code string) string {
 }
 
 // ---------------------------------------------------------------- accounts
-
-// accountPickScreen lists every account to choose one; the list scrolls when there are more than fit.
-type accountPickScreen struct {
-	title string
-	then  func(id, label string)
-	st    listState
-}
-
-func (p *accountPickScreen) Title() string { return p.title }
-
-func (p *accountPickScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapshot) {
-	view := image.Rect(28, body.Min.Y+30, u.w-40, body.Max.Y-24)
-	u.list(c, view, &p.st, len(s.Accounts), 100, 14, func(cc *Canvas, i int, r image.Rectangle) {
-		a := s.Accounts[i]
-		cc.RoundRect(r, 14, cPanel)
-		if !cc.brand(a.Provider, r.Min.X+48, r.Min.Y+50, 44) {
-			cc.iconCloud(r.Min.X+48, r.Min.Y+50, 40, cDim)
-		}
-		cc.TextIn(image.Rect(r.Min.X+96, r.Min.Y+12, r.Max.X-60, r.Min.Y+50), a.Label, 26, true, cText)
-		cc.TextIn(image.Rect(r.Min.X+96, r.Min.Y+48, r.Max.X-60, r.Max.Y-10), a.Email, 20, false, cDim)
-		cc.iconChevron(r.Max.X-30, r.Min.Y+50, 28, false, cDim)
-		u.onTap(r, func() { p.then(a.ID, a.Label) })
-	})
-}
 
 type accountScreen struct{ id string }
 
@@ -742,8 +700,7 @@ func (r *remoteBrowseScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app
 // ---------------------------------------------------------------- browsing the MPC
 
 type localBrowseScreen struct {
-	acct      string // the account to use (just signed in, or picked first)
-	label     string // its name, for the title
+	acct      string // the account the folder syncs to
 	path      string
 	loadedFor string
 	folders   []app.LocalFolder
@@ -752,12 +709,7 @@ type localBrowseScreen struct {
 	loaded    bool
 }
 
-func (l *localBrowseScreen) Title() string {
-	if l.label != "" {
-		return "Choose an MPC folder for " + l.label
-	}
-	return "Choose an MPC folder"
-}
+func (l *localBrowseScreen) Title() string { return "Choose an MPC folder" }
 
 func (l *localBrowseScreen) Back(u *UI) bool {
 	if l.path == "" {
@@ -834,25 +786,13 @@ func (l *localBrowseScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.
 	name := filepath.Base(l.path)
 	c.TextIn(image.Rect(28, bar.Min.Y, u.w-400, bar.Max.Y), "Sync "+name, 26, true, cText)
 	path := l.path
-	u.button(c, image.Rect(u.w-360, bar.Min.Y+16, u.w-28, bar.Max.Y-16), "Use this folder", true, func() {
-		snap := u.App.Snapshot()
-		if len(snap.Accounts) == 0 {
-			u.Push(&providerScreen{})
-			return
-		}
-		w := &workModeScreen{local: path}
-		for _, a := range snap.Accounts { // only one account, or the one just signed in to: it's the destination
-			if len(snap.Accounts) == 1 || a.ID == l.acct {
-				w.acct, w.label = a.ID, a.Label
-			}
-		}
-		u.Push(w)
-	})
+	u.button(c, image.Rect(u.w-360, bar.Min.Y+16, u.w-28, bar.Max.Y-16), "Use this folder", true, func() { u.Push(&workModeScreen{local: path, acct: l.acct}) })
 }
 
+// workModeScreen chooses the type of a folder on the MPC. The account was chosen before.
 type workModeScreen struct {
-	local, acct, label string
-	mode               vault.Kind
+	local, acct string
+	mode        vault.Kind
 }
 
 // syncCardText explains a Cloud Sync Folder before it's made, with the free-up time it starts with (the default in
@@ -869,55 +809,15 @@ func syncCardText(days int) string {
 func (w *workModeScreen) Title() string { return "How should " + filepath.Base(w.local) + " sync?" }
 
 func (w *workModeScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapshot) {
-	// Sync to: every account, OneDrive and Google Drive. With more than one, none is picked until you tap one. Up to
-	// three are cards side by side; more would be cut off, so then it's one row that opens the full, scrolling list.
+	v := accountByID(s, w.acct)
+	if v == nil { // signed out meanwhile
+		u.Pop()
+		return
+	}
 	c.Text(28, body.Min.Y+46, "Sync to", 22, true, cFaint)
-	if len(s.Accounts) > 3 {
-		r := image.Rect(28, body.Min.Y+62, u.w-28, body.Min.Y+134)
-		c.RoundRect(r, 14, cPanel)
-		var cur *app.AccountView
-		for i := range s.Accounts {
-			if s.Accounts[i].ID == w.acct {
-				cur = &s.Accounts[i]
-			}
-		}
-		if cur == nil {
-			c.iconPlus(r.Min.X+40, r.Min.Y+36, 24, cAccent)
-			c.TextIn(image.Rect(r.Min.X+74, r.Min.Y, r.Max.X-60, r.Max.Y), "Choose an account", 22, true, cText)
-		} else {
-			if !c.brand(cur.Provider, r.Min.X+40, r.Min.Y+36, 36) {
-				c.iconCloud(r.Min.X+40, r.Min.Y+36, 32, cDim)
-			}
-			c.TextIn(image.Rect(r.Min.X+74, r.Min.Y+6, r.Max.X-60, r.Min.Y+40), cur.Label, 22, true, cText)
-			c.TextIn(image.Rect(r.Min.X+74, r.Min.Y+36, r.Max.X-60, r.Max.Y-6), cur.Email, 17, false, cDim)
-		}
-		c.iconChevron(r.Max.X-30, r.Min.Y+36, 24, false, cDim)
-		u.onTap(r, func() {
-			u.Push(&accountPickScreen{title: "Sync " + filepath.Base(w.local) + " to", then: func(id, label string) {
-				w.acct, w.label = id, label
-				u.Pop()
-			}})
-		})
-	}
-	n := max(len(s.Accounts), 1)
-	aw := (u.w - 56 - 16*(n-1)) / n
-	for i, a := range s.Accounts {
-		if len(s.Accounts) > 3 {
-			break
-		}
-		a := a
-		r := image.Rect(28+i*(aw+16), body.Min.Y+62, 28+i*(aw+16)+aw, body.Min.Y+134)
-		if w.acct == a.ID {
-			c.RoundRect(r.Inset(-4), 18, cAccent)
-		}
-		c.RoundRect(r, 14, cPanel)
-		if !c.brand(a.Provider, r.Min.X+40, r.Min.Y+36, 36) {
-			c.iconCloud(r.Min.X+40, r.Min.Y+36, 32, cDim)
-		}
-		c.TextIn(image.Rect(r.Min.X+74, r.Min.Y+6, r.Max.X-16, r.Min.Y+40), a.Label, 22, true, cText)
-		c.TextIn(image.Rect(r.Min.X+74, r.Min.Y+36, r.Max.X-16, r.Max.Y-6), a.Email, 17, false, cDim)
-		u.onTap(r, func() { w.acct, w.label = a.ID, a.Label })
-	}
+	r := image.Rect(28, body.Min.Y+62, u.w-28, body.Min.Y+142)
+	c.RoundRect(r, 14, cPanel)
+	accountIn(c, r, v.Label, *v, r.Max.X-24)
 
 	// the type
 	c.Text(28, body.Min.Y+180, "Folder type", 22, true, cFaint)
@@ -946,28 +846,21 @@ func (w *workModeScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sna
 	// where it goes, what to know, and Start
 	y := body.Min.Y + 556
 	tw := u.w - 28 - 380
-	switch {
-	case w.acct == "" && w.mode == "":
-		c.ParagraphMax(28, y, tw, "Choose the account to sync "+filepath.Base(w.local)+" to, and the folder type.", 22, true, cWarn, 30, 2)
-	case w.acct == "":
-		c.ParagraphMax(28, y, tw, "Choose the account to sync "+filepath.Base(w.local)+" to.", 22, true, cWarn, 30, 2)
-	case w.mode == "":
+	if w.mode == "" {
 		c.ParagraphMax(28, y, tw, "Choose the folder type.", 22, true, cWarn, 30, 2)
-	default:
+	} else {
 		in := " › MPCCloudSync › "
-		for _, a := range s.Accounts {
-			if a.ID == w.acct && a.Provider == "onedrive" {
-				in = " › Documents" + in
-			}
+		if v.Provider == "onedrive" {
+			in = " › Documents" + in
 		}
-		ny := c.ParagraphMax(28, y, tw, "In the cloud: "+w.label+in+s.DeviceName+" › "+filepath.Base(w.local), 22, false, cDim, 30, 2)
+		ny := c.ParagraphMax(28, y, tw, "In the cloud: "+v.Label+in+s.DeviceName+" › "+filepath.Base(w.local), 22, false, cDim, 30, 2)
 		if w.mode == vault.KindCloudBacked {
 			c.ParagraphMax(28, ny+8, tw, "Close any project from this folder first. Its files move to Cloud Sync's storage on the same drive, which takes only a moment.", 20, false, cWarn, 28, 3)
 		}
 	}
 	local, acct, mode := w.local, w.acct, w.mode
 	sb := image.Rect(u.w-360, body.Max.Y-100, u.w-28, body.Max.Y-28)
-	if acct == "" || mode == "" {
+	if mode == "" {
 		c.RoundRect(sb, 14, cPanel2)
 		c.TextCenter(sb, "Start", 26, true, cFaint)
 		return

@@ -7,7 +7,8 @@ What changed in each version of MPC Cloud Sync, newest first. To install or upda
 Fewer steps from signing in to adding a folder, and more reliable Backup Folders.
 
 - After you sign in to OneDrive or Google Drive, **Add a folder** opens right away, with the new account already chosen. To sign in to more accounts first, tap **+ Add another account** there. If you sign in again to an account that already has folders, you return to the screen you started from.
-- **Add a folder** now shows only what works with your accounts. **A folder in the cloud** needs OneDrive, so it no longer appears if you use only Google Drive, and Google Drive accounts are no longer listed for it.
+- **+ Add folder** now asks which account to use first, if you have more than one. You can add another account there too. The next screens show only that account.
+- **Add a folder** now shows only what works with the account. **A folder in the cloud** needs OneDrive, so it no longer appears for Google Drive.
 - When you choose a folder on the MPC and only one SD card or USB drive is connected, its folders show right away.
 - The back arrow in the folder list now goes back to **Add a folder**, not to the home screen.
 - Fixed: In a Backup Folder, a new file could upload while it was still being written, such as during a long recording or a large copy, and then upload again when it was done. Cloud Sync now waits until the program that's writing a file closes it, and then 10 more seconds, in both folder types.

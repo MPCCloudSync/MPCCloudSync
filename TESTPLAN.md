@@ -104,7 +104,7 @@ Add `Cloud Sync test` as a Backup Folder. Run every test with OneDrive, and then
 
 | Test | Steps | Expected |
 | --- | --- | --- |
-| D1. A folder in the cloud, OneDrive only | Tap **+ Add folder** > **A folder in the cloud**, and choose a folder in OneDrive. | Every file is listed with its size. A file downloads when you open it. Google Drive accounts aren't listed. |
+| D1. A folder in the cloud, OneDrive only | With accounts for both clouds, tap **+ Add folder**, choose OneDrive, tap **A folder in the cloud**, and choose a folder. Then tap **+ Add folder** and choose Google Drive. | Every file is listed with its size. A file downloads when you open it. Each screen shows only the account you chose. Google Drive offers only **A folder on the MPC**. |
 | D2. A name OneDrive doesn't allow | Add a file named `CON.wav` to a folder that syncs with OneDrive. (SD cards usually don't allow `?` in a name.) | The status shows a file that can't sync, with the reason. The file isn't renamed. The other files sync. |
 
 ## E. Uninstall and rescue

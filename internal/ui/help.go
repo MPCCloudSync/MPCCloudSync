@@ -120,7 +120,7 @@ var helpStatuses = []helpTopic{
 func (h *homeScreen) Help() []helpTopic {
 	t := []helpTopic{
 		{"Accounts", "Your OneDrive and Google Drive accounts. Tap an account to see its storage, sign in again or sign out. Add account signs in to another account with a QR code."},
-		{"+ Add folder", "Asks where the files are now. For A folder on the MPC, choose the folder, the account and the folder type. A Cloud Sync Folder syncs both ways, and a Backup Folder copies one way. For A folder in the cloud, choose a folder that's already in OneDrive. It appears in the Browser as a Cloud Sync Folder, and its files download when you open them."},
+		{"+ Add folder", "If you have more than one account, choose the one to use. Then choose where the files are now. For A folder on the MPC, choose the folder and the folder type. A Cloud Sync Folder syncs both ways, and a Backup Folder copies one way. For A folder in the cloud, choose a folder that's already in OneDrive. It appears in the Browser as a Cloud Sync Folder, and its files download when you open them."},
 		{"Synced folders", "The badge on each folder's icon shows its type: arrows both ways for a Cloud Sync Folder, and a green up arrow for a Backup Folder. Each folder shows its cloud and account, its status and a bar. The bar shows how many files are on the MPC. For a Backup Folder, it shows how many are backed up. Tap a status such as 2 changes waiting to see those changes. When there are more accounts or folders than fit, each list scrolls on its own."},
 	}
 	t = append(t, helpStatuses...)
@@ -174,7 +174,7 @@ func (l *localBrowseScreen) Help() []helpTopic {
 
 func (w *workModeScreen) Help() []helpTopic {
 	return []helpTopic{
-		{"Sync to", "The account the folder syncs to. Every OneDrive and Google Drive account you've signed in to is listed. When there's more than one, choose the one you want. With more than three, tap the row to see the full list."},
+		{"Sync to", "The account you chose for this folder. To use another one, go back and choose it first."},
 		{"Cloud Sync Folder", "Syncs both ways, including files you delete. Changes on the MPC go to the cloud, and changes in the cloud come to the MPC. Files you haven't opened for a while are removed from the MPC after they're safely in the cloud. They download when you open them. The folder remains in the same place in the Browser."},
 		{"Backup Folder", "Copies one way. Each change on the MPC is copied to the cloud. Nothing on the MPC is removed, and changes made in the cloud don't come back to it. A file you delete on the MPC remains in the cloud, unless you turn on Delete from the cloud too."},
 		{"Where it's stored", "In the cloud, the folder is in MPCCloudSync › this MPC's name › the folder's name. In OneDrive, that's inside Documents. Each MPC has its own folder, so files from different MPCs never mix."},
