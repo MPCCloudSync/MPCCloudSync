@@ -35,6 +35,11 @@ remains readable. Open questions go at the end until they're settled.
   "A folder in the cloud", then for the folder, and for a folder on the MPC, its type. Before, the account was asked
   last, beside the folder type, so other accounts still showed up after one was chosen. Now each screen shows only
   the chosen account and what it can do, and it's the same flow as after a sign-in. (Dec 2026)
+- **Only what works is offered.** From the MPC, a folder is a Cloud Sync Folder or a Backup Folder, with either cloud.
+  From the cloud (OneDrive only), it's always a Cloud Sync Folder, because there's nothing on the MPC to back up. A
+  folder that already syncs is marked and can't be opened or chosen, and a whole drive offers only Backup Folder. The
+  rules are in `CantAdd` and `CantAddCloud`, which both the screens and the adding itself use. A OneDrive folder around
+  one that syncs, such as Documents, can still be added, because each of them gets every change. (Dec 2026)
 - **Cloud folders appear under `Cloud/<account>/<folder>` on the drive.** Files download when they're opened, and
   files not used for a while can be freed up from the MPC while they remain in the cloud. (Dec 2026)
 - **Conflicts keep both copies.** Nothing is overwritten silently. (Nov 2026)

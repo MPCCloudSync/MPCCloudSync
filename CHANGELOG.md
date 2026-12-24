@@ -9,6 +9,8 @@ Fewer steps from signing in to adding a folder, and more reliable Backup Folders
 - After you sign in to OneDrive or Google Drive, **Add a folder** opens right away, with the new account already chosen. To sign in to more accounts first, tap **+ Add another account** there. If you sign in again to an account that already has folders, you return to the screen you started from.
 - **+ Add folder** now asks which account to use first, if you have more than one. You can add another account there too. The next screens show only that account.
 - **Add a folder** now shows only what works with the account. **A folder in the cloud** needs OneDrive, so it no longer appears for Google Drive.
+- You can now choose only folders that can be added. Folders that already sync are marked, and the screen says why a folder can't be chosen. A whole SD card or USB drive offers only **Backup Folder**. Before, you got an error at the end. You could also add a OneDrive folder that already synced from the MPC, which put its files on the MPC twice.
+- For Google Drive, **Cloud Sync Folder** now says that files you add to Google Drive from a computer don't come to the MPC.
 - When you choose a folder on the MPC and only one SD card or USB drive is connected, its folders show right away.
 - The back arrow in the folder list now goes back to **Add a folder**, not to the home screen.
 - Fixed: In a Backup Folder, a new file could upload while it was still being written, such as during a long recording or a large copy, and then upload again when it was done. Cloud Sync now waits until the program that's writing a file closes it, and then 10 more seconds, in both folder types.

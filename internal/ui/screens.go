@@ -598,6 +598,7 @@ type remoteBrowseScreen struct {
 	folders           []app.RemoteFolder
 	files             int
 	err               string
+	cant              string // why the open folder can't be added, or ""
 	keepLocal         bool
 	st                listState
 }
@@ -616,6 +617,7 @@ func (r *remoteBrowseScreen) Back(u *UI) bool {
 func (r *remoteBrowseScreen) load(u *UI) {
 	path := r.path
 	r.loadedFor, r.loading, r.err = path, true, ""
+	r.cant = u.App.CantAddCloud(r.acct, path)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -650,6 +652,11 @@ func (r *remoteBrowseScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app
 		u.list(c, view, &r.st, len(r.folders), 84, 10, func(cc *Canvas, i int, rr image.Rectangle) {
 			f := r.folders[i]
 			cc.RoundRect(rr, 14, cPanel)
+			if f.Synced { // nothing in it can be added, so it doesn't open
+				cc.iconFolder(rr.Min.X+44, rr.Min.Y+42, 40, cFaint)
+				alreadySynced(cc, rr, f.Name)
+				return
+			}
 			cc.iconFolder(rr.Min.X+44, rr.Min.Y+42, 40, cAccent)
 			cc.TextIn(image.Rect(rr.Min.X+84, rr.Min.Y, rr.Max.X-60, rr.Max.Y), f.Name, 26, true, cText)
 			cc.iconChevron(rr.Max.X-30, rr.Min.Y+42, 28, false, cDim)
@@ -668,6 +675,12 @@ func (r *remoteBrowseScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app
 	if r.loading {
 		info = ""
 	}
+	add := image.Rect(u.w-340, bar.Min.Y+16, u.w-28, bar.Max.Y-16)
+	if r.cant != "" {
+		c.ParagraphMax(28, bar.Min.Y+46, add.Min.X-56, r.cant, 22, true, cWarn, 30, 2)
+		offerNot(c, add, "Add to Browser")
+		return
+	}
 	c.TextIn(image.Rect(28, bar.Min.Y+10, 520, bar.Min.Y+56), "Show "+name+" in the Browser", 24, true, cText)
 	c.TextIn(image.Rect(28, bar.Min.Y+52, 520, bar.Max.Y-8), info, 20, false, cDim)
 	tg := image.Rect(540, bar.Min.Y+16, 900, bar.Max.Y-16)
@@ -682,7 +695,6 @@ func (r *remoteBrowseScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app
 		c.Circle(sw.Min.X+20, sw.Min.Y+sw.Dy()/2, 13, cDim)
 	}
 	u.onTap(tg, func() { r.keepLocal = !r.keepLocal })
-	add := image.Rect(u.w-340, bar.Min.Y+16, u.w-28, bar.Max.Y-16)
 	u.button(c, add, "Add to Browser", true, func() {
 		acct, path, keep := r.acct, r.path, r.keepLocal
 		u.Do(func() error {
@@ -707,6 +719,8 @@ type localBrowseScreen struct {
 	err       string
 	st        listState
 	loaded    bool
+
+	cant, cantSync string // why the open folder can't be added, or can't be a Cloud Sync Folder, or ""
 }
 
 func (l *localBrowseScreen) Title() string { return "Choose an MPC folder" }
@@ -742,6 +756,10 @@ func (l *localBrowseScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.
 			l.err = err.Error()
 		}
 		l.folders, l.loaded, l.loadedFor = fs, true, l.path
+		l.cant, l.cantSync = "", ""
+		if l.path != "" {
+			l.cant, l.cantSync = u.App.CantAdd(l.path)
+		}
 	}
 	crumb := "SD cards and USB drives"
 	if l.path != "" {
@@ -764,15 +782,17 @@ func (l *localBrowseScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.
 		u.list(c, view, &l.st, len(l.folders), 84, 10, func(cc *Canvas, i int, rr image.Rectangle) {
 			f := l.folders[i]
 			cc.RoundRect(rr, 14, cPanel)
+			if f.Synced { // nothing in it can be added, so it doesn't open
+				cc.iconFolder(rr.Min.X+44, rr.Min.Y+42, 40, cFaint)
+				alreadySynced(cc, rr, f.Name)
+				return
+			}
 			if l.path == "" {
 				cc.iconMPC(rr.Min.X+44, rr.Min.Y+42, 44, cDim, cPanel)
 			} else {
 				cc.iconFolder(rr.Min.X+44, rr.Min.Y+42, 40, cDim)
 			}
-			cc.TextIn(image.Rect(rr.Min.X+84, rr.Min.Y, rr.Max.X-260, rr.Max.Y), f.Name, 26, true, cText)
-			if f.Synced {
-				cc.TextRight(image.Rect(rr.Max.X-300, rr.Min.Y, rr.Max.X-60, rr.Max.Y), "Already synced", 20, true, cGood)
-			}
+			cc.TextIn(image.Rect(rr.Min.X+84, rr.Min.Y, rr.Max.X-60, rr.Max.Y), f.Name, 26, true, cText)
 			cc.iconChevron(rr.Max.X-30, rr.Min.Y+42, 28, false, cDim)
 			p := f.Path
 			u.onTap(rr, func() { l.path, l.loaded, l.st.offset = p, false, 0 })
@@ -784,23 +804,52 @@ func (l *localBrowseScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.
 	bar := image.Rect(0, body.Max.Y-104, u.w, body.Max.Y)
 	c.Fill(bar, cPanel)
 	name := filepath.Base(l.path)
+	use := image.Rect(u.w-360, bar.Min.Y+16, u.w-28, bar.Max.Y-16)
+	if l.cant != "" {
+		c.ParagraphMax(28, bar.Min.Y+46, use.Min.X-56, l.cant, 22, true, cWarn, 30, 2)
+		offerNot(c, use, "Use this folder")
+		return
+	}
 	c.TextIn(image.Rect(28, bar.Min.Y, u.w-400, bar.Max.Y), "Sync "+name, 26, true, cText)
 	path := l.path
-	u.button(c, image.Rect(u.w-360, bar.Min.Y+16, u.w-28, bar.Max.Y-16), "Use this folder", true, func() { u.Push(&workModeScreen{local: path, acct: l.acct}) })
+	cantSync, mode := l.cantSync, vault.Kind("")
+	if cantSync != "" { // one type left: nothing to choose
+		mode = vault.KindBackup
+	}
+	u.button(c, use, "Use this folder", true, func() {
+		u.Push(&workModeScreen{local: path, acct: l.acct, mode: mode, cantSync: cantSync})
+	})
+}
+
+// alreadySynced is a folder's row in a list to choose from, when it can't be chosen.
+func alreadySynced(c *Canvas, r image.Rectangle, name string) {
+	c.TextIn(image.Rect(r.Min.X+84, r.Min.Y, r.Max.X-260, r.Max.Y), name, 26, true, cDim)
+	c.TextRight(image.Rect(r.Max.X-240, r.Min.Y, r.Max.X-24, r.Max.Y), "Already synced", 20, true, cGood)
+}
+
+// offerNot is a button that can't be tapped now. What's beside it says why.
+func offerNot(c *Canvas, r image.Rectangle, label string) {
+	c.RoundRect(r, 14, cPanel2)
+	c.TextCenter(r, label, 26, true, cFaint)
 }
 
 // workModeScreen chooses the type of a folder on the MPC. The account was chosen before.
 type workModeScreen struct {
 	local, acct string
 	mode        vault.Kind
+	cantSync    string // why it can't be a Cloud Sync Folder, or ""
 }
 
 // syncCardText explains a Cloud Sync Folder before it's made, with the free-up time it starts with (the default in
 // Settings), since that's when files leave the MPC.
-func syncCardText(days int) string {
+func syncCardText(days int, google bool) string {
 	free := "By default, files you haven't opened for " + daysText(days) + " are removed from the MPC after they're safely in the cloud. They download when you open them."
 	if days == 0 {
 		free = "By default, files remain on the MPC and are never removed."
+	}
+	if google { // Google shows Cloud Sync only the files it uploaded
+		return "Syncs both ways, including files you delete. Files you add to Google Drive from a computer don't come to the MPC, because of a Google limit. " +
+			free + " You can change this on the folder's screen."
 	}
 	return "Syncs both ways, including files you delete. Changes on the MPC go to the cloud, and changes in the cloud come to the MPC. " + free +
 		" You can change this on the folder's screen. The folder remains in the same place in the Browser."
@@ -827,8 +876,11 @@ func (w *workModeScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sna
 		title string
 		text  string
 	}{
-		{vault.KindCloudBacked, "Cloud Sync Folder", syncCardText(s.FreeUpDays)},
+		{vault.KindCloudBacked, "Cloud Sync Folder", syncCardText(s.FreeUpDays, v.Provider == "gdrive")},
 		{vault.KindBackup, "Backup Folder", "Copies one way. Each change on the MPC is copied to the cloud. Nothing is removed from the MPC, and changes made in the cloud don't come back to it."},
+	}
+	if w.cantSync != "" {
+		cards, cw = cards[1:], u.w-28*2
 	}
 	for i, cd := range cards {
 		cd := cd
@@ -856,6 +908,8 @@ func (w *workModeScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sna
 		ny := c.ParagraphMax(28, y, tw, "In the cloud: "+v.Label+in+s.DeviceName+" › "+filepath.Base(w.local), 22, false, cDim, 30, 2)
 		if w.mode == vault.KindCloudBacked {
 			c.ParagraphMax(28, ny+8, tw, "Close any project from this folder first. Its files move to Cloud Sync's storage on the same drive, which takes only a moment.", 20, false, cWarn, 28, 3)
+		} else if w.cantSync != "" {
+			c.ParagraphMax(28, ny+8, tw, w.cantSync, 20, false, cWarn, 28, 3)
 		}
 	}
 	local, acct, mode := w.local, w.acct, w.mode

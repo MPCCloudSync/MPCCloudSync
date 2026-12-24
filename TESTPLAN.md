@@ -104,6 +104,7 @@ Add `Cloud Sync test` as a Backup Folder. Run every test with OneDrive, and then
 
 | Test | Steps | Expected |
 | --- | --- | --- |
+| D0. Only what works is offered | With a folder already syncing, tap **+ Add folder** and choose OneDrive. Tap **A folder on the MPC**, look at the drive itself, and then go back and tap **A folder in the cloud** and open *Documents › MPCCloudSync › this MPC*. Then do the same on a drive where nothing syncs, and choose Google Drive for a folder on the MPC. | The folder that syncs is marked **Already synced** in both lists and doesn't open. **Use this folder** can't be tapped for its drive, and the screen says why. A drive where nothing syncs offers only **Backup Folder**. For Google Drive, **Cloud Sync Folder** says that files added from a computer don't come to the MPC. |
 | D1. A folder in the cloud, OneDrive only | With accounts for both clouds, tap **+ Add folder**, choose OneDrive, tap **A folder in the cloud**, and choose a folder. Then tap **+ Add folder** and choose Google Drive. | Every file is listed with its size. A file downloads when you open it. Each screen shows only the account you chose. Google Drive offers only **A folder on the MPC**. |
 | D2. A name OneDrive doesn't allow | Add a file named `CON.wav` to a folder that syncs with OneDrive. (SD cards usually don't allow `?` in a name.) | The status shows a file that can't sync, with the reason. The file isn't renamed. The other files sync. |
 

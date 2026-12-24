@@ -2,6 +2,8 @@ package ui
 
 import (
 	"image"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -15,11 +17,15 @@ import (
 // account is listed, and another can be added. After that, each screen shows only that account and what it can do: a
 // folder in the cloud isn't offered for Google Drive. Start needs a folder type.
 func TestAddFolderFlow(t *testing.T) {
-	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "c", NoMount: true})
+	sd := testdir.New(t)
+	projects := filepath.Join(sd, "Projects")
+	if err := os.Mkdir(projects, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "c", NoMount: true, MountRoot: func(string) string { return sd }})
 	if err != nil {
 		t.Fatal(err)
 	}
-	sd := testdir.New(t)
 	device.SetDrivesHook(func() []device.Drive { return []device.Drive{{Path: sd, Label: "MPC ONE SD", FS: "exfat"}} })
 	defer device.SetDrivesHook(nil)
 	u := New(a, "test")
@@ -95,9 +101,16 @@ func TestAddFolderFlow(t *testing.T) {
 			u.Pop()
 			tap(all, 0, card)
 		}
+		// the whole drive can only be a Backup Folder, so that's the only type shown, already chosen
 		tap(all, 0, bottomRight) // Use this folder
+		if w, ok := u.top().(*workModeScreen); !ok || w.local != sd || w.mode != vault.KindBackup || tap(all, -1, card) != 1 || tap(all, -1, bottomRight) != 1 {
+			t.Fatalf("the whole drive: %T %+v", u.top(), u.top())
+		}
+		u.Pop()
+		tap(all, 0, func(r image.Rectangle) bool { return r.Min.X == 28 && r.Dy() == 84 }) // Projects
+		tap(all, 0, bottomRight)
 		w, ok := u.top().(*workModeScreen)
-		if !ok || w.acct != want.ID || w.local != sd {
+		if !ok || w.acct != want.ID || w.local != projects {
 			t.Fatalf("on the MPC, %s ended on %T %+v", want.ID, u.top(), u.top())
 		}
 		// the account is shown, not asked again: the only choices are the two types
@@ -126,6 +139,41 @@ func TestAddFolderFlow(t *testing.T) {
 		u.renderLocked(all)
 		if u.top() == sc {
 			t.Fatalf("%T stays without its account", sc)
+		}
+	}
+}
+
+// A folder that already syncs can't be opened or chosen, and the screen says why.
+func TestSyncedFoldersArentOffered(t *testing.T) {
+	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "c", NoMount: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := New(a, "test")
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	s := &app.Snapshot{Accounts: []app.AccountView{{ID: "od", Label: "OneDrive", Provider: "onedrive", State: "ok"}}}
+	for _, cant := range []string{"", "This folder already syncs."} {
+		for _, sc := range []Screen{
+			&localBrowseScreen{acct: "od", path: "/sd", loadedFor: "/sd", loaded: true, cant: cant, folders: []app.LocalFolder{{Name: "Projects", Path: "/sd/Projects", Synced: true}, {Name: "Samples", Path: "/sd/Samples"}}},
+			&remoteBrowseScreen{acct: "od", path: "/Music", loadedFor: "/Music", cant: cant, folders: []app.RemoteFolder{{Name: "Loops", Path: "/Music/Loops", Synced: true}, {Name: "Stems", Path: "/Music/Stems"}}},
+		} {
+			u.Home()
+			u.Push(sc)
+			u.renderLocked(s)
+			rows, buttons := 0, 0
+			for _, h := range u.hits {
+				switch {
+				case h.action == nil:
+				case h.r.Min.X == 28 && h.r.Dy() == 84:
+					rows++
+				case h.r.Max.X == u.w-28 && h.r.Dy() == 72:
+					buttons++
+				}
+			}
+			if want := map[bool]int{true: 1, false: 0}[cant == ""]; rows != 1 || buttons != want {
+				t.Errorf("%T, %q: %d rows and %d buttons can be tapped; want 1 and %d", sc, cant, rows, buttons, want)
+			}
 		}
 	}
 }

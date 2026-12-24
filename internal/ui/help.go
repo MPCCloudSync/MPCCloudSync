@@ -163,20 +163,20 @@ func (d *driveScreen) Help() []helpTopic {
 
 func (r *remoteBrowseScreen) Help() []helpTopic {
 	return []helpTopic{
-		{"Choosing a folder", "Tap a folder to open it, then tap Add to Browser. Add only the folders you use. Every file is listed on the MPC, but a file downloads only when you open it."},
+		{"Choosing a folder", "Tap a folder to open it, then tap Add to Browser. Add only the folders you use. Every file is listed on the MPC, but a file downloads only when you open it. It's always a Cloud Sync Folder: changes sync both ways, including files you delete. Folders that already sync are marked, and can't be chosen again."},
 	}
 }
 
 func (l *localBrowseScreen) Help() []helpTopic {
 	return []helpTopic{
-		{"Choosing an MPC folder", "Open an SD card or USB drive and choose a folder, such as Projects or Samples. Folders on the MPC's internal drive aren't supported. Folders that already sync are marked."},
+		{"Choosing an MPC folder", "Open an SD card or USB drive and choose a folder, such as Projects or Samples. Then tap Use this folder. Folders on the MPC's internal drive aren't supported. Folders that already sync are marked, and can't be chosen again. A whole drive can only be a Backup Folder."},
 	}
 }
 
 func (w *workModeScreen) Help() []helpTopic {
 	return []helpTopic{
 		{"Sync to", "The account you chose for this folder. To use another one, go back and choose it first."},
-		{"Cloud Sync Folder", "Syncs both ways, including files you delete. Changes on the MPC go to the cloud, and changes in the cloud come to the MPC. Files you haven't opened for a while are removed from the MPC after they're safely in the cloud. They download when you open them. The folder remains in the same place in the Browser."},
+		{"Cloud Sync Folder", "Syncs both ways, including files you delete. Changes on the MPC go to the cloud, and changes in the cloud come to the MPC. With Google Drive, files you add from a computer don't come to the MPC, because of a Google limit. Files you haven't opened for a while are removed from the MPC after they're safely in the cloud. They download when you open them. The folder remains in the same place in the Browser."},
 		{"Backup Folder", "Copies one way. Each change on the MPC is copied to the cloud. Nothing on the MPC is removed, and changes made in the cloud don't come back to it. A file you delete on the MPC remains in the cloud, unless you turn on Delete from the cloud too."},
 		{"Where it's stored", "In the cloud, the folder is in MPCCloudSync › this MPC's name › the folder's name. In OneDrive, that's inside Documents. Each MPC has its own folder, so files from different MPCs never mix."},
 	}

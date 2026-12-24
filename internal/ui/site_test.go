@@ -60,12 +60,12 @@ func TestSitePictures(t *testing.T) {
 	one.Accounts, one.Roots = []app.AccountView{accts[0]}, nil
 	one.Accounts[0].Folders = 0
 	var onSD []app.LocalFolder
-	for _, n := range []string{"Drum Kits", "Projects", "Recordings", "Samples"} {
-		onSD = append(onSD, app.LocalFolder{Name: n, Path: "/media/MPC SD/" + n})
+	for _, n := range []string{"Afterglow_[ProjectData]", "Night Drive_[ProjectData]", "Old Idea_[ProjectData]"} {
+		onSD = append(onSD, app.LocalFolder{Name: n, Path: "/media/MPC SD/Projects/" + n})
 	}
 	var inCloud []app.RemoteFolder
-	for _, n := range []string{"Field Recordings", "Sample Library", "Stems"} {
-		inCloud = append(inCloud, app.RemoteFolder{Name: n, Path: "/Music/" + n})
+	for _, n := range []string{"Bass", "Drums", "Keys", "Vocals"} {
+		inCloud = append(inCloud, app.RemoteFolder{Name: n, Path: "/Music/Sample Library/" + n})
 	}
 	plan := []app.UninstallFolder{
 		{ID: "p", Label: "Projects", Kind: string(vault.KindCloudBacked), Drive: "MPC SD", LocalFiles: 1482, LocalBytes: 9.4e9, Free: 86e9},
@@ -89,9 +89,9 @@ func TestSitePictures(t *testing.T) {
 		{"mode", &workModeScreen{local: "/media/MPC SD/Projects", acct: "od", mode: vault.KindCloudBacked}, s}, {"settings", &settingsScreen{}, s},
 		{"welcome", nil, &first}, {"signin-google", &signInScreen{provider: "gdrive", started: true}, &google},
 		{"accounts", &accountPickScreen{}, s}, {"add", &addFolderScreen{acct: "od"}, &one}, {"add-google", &addFolderScreen{acct: "gd"}, &google},
-		{"pick-mpc", &localBrowseScreen{path: "/media/MPC SD", loadedFor: "/media/MPC SD", loaded: true, folders: onSD}, s},
-		{"pick-cloud", &remoteBrowseScreen{acct: "od", label: "OneDrive", path: "/Music", loadedFor: "/Music", folders: inCloud}, s},
-		{"mode-google", &workModeScreen{local: "/media/MPC SD/Projects", acct: "gd", mode: vault.KindBackup}, &google},
+		{"pick-mpc", &localBrowseScreen{path: "/media/MPC SD/Projects", loadedFor: "/media/MPC SD/Projects", loaded: true, folders: onSD}, s},
+		{"pick-cloud", &remoteBrowseScreen{acct: "od", label: "OneDrive", path: "/Music/Sample Library", loadedFor: "/Music/Sample Library", folders: inCloud, files: 12}, s},
+		{"mode-google", &workModeScreen{local: "/media/MPC SD/Projects", acct: "gd", mode: vault.KindCloudBacked}, &google},
 		{"uninstall", &uninstallScreen{measured: true, plan: plan, download: map[string]bool{}}, s}, {"uninstall-unsynced", &unsyncedScreen{}, &unsynced},
 	} {
 		u.mu.Lock()

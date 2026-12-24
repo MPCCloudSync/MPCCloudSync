@@ -99,6 +99,13 @@ func TestStress(t *testing.T) {
 	s := app.Snapshot{Accounts: accts, Roots: roots, Activity: acts, DeviceName: "MPC Live III Studio B Main Unit", FreeUpDays: 3650, ClientIDSet: true,
 		Update: &app.UpdateView{On: true, Current: "1.2.18", Newer: "1.10.100", CanUpdate: true, Message: strings.Repeat("A long message about what's new. ", 6), CheckErr: "Couldn't reach mpccloudsync.com. Check that the MPC is connected to the internet."},
 		SignIn: &app.SignInView{Code: "ABCD-EFGH-IJKL", URL: "https://www.microsoft.com/link/devicelogin", Provider: "onedrive", State: "error", Err: "Microsoft didn't allow the sign in. Details: " + strings.Repeat("AADSTS50020 ", 12), ExpiresIn: 14 * time.Minute}}
+	var onMPC []app.LocalFolder
+	var inCloud []app.RemoteFolder
+	for i := 0; i < 60; i++ {
+		n := long + " " + long + " " + strconv.Itoa(i)
+		onMPC = append(onMPC, app.LocalFolder{Name: n, Path: "/media/SD/" + n, Synced: i%2 == 0})
+		inCloud = append(inCloud, app.RemoteFolder{Name: n, Path: "/" + n, Synced: i%2 == 0})
+	}
 	shots := []struct {
 		name string
 		sc   Screen
@@ -110,6 +117,10 @@ func TestStress(t *testing.T) {
 			Text: "Download failed. Open the file to try again. Details: HTTP 503 serviceNotAvailable: " + strings.Repeat("The service is temporarily unavailable. ", 5), Bytes: 4397096}, label: long}}, {"activity", &activityScreen{}}, {"settings", &settingsScreen{}},
 		{"workmode", &workModeScreen{local: "/media/SD/" + long, acct: "od-1"}}, {"signin", &signInScreen{provider: "onedrive", started: true}},
 		{"provider", &providerScreen{}}, {"workmode-chosen", &workModeScreen{local: "/media/SD/" + long, acct: r8.Account, mode: vault.KindCloudBacked}},
+		{"pick-synced", &localBrowseScreen{acct: "od-1", path: "/media/SD/" + long, loadedFor: "/media/SD/" + long, loaded: true, folders: onMPC, cant: long + " has a folder in it that already syncs. Choose another folder in it."}},
+		{"pick-cloud-synced", &remoteBrowseScreen{acct: "od-1", label: accts[0].Label, path: "/" + long, loadedFor: "/" + long, folders: inCloud, cant: "This folder is inside a folder that already syncs with the MPC."}},
+		{"pick-cloud", &remoteBrowseScreen{acct: "od-1", label: accts[0].Label, path: "/" + long, loadedFor: "/" + long, folders: inCloud, files: 1234567}},
+		{"workmode-drive", &workModeScreen{local: "/media/SD/" + long, acct: "od-1", mode: vault.KindBackup, cantSync: long + " can only be a Backup Folder. For a Cloud Sync Folder, choose a folder in it, such as Projects."}},
 		{"add", &addFolderScreen{acct: "od-1"}}, {"add-google", &addFolderScreen{acct: r8.Account}}, {"pick", &accountPickScreen{}},
 		{"stop-account", &stopScreen{account: "od-1", label: accts[0].Label}}, {"uninstall", &uninstallScreen{measured: true, plan: plan, download: map[string]bool{"r1": true}}}, {"waiting", &activityScreen{filter: "waiting"}}, {"unsynced", &unsyncedScreen{syncing: true}}, {"folder-ok", &folderScreen{id: "r7"}},
 		{"conflicts", &activityScreen{filter: "conflicts"}}, {"resolve", &resolveScreen{root: "r7", copy: confs[1].Copy}}, {"resolve-cloud", &resolveScreen{root: "r7", copy: confs[1].Copy, cloud: true}},
