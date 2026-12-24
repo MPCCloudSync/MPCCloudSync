@@ -61,7 +61,7 @@
   <li><b>Backup Folder</b> Copies one way. Each change on the MPC is copied to the cloud. Nothing on the MPC is removed, and changes made in the cloud don't come back to it. If a file was changed in the cloud, that version is kept, and the MPC's version is saved beside it in the cloud with "MPC conflict" in its name. If you delete a file on the MPC, its copy remains in the cloud, unless you turn on <b>Delete from the cloud too</b>.</li>
 </ul>
 <div class="note"><b>For a safety copy, choose a Backup Folder.</b> In a Cloud Sync Folder, a file you delete by mistake is deleted in both places. If that happens, look in OneDrive's recycle bin or Google Drive's trash, which keep deleted files for a while.</div>
-<p>To add one, tap <b>+ Add folder</b>, or sign in to a new account. Cloud Sync asks where the files are now:</p>
+<p>To add one, tap <b>+ Add folder</b>, or sign in to a new account. If you have more than one account, choose the one to use. To sign in to a new one, tap <b>Add another account</b>. Cloud Sync then asks where the files are now:</p>
 <table>
   <tr><th>Your files are</th><th>Tap</th><th>Result</th></tr>
   <tr><td>On the MPC, such as Projects or Samples</td><td><b>A folder on the MPC</b></td><td>A Cloud Sync Folder or a Backup Folder, your choice, in OneDrive or Google Drive. The folder remains in the same place in the Browser, so projects still find their samples.</td></tr>
@@ -69,13 +69,13 @@
 </table>
 
 <h2 id="mpc-folders">A folder on the MPC</h2>
-<p>Choose a folder on an SD card or USB drive, such as Projects or Samples, and tap <b>Use this folder</b>. Then tap the account to sync it to, OneDrive or Google Drive, and the folder type: <b>Cloud Sync Folder</b> or <b>Backup Folder</b>. Tap <b>Start</b>. If a project from that folder is open on the MPC, close it before you do this.</p>
-<img loading="lazy" width="1280" height="800" class="shot" src="assets/shots/mode.png" alt="Choosing the account and the folder type">
+<p>Choose a folder on an SD card or USB drive, such as Projects or Samples, and tap <b>Use this folder</b>. Then choose the folder type, <b>Cloud Sync Folder</b> or <b>Backup Folder</b>, and tap <b>Start</b>. To use another account, go back and choose it first. If a project from that folder is open on the MPC, close it before you do this.</p>
+<img loading="lazy" width="1280" height="800" class="shot" src="assets/shots/mode.png" alt="Choosing the folder type">
 <p>In the cloud, each folder is in <i>MPCCloudSync › this MPC's name › the folder's name</i>, so files from different MPCs never mix. In OneDrive, that's inside your <i>Documents</i> folder, so on a Windows PC it appears in Documents. Folders on the MPC's internal drive aren't supported.</p>
 
 <h2 id="onedrive-folders">A folder in the cloud</h2>
 <p><b>A folder in the cloud</b> works with <img class="brand" src="assets/onedrive.png" alt="">OneDrive only. It adds a folder that's already in OneDrive to the MPC's Browser as a Cloud Sync Folder. On the MPC, it appears on your drive for cloud files, in <i>Cloud › the account's name › the folder's name</i>. Every file is listed right away with its name and size, and downloads the first time you open it. A large sample library uses no space until you open its files. Changes sync both ways.</p>
-<p>This isn't available with <img class="brand" src="assets/gdrive.png" alt="">Google Drive, so <b>A folder in the cloud</b> doesn't appear if you use only Google Drive. Google lets Cloud Sync see only the files that Cloud Sync creates. For the same reason, files that you add yourself to a synced folder in Google Drive don't come to the MPC. For pictures of each step, see <a href="setup.html#google-drive">Set up Google Drive</a>.</p>
+<p>This isn't available with <img class="brand" src="assets/gdrive.png" alt="">Google Drive, so <b>A folder in the cloud</b> doesn't appear if you use only Google Drive. Because of how app registrations work with Google, Cloud Sync sees only the files that it creates, which are the ones it syncs or backs up from the MPC. For the same reason, files that you add to a synced folder in Google Drive, such as from a computer, don't come down to the MPC. For pictures of each step, see <a href="setup.html#google-drive">Set up Google Drive</a>.</p>
 
 <h2 id="storage">Where the files are</h2>
 <p>When a folder on the MPC becomes a Cloud Sync Folder, its files move to a folder named <code>.mpccloudsync</code> on the same drive. Cloud Sync shows them in the folder's usual place, so nothing changes in the MPC's Browser and projects still find their samples.</p>

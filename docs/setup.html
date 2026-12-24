@@ -92,7 +92,7 @@
   <tr><td>Sync a folder that's already in the cloud</td><td>Yes</td><td>No</td></tr>
 </table>
 <div class="pics">
-  <figure><img loading="lazy" width="1280" height="800" class="shot" src="assets/shots/welcome.png" alt="Cloud Sync before you sign in, with the button Add an account"><figcaption>Tap <b>Add an account</b>. If you already have one, tap <b>Add account</b>.</figcaption></figure>
+  <figure><img loading="lazy" width="1280" height="800" class="shot" src="assets/shots/welcome.png" alt="Cloud Sync before you sign in, with the button Add an account"><figcaption>Tap <b>Add an account</b>.</figcaption></figure>
   <figure><img loading="lazy" width="1280" height="800" class="shot" src="assets/shots/provider.png" alt="Choosing OneDrive or Google Drive"><figcaption>Then tap OneDrive or Google Drive.</figcaption></figure>
 </div>
 
@@ -109,17 +109,18 @@
   <figure><img loading="lazy" width="1280" height="800" class="shot" src="assets/shots/pick-cloud.png" alt="Choosing a folder in OneDrive"><figcaption><b>A folder in the cloud</b> Choose a folder that's already in OneDrive, such as a sample library. Its files download when you open them.</figcaption></figure>
 </div></li>
   <li>For a folder on the MPC, choose the <a href="#folder-type">folder type</a>, and then tap <b>Start</b>.
-<img loading="lazy" width="1280" height="800" class="shot" src="assets/shots/mode.png" alt="Choosing the account and the folder type for a folder on the MPC"></li>
+<img loading="lazy" width="1280" height="800" class="shot" src="assets/shots/mode.png" alt="Choosing the folder type for a folder that goes to OneDrive"></li>
 </ol>
 <p>In OneDrive, your MPC folders are in <i>Documents › MPCCloudSync</i>.</p>
 
 <h3 id="google-drive"><img class="brand" src="assets/gdrive.png" alt="">Set up Google Drive</h3>
-<div class="note"><b>Google Drive starts from the MPC</b> Google lets Cloud Sync see only the files that Cloud Sync creates. <ul>
-  <li>You can sync or back up folders on your SD card or USB drive.</li>
-  <li>You can't add a folder that's already in Google Drive.</li>
-  <li>In a Cloud Sync Folder, changes to the files that came from the MPC sync both ways. Files that you add in Google Drive yourself don't come to the MPC.</li>
-</ul>
-If you need to start from the cloud, use OneDrive.</div>
+<div class="note"><b>Google Drive starts from the MPC</b>
+<p>Google Drive currently has some limits, because of how app registrations work with Google. OneDrive doesn't have these limits.</p>
+<ul>
+  <li>Google lets Cloud Sync see only the files that Cloud Sync creates, which are the ones it syncs or backs up from the MPC.</li>
+  <li>You can sync or back up folders on your SD card or USB drive to Google Drive.</li>
+  <li>You can't add a folder that's already in Google Drive. If you add files to a synced folder in Google Drive, such as from a computer, they don't come down to the MPC.</li>
+</ul></div>
 <ol class="steps">
   <li>On Cloud Sync's home screen, tap <b>Add an account</b>, and then tap <b>Google Drive</b>.</li>
   <li>Scan the QR code with your phone, sign in and approve access. You never enter your password on the MPC.
@@ -139,7 +140,11 @@ If you need to start from the cloud, use OneDrive.</div>
   <div class="card"><h3>Cloud Sync Folder</h3><p>Syncs both ways, including files you delete. Files you haven't opened for a while remain in the cloud only, which frees up space on the MPC.</p></div>
   <div class="card"><h3>Backup Folder</h3><p>Copies one way, from the MPC to the cloud. Every file remains on the MPC. Choose this for a safety copy.</p></div>
 </div>
-<p>To add another folder later, tap <b>+ Add folder</b> on Cloud Sync's home screen. If the cloud already has the folder, for example after you reinstall Cloud Sync, files that are the same aren't copied again. If a file is different, Cloud Sync keeps both versions. For more, see <a href="manual.html#folder-types">Folder types</a> and <a href="manual.html#conflicts">Conflicts</a> in the manual.</p>
+
+<h3 id="add-more">Add more folders or accounts</h3>
+<p>On Cloud Sync's home screen, tap <b>+ Add folder</b>. If you have more than one account, choose the one to use, or tap <b>Add another account</b>. The rest is the same as the first time.</p>
+<img loading="lazy" width="1280" height="800" class="shot" src="assets/shots/accounts.png" alt="Choosing the account for a new folder, with OneDrive, Google Drive and Add another account">
+<p>If the cloud already has the folder, for example after you reinstall Cloud Sync, files that are the same aren't copied again. If a file is different, Cloud Sync keeps both versions. For more, see <a href="manual.html#folder-types">Folder types</a> and <a href="manual.html#conflicts">Conflicts</a> in the manual.</p>
 
 <h2 id="update">Update MPC Cloud Sync</h2>
 <p>When a new version is available, Cloud Sync tells you on its home screen and in <b>Settings</b>. Tap <b>Update now</b>. Cloud Sync downloads the new version, checks it and installs it. Your settings, accounts and folders are kept.</p>
