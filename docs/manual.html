@@ -11,6 +11,7 @@
 <main>
 <h1>User manual</h1>
 <p class="lead">This manual describes each Cloud Sync screen. On the MPC, tap <b>?</b> in the top-right corner of any screen for the same help.</p>
+<p>To install, update or uninstall Cloud Sync, or restore your files, see <a href="setup.html">Install MPC Cloud Sync</a>.</p>
 <p><a href="#home">Home screen</a> · <a href="#accounts">Accounts</a> · <a href="#folder-types">Folder types</a> · <a href="#mpc-folders">A folder on the MPC</a> · <a href="#onedrive-folders">A folder in the cloud</a> · <a href="#storage">Where the files are</a> · <a href="#folder">Folder screen</a> · <a href="#cant-sync">Files that can't sync</a> · <a href="#settings">Settings</a> · <a href="#conflicts">Conflicts</a> · <a href="#trouble">Troubleshooting</a> · <a href="#rescue">If something goes wrong</a></p>
 
 <h2 id="home">Home screen</h2>
@@ -134,7 +135,7 @@
   <li><b>Drive for cloud files</b> The drive that keeps files you open from the cloud. A folder named Cloud appears on it in the Browser. It also keeps your sign-ins and the sync history, encrypted so that only this MPC can read them. While the drive is out, your accounts show <b>Drive not connected</b> and wait for it. You can change the drive only if you have no folders that started in the cloud.</li>
   <li><b>Free up after</b> The default for Cloud Sync Folders, which is 365 days on a new installation. Tap the number to enter any number of days. Each folder can have its own setting.</li>
   <li><b>Check for updates</b> On by default. After it starts, and then once a day, Cloud Sync checks this website for a newer version. When one is available, Cloud Sync tells you once after the MPC starts, and in <b>Settings</b>. It also sends an anonymous check-in, so this project can count how many MPCs use Cloud Sync: a random install number, the version and the chip type. When you uninstall Cloud Sync, a last check-in says that it's gone. For details, see the <a href="privacy.html">privacy policy</a>. Nothing about you or your files is sent. Turning this off stops all of it.</li>
-  <li><b>Update now</b> Downloads the new version, checks it against its SHA-256 checksum and installs it. Cloud Sync then restarts, and syncing continues. <b>Check now</b> looks for a new version right away. You can also <a href="setup.html">install</a> the new version over the old one.</li>
+  <li><b>Update now</b> Downloads the new version, checks it against its SHA-256 checksum and installs it. Cloud Sync then restarts, and syncing continues. <b>Check now</b> looks for a new version right away.</li>
   <li><b>Recent activity</b> The latest downloads, uploads, conflicts and problems in every folder, with the same filters as Sync history. Tap an entry to see all of it. The history keeps the latest 2,000 entries, and it remains after Cloud Sync restarts or updates.</li>
   <li><b>Uninstall Cloud Sync</b> Removes Cloud Sync from the MPC. Files on the MPC remain where they are, and nothing is deleted from the cloud. For the steps and what happens to each folder, see <a href="setup.html#remove">Uninstall MPC Cloud Sync</a>.</li>
 </ul>
@@ -161,7 +162,7 @@
 
 <h2 id="trouble">Troubleshooting</h2>
 <h3>Cloud Sync isn't in the menu</h3>
-<p>Cloud Sync needs MPC 3.11 or later, with <b>Enable Enhancements</b> and <b>Launchers</b> turned on in <b>Preferences</b> &gt; <b>Enhancements</b>. It's on the last page of the menu. On a USB drive or SD card, the Cloud Sync folder must be in a folder named <b>Launchers</b> at the top level of the drive.</p>
+<p>It's on the last page of the menu. If it isn't there, check that <b>Enable Enhancements</b> and <b>Launchers</b> are still on in <b>Preferences</b> &gt; <b>Enhancements</b>. If they are, <a href="setup.html">install Cloud Sync</a> again. Your accounts, folders and settings are kept.</p>
 <h3>A folder looks empty, or syncing stopped, after an MPC update</h3>
 <p>Your files aren't lost. Updating the MPC's software removes the part of Cloud Sync that starts syncing at power-on, and Cloud Sync Folders look empty until it's back. Press <b>Menu</b> and tap <b>Cloud Sync</b> once. Your accounts, folders and settings remain. For details, see <a href="#storage">Where the files are</a>.</p>
 <h3>A folder looks empty on a computer</h3>
@@ -187,10 +188,8 @@
 <p>Files that finished syncing are in the cloud. Files on the MPC are on your SD card or USB drive, even when their folder looks empty. Try these steps in order, and stop when your files are back.</p>
 <ol class="steps">
   <li><b>Repair Cloud Sync.</b> Restart the MPC, press <b>Menu</b>, go to the last page and tap <b>Cloud Sync</b>. Cloud Sync repairs itself, and your folders appear again.</li>
-  <li><b>Uninstall Cloud Sync.</b> In Cloud Sync, go to <b>Settings</b> and tap <b>Uninstall Cloud Sync</b>. Your files go back to their folders.</li>
-  <li><b>Use the restore command.</b> If Cloud Sync was deleted, or doesn't open or uninstall, connect all your SD cards and USB drives. In <b>Preferences</b> &gt; <b>Enhancements</b>, select <b>Developer Panel</b>. <a href="setup.html#command">Open the command line</a>, and enter this command.
-<pre><code>wget -qO- mpccloudsync.com/u | sh</code></pre>
-  Afterward, turn off <b>Developer Panel</b> again, which is good practice for security, and restart the MPC. The command first shows how many files it will move back, and their size. Then it stops Cloud Sync, moves the files on the MPC back to their original folders and removes Cloud Sync. It doesn't sync or download anything, so your files in the cloud remain as they are. For an example, see <a href="setup.html#rescue">Restore your files to their original folders</a>. It works even when Cloud Sync is damaged or already gone. If a folder already has a file with the same name, both are kept. Cloud Sync's copy is then in a folder named <i>Recovered by Cloud Sync</i>. The command can't always end Cloud Sync's access to your cloud account. To make sure, remove MPC Cloud Sync at <a href="https://account.microsoft.com/privacy/app-access">account.microsoft.com</a> or <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>.</li>
+  <li><b>Uninstall Cloud Sync.</b> In Cloud Sync, go to <b>Settings</b> and tap <b>Uninstall Cloud Sync</b>. Your files go back to their folders. For the steps, see <a href="setup.html#remove">Uninstall MPC Cloud Sync</a>.</li>
+  <li><b>Use the restore command.</b> If Cloud Sync was deleted, or doesn't open or uninstall, one command moves the files on the MPC back to their original folders. For the steps, see <a href="setup.html#rescue">Restore your files to their original folders</a>.</li>
 </ol>
 <h3>Copy the files by hand</h3>
 <p>You can also get your files with a computer:</p>

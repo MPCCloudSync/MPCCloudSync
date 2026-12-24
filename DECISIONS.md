@@ -190,6 +190,9 @@ remains readable. Open questions go at the end until they're settled.
   Google Drive's limits are said before its steps. Each set of steps is complete, so each starts with the enhancements it
   needs: **Launchers** for an SD card, **Launchers** and **Developer Panel** for the internet, and **Developer Panel** for
   the restore command. The last two turn off **Developer Panel** at the end, as good practice for security. (Dec 2026)
+- **The install page and the manual don't repeat each other.** Installing, updating, uninstalling and restoring files are
+  only on the install page. The manual is about using Cloud Sync, and links there. They stay two pages, because installed
+  versions link to `setup.html`, and the way to install shouldn't be the start of a long manual. (Dec 2026)
 - **The download is the zip itself.** It's a step for the SD card, not a button at the top of the site, and it never leads to
   a page on GitHub. `mksite` takes the address from `latest.json`, so each release updates it, and a test checks it.
   (Dec 2026)
