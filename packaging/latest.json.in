@@ -1,6 +1,6 @@
 {
   "version": "@VERSION@",
-  "message": "Closing Cloud Sync at the wrong moment could leave it drawing its screens in the background, which used some of the MPC's processor. It now stops after 10 seconds.",
+  "message": "After you sign in to OneDrive or Google Drive, Add a folder now opens right away with the new account chosen.",
   "notices": [],
   "downloads": {
     "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v@VERSION@/MPCCloudSync-@VERSION@.zip", "sha256": "@SHA@"},

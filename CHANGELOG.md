@@ -2,6 +2,13 @@
 
 What changed in each version of MPC Cloud Sync, newest first. To install or update, see the [setup guide](https://mpccloudsync.com/setup.html).
 
+## 1.4.8
+
+Fewer steps from signing in to adding a folder.
+
+- After you sign in to OneDrive or Google Drive, **Add a folder** opens right away, with the new account already chosen. If you sign in again to an account that already has folders, you return to the screen you started from.
+- If you've signed in only to Google Drive, **A folder in the cloud** is now dimmed and says why: Google Drive lets Cloud Sync see only the files it creates, so a folder that's already there can't be added. You can add a OneDrive account from there.
+
 ## 1.4.7
 
 A small fix for how much of the MPC's processor Cloud Sync uses.
