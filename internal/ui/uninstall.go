@@ -120,25 +120,18 @@ func (us *uninstallScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.S
 	if over != "" { // what's chosen doesn't fit: nothing to do until it does
 		c.RoundRect(ub, 14, cPanel2)
 		c.TextCenter(ub, "Uninstall", 26, true, cFaint)
-	} else {
-		c.RoundRect(ub, 14, cBad)
-		c.TextCenter(ub, "Uninstall", 26, true, cWhite)
+		return
 	}
-	u.onTap(ub, func() {
-		if over != "" {
-			return
-		}
+	u.dangerButton(c, ub, "Uninstall", func() {
 		dl := map[string]bool{}
 		for k, v := range us.download {
 			dl[k] = v
 		}
-		text := "Every folder stops syncing. The files on the MPC remain where they are, and Cloud Sync is removed. Nothing is deleted from the cloud."
-		if total > 0 {
-			text = "First downloads " + formatBytes(total) + ". Then every folder stops syncing, and Cloud Sync is removed. Nothing is deleted from the cloud."
+		if unsynced(s) > 0 { // ask about the changes that haven't synced first
+			u.Push(&unsyncedScreen{download: dl, bytes: total})
+			return
 		}
-		u.Confirm("Uninstall Cloud Sync?", text, "Uninstall", true, func() {
-			u.Do(func() error { return u.App.Uninstall(dl) }, "")
-		})
+		u.confirmUninstall(dl, total, 0)
 	})
 }
 

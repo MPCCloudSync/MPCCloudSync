@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -105,7 +106,7 @@ func TestReleaseAll(t *testing.T) {
 	}
 	t.Logf("took %v:\n%s", time.Since(start), strings.Join(lines, "\n"))
 	a.ForgetPrivate() // the rest of an uninstall (mpccloudsyncd --restore): sign-ins and the history, sealed on the drive
-	if time.Since(start) > 75*time.Second {
+	if time.Since(start) > 30*time.Second {
 		t.Fatal("waited too long offline")
 	}
 	n := 0
@@ -162,6 +163,102 @@ func TestReleaseAll(t *testing.T) {
 	}
 	if len(a.cfg.Roots) != 0 {
 		t.Fatalf("folders left in the settings: %d", len(a.cfg.Roots))
+	}
+}
+
+// Putting the files back (mpccloudsyncd --restore) changes nothing in the cloud, even when it's online and changes are
+// waiting: a file that was deleted on the MPC remains in the cloud, and a new one remains on the MPC. The same start
+// without Releasing sends the delete, which shows that there was something to hold back.
+func TestReleasingChangesNothingInTheCloud(t *testing.T) {
+	if os.Geteuid() != 0 {
+		t.Skip("needs root for FUSE")
+	}
+	if _, err := os.Stat("/dev/fuse"); err != nil {
+		t.Skip("no FUSE")
+	}
+	for _, releasing := range []bool{true, false} {
+		fg := fakegraph.New()
+		fg.Start()
+		base := testdir.New(t)
+		drive, addin := filepath.Join(base, "drive"), filepath.Join(base, "addin")
+		proj := filepath.Join(drive, "Projects")
+		os.MkdirAll(proj, 0o755)
+		os.WriteFile(filepath.Join(proj, "Old.xpj"), []byte("old"), 0o644)
+		os.WriteFile(filepath.Join(proj, "Song.xpj"), []byte("song"), 0o644)
+		device.SetDrivesHook(func() []device.Drive { return []device.Drive{{Path: drive, Label: "SDCARD", FS: "exfat"}} })
+		a, cancel := newApp(t, fg, addin, drive)
+		if err := a.SetStorageDrive(drive); err != nil {
+			t.Fatal(err)
+		}
+		a.StartSignIn("onedrive")
+		waitFor(t, "sign-in", func() bool { s := a.Snapshot(); return s.SignIn != nil && s.SignIn.State == "done" })
+		acct := a.Snapshot().Accounts[0].ID
+		a.CancelSignIn()
+		if err := a.AddWorkingFolder(acct, proj, vault.KindCloudBacked); err != nil {
+			t.Fatal(err)
+		}
+		pending := func(a *App, n int) func() bool {
+			return func() bool {
+				r := a.Snapshot().Roots
+				return len(r) == 1 && r[0].Status.Pending == n && len(r[0].Status.Transfers) == 0
+			}
+		}
+		remote := "/Documents/MPCCloudSync/" + a.Snapshot().DeviceName + "/Projects/"
+		waitFor(t, "upload", func() bool { return fg.Exists(remote+"Song.xpj") && fg.Exists(remote+"Old.xpj") && pending(a, 0)() })
+		// two changes that wait: the folder is paused
+		if err := a.SetRootPaused(a.Snapshot().Roots[0].ID, true); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(filepath.Join(proj, "Old.xpj")); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(proj, "New.xpj"), []byte("new"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, "two changes waiting", pending(a, 2))
+		cancel()
+		a.Stop()
+		time.Sleep(300 * time.Millisecond)
+
+		// started again, not paused any more
+		b, err := New(Options{Dir: addin, ClientID: "test", Authority: fg.URL(), Graph: fg.URL() + "/v1.0", PollEvery: 100 * time.Millisecond,
+			Logf: t.Logf, StatsURL: "-", MountRoot: func(string) string { return drive }, Releasing: releasing})
+		if err != nil {
+			t.Fatal(err)
+		}
+		b.cfg.Roots[0].Paused = false
+		ctx, cancelB := context.WithCancel(context.Background())
+		if err := b.Start(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if !releasing {
+			waitFor(t, "the delete, when it does sync", func() bool { return !fg.Exists(remote + "Old.xpj") })
+		} else {
+			time.Sleep(time.Second)
+			lines, err := b.ReleaseAll()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !fg.Exists(remote+"Old.xpj") || !fg.Exists(remote+"Song.xpj") || fg.Exists(remote+"New.xpj") {
+				t.Fatalf("the cloud changed: %v", fg.List())
+			}
+			if len(lines) != 1 || !strings.Contains(lines[0], "1 file has changes that aren't in the cloud") {
+				t.Fatalf("it doesn't say what hasn't synced: %q", lines)
+			}
+			for name, want := range map[string]string{"Song.xpj": "song", "New.xpj": "new"} {
+				if got, err := os.ReadFile(filepath.Join(proj, name)); err != nil || string(got) != want {
+					t.Fatalf("%s: %q %v", name, got, err)
+				}
+			}
+			if strings.Contains(mountsText(), proj) {
+				t.Fatal("still mounted")
+			}
+		}
+		cancelB()
+		b.Stop()
+		time.Sleep(300 * time.Millisecond)
+		device.SetDrivesHook(nil)
+		fg.Close()
 	}
 }
 

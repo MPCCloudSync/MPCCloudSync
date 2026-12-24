@@ -212,7 +212,16 @@ func (us *uninstallScreen) Help() []helpTopic {
 	return []helpTopic{
 		{"What remains", "Every file on the MPC remains where it is. A Backup Folder remains as it is. A Cloud Sync Folder becomes a plain folder in the same place in the Browser. Cloud-only files remain in the cloud, and a note in the folder lists them. Nothing is deleted from OneDrive or Google Drive."},
 		{"Download", "Downloads a folder's cloud-only files before uninstalling, so every file is on the MPC. It's offered only when the files fit on the drive, with room to spare. Download all turns it on for every folder that fits."},
+		{"Changes that haven't synced", "If changes are waiting to sync, Cloud Sync asks whether to finish syncing first. The files are saved on the MPC and remain there either way."},
 		{"Uninstall", "Downloads what you chose, then removes Cloud Sync from the MPC. If a download fails, nothing is uninstalled. To use Cloud Sync again, install it again and add your folders."},
+	}
+}
+
+func (us *unsyncedScreen) Help() []helpTopic {
+	return []helpTopic{
+		{"The list", "The changes on the MPC that the cloud doesn't have yet, and why each one is waiting. Tap one to see all of it."},
+		{"Finish syncing", "Syncs the changes now, also in folders you paused. This needs internet. When everything has synced, tap Uninstall. Cloud Sync doesn't uninstall on its own."},
+		{"Uninstall now", "Uninstalls without syncing these changes. Changed and new files remain on the MPC, and the cloud keeps the versions it has. Files you deleted on the MPC remain in the cloud."},
 	}
 }
 

@@ -20,6 +20,8 @@ Fewer steps from signing in to adding a folder, and more reliable Backup Folders
 - **Check-in:** The anonymous install count is now called a check-in, because that's what it is: the MPC sends a random install number, the version and the chip type, and they're counted later. When you uninstall Cloud Sync, it sends a last check-in with `0` as the version, which says that this installation is gone. If **Check for updates** is off in **Settings**, nothing is sent. For details, see the [privacy policy](https://mpccloudsync.com/privacy.html).
 - **Check now** in **Settings** no longer waits for the check-in.
 - The privacy policy now says correctly how often check-ins are sent: after each time Cloud Sync starts, and then once a day. It said at most once a day.
+- When you uninstall Cloud Sync and some changes haven't synced yet, it now lists them and asks whether to finish syncing first. Your files are saved on the MPC either way. Before, it tried to sync them for up to a minute, and didn't always say what was left.
+- The command that restores your files now only moves them back to their folders. It no longer syncs anything first, so your files in the cloud remain as they are.
 - The command that restores your files, for when Cloud Sync was deleted or doesn't open, now shows how many files it will move back, and their size, before it changes anything.
 
 ## 1.4.7

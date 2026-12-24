@@ -72,6 +72,14 @@ func TestSitePictures(t *testing.T) {
 		{ID: "r", Label: "Recordings", Kind: string(vault.KindBackup), Drive: "MPC SD", LocalFiles: 264, LocalBytes: 5.8e9, Free: 86e9},
 		{ID: "l", Label: "Sample Library", Kind: string(vault.KindCloud), Drive: "MPC SD", LocalFiles: 318, LocalBytes: 2.1e9, CloudOnly: 12322, CloudBytes: 82.5e9, Free: 86e9},
 	}
+	// changes that haven't synced yet, when Uninstall is tapped
+	unsynced := *s
+	unsynced.Roots = append([]app.RootView(nil), s.Roots...)
+	unsynced.Roots[0].Status.Pending = 3
+	unsynced.Roots[0].Waiting = []vault.WaitingChange{
+		{Path: "Night Drive_[ProjectData]/Vocals.wav", Kind: "upload", Size: 31 << 20, Now: true, Done: 12 << 20, Total: 31 << 20, Why: "Uploading now."},
+		{Path: "Night Drive.xpj", Kind: "upload", Size: 84000, Why: "Waiting to upload."},
+		{Path: "Old Idea.xpj", Kind: "delete", Why: "Deleted on the MPC. Waiting to delete it in the cloud."}}
 	for _, p := range []struct {
 		name string
 		sc   Screen
@@ -84,7 +92,7 @@ func TestSitePictures(t *testing.T) {
 		{"pick-mpc", &localBrowseScreen{path: "/media/MPC SD", loadedFor: "/media/MPC SD", loaded: true, folders: onSD}, s},
 		{"pick-cloud", &remoteBrowseScreen{acct: "od", label: "OneDrive", path: "/Music", loadedFor: "/Music", folders: inCloud}, s},
 		{"mode-google", &workModeScreen{local: "/media/MPC SD/Projects", acct: "gd", mode: vault.KindBackup}, &google},
-		{"uninstall", &uninstallScreen{measured: true, plan: plan, download: map[string]bool{}}, s},
+		{"uninstall", &uninstallScreen{measured: true, plan: plan, download: map[string]bool{}}, s}, {"uninstall-unsynced", &unsyncedScreen{}, &unsynced},
 	} {
 		u.mu.Lock()
 		u.Home()

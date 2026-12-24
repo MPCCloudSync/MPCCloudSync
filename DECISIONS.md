@@ -94,9 +94,15 @@ remains readable. Open questions go at the end until they're settled.
 - **A check-in, and nothing else.** Cloud Sync sends a random install ID, its version and the processor type, after each
   start and then once a day. It's called a check-in, not an install count: the MPC sends no count, and the sheet does
   the counting by install ID, so more than one a day changes nothing. (Dec 2026)
+- **Uninstalling asks about changes that haven't synced, and restoring files never syncs.** Uninstall lists the waiting
+  changes, says that the files are saved on the MPC, and offers **Finish syncing** or **Uninstall now**. When the syncing
+  is done, it waits for a tap: it never uninstalls on its own. The restore command only moves files back to their
+  folders and changes nothing in the cloud (`Options.Releasing`). Before 1.4.8, both spent up to a minute on a last sync,
+  which could be too short, hid what was left, and could delete files in the cloud that were deleted on the MPC.
+  (Dec 2026)
 - **An uninstall checks in as version 0.** Without it, an install that's gone looks the same as one that's offline. It
   needs no change to the form, and the install's earlier rows say which version it was. It isn't sent if the update
-  check is off. An MPC that's offline, or a Cloud Sync that was deleted another way, can't say so. (Dec 2026)
+  check is off. An MPC that's offline can't say so, and neither can a Cloud Sync that was deleted while it wasn't running. (Dec 2026)
 - **The update check and the check-in are best effort, and nothing waits for them.** They run in the background,
   one request each with a time limit, with no retry until the next check, and hold no lock while they wait. The update
   check goes first. An uninstall gives its check-in 5 seconds at most, while it ends the sign-ins. (Dec 2026)

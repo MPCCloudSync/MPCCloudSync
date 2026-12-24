@@ -1008,6 +1008,51 @@ type waitingRow struct {
 	dest     string // the folder in the cloud, in full: account › folders
 }
 
+// waitingList draws waiting changes, each with why it's waiting. The list scrolls.
+func (u *UI) waitingList(c *Canvas, view image.Rectangle, st *listState, waiting []waitingRow) {
+	u.list(c, view, st, len(waiting), rowH, 10, func(cc *Canvas, i int, r image.Rectangle) {
+		wr := waiting[i]
+		w := wr.w
+		cc.RoundRect(r, 14, cPanel)
+		icol := cDim
+		if w.Now {
+			icol = cGood
+		} else if w.Held {
+			icol = cWarn
+		}
+		kindIcons(cc, r, wr.provider, func(x, y int) {
+			switch w.Kind {
+			case "folder":
+				cc.iconFolder(x, y, 30, icol)
+			case "delete":
+				cc.iconCross(x, y, 22, icol)
+			default:
+				cc.iconArrowUp(x, y, 28, icol)
+			}
+		})
+		why, wcol := w.Why, cDim
+		if w.Now {
+			wcol = cAccent
+		} else if w.Held {
+			wcol = cWarn
+		}
+		rowText(cc, r, filepath.Base(w.Path), why, wcol, "To "+withDirs(wr.dest, w.Path))
+		// the stats, as for the history: the size, and while it uploads how much is done
+		if w.Size > 0 {
+			cc.TextRight(image.Rect(r.Max.X-230, r.Min.Y+12, r.Max.X-52, r.Min.Y+48), formatBytes(w.Size), 20, true, cDim)
+		}
+		if w.Now && w.Total > 0 {
+			cc.TextRight(image.Rect(r.Max.X-230, r.Min.Y+48, r.Max.X-52, r.Min.Y+76),
+				fmt.Sprintf("%d%% · %s", w.Done*100/w.Total, formatBytes(w.Done)), 18, false, cFaint)
+			progressBar(cc, image.Rect(r.Max.X-200, r.Min.Y+84, r.Max.X-52, r.Min.Y+90), float64(w.Done)/float64(w.Total), cAccent)
+		}
+		cc.iconChevron(r.Max.X-28, r.Min.Y+r.Dy()/2, 22, false, cDim)
+		e := vault.Event{Kind: "waiting", Root: wr.root, Path: w.Path, Text: w.Why, Bytes: w.Size}
+		label, prov, dest := wr.label, wr.provider, wr.dest
+		u.onTap(r, func() { u.Push(&eventScreen{e: e, label: label, provider: prov, dest: dest}) })
+	})
+}
+
 func (a *activityScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapshot) {
 	labels, provs, dests := map[string]string{}, map[string]string{}, map[string]string{}
 	acctProv := map[string]string{}
@@ -1080,48 +1125,7 @@ func (a *activityScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sna
 			c.TextCenter(image.Rect(0, top+130, u.w, top+170), "Nothing is waiting. Everything is in the cloud.", 26, true, cText)
 			return
 		}
-		n := len(waiting)
-		u.list(c, view, &a.st, n, rowH, 10, func(cc *Canvas, i int, r image.Rectangle) {
-			wr := waiting[i]
-			w := wr.w
-			cc.RoundRect(r, 14, cPanel)
-			icol := cDim
-			if w.Now {
-				icol = cGood
-			} else if w.Held {
-				icol = cWarn
-			}
-			kindIcons(cc, r, wr.provider, func(x, y int) {
-				switch w.Kind {
-				case "folder":
-					cc.iconFolder(x, y, 30, icol)
-				case "delete":
-					cc.iconCross(x, y, 22, icol)
-				default:
-					cc.iconArrowUp(x, y, 28, icol)
-				}
-			})
-			why, wcol := w.Why, cDim
-			if w.Now {
-				wcol = cAccent
-			} else if w.Held {
-				wcol = cWarn
-			}
-			rowText(cc, r, filepath.Base(w.Path), why, wcol, "To "+withDirs(wr.dest, w.Path))
-			// the stats, as for the history: the size, and while it uploads how much is done
-			if w.Size > 0 {
-				cc.TextRight(image.Rect(r.Max.X-230, r.Min.Y+12, r.Max.X-52, r.Min.Y+48), formatBytes(w.Size), 20, true, cDim)
-			}
-			if w.Now && w.Total > 0 {
-				cc.TextRight(image.Rect(r.Max.X-230, r.Min.Y+48, r.Max.X-52, r.Min.Y+76),
-					fmt.Sprintf("%d%% · %s", w.Done*100/w.Total, formatBytes(w.Done)), 18, false, cFaint)
-				progressBar(cc, image.Rect(r.Max.X-200, r.Min.Y+84, r.Max.X-52, r.Min.Y+90), float64(w.Done)/float64(w.Total), cAccent)
-			}
-			cc.iconChevron(r.Max.X-28, r.Min.Y+r.Dy()/2, 22, false, cDim)
-			e := vault.Event{Kind: "waiting", Root: wr.root, Path: w.Path, Text: w.Why, Bytes: w.Size}
-			label, prov, dest := wr.label, wr.provider, wr.dest
-			u.onTap(r, func() { u.Push(&eventScreen{e: e, label: label, provider: prov, dest: dest}) })
-		})
+		u.waitingList(c, view, &a.st, waiting)
 		return
 	}
 
