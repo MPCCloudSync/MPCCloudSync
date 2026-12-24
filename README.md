@@ -13,7 +13,7 @@ You need MPC 3.11 or later, with **Preferences** > **Enhancements** > **Enable E
 For the steps with pictures, see [Install MPC Cloud Sync](https://mpccloudsync.com/setup.html). In short:
 
 - **From an SD card or USB drive** [Download the zip](https://mpccloudsync.com/setup.html#sd-card), unzip it, and copy the folder in it into a folder named `Launchers` at the top level of the drive. Put the drive in the MPC, press **Menu**, and tap **Cloud Sync**.
-- **From the internet** Turn on **Developer Panel** in **Preferences** > **Enhancements**. Then press **Menu** and tap **Developer**, or connect over SSH as `root`, and enter this command. It puts the Cloud Sync app in `MPC Documents/Launchers` on the internal drive and runs it once. Turn off **Developer Panel** afterward. That's good practice for security, and Cloud Sync doesn't need it after it's installed.
+- **From the internet on the MPC** Turn on **Developer Panel** in **Preferences** > **Enhancements**. Then press **Menu** and tap **Developer**, or connect over SSH as `root`, and enter this command. It puts the Cloud Sync app in `MPC Documents/Launchers` on the internal drive and runs it once. Turn off **Developer Panel** afterward. That's good practice for security, and Cloud Sync doesn't need it after it's installed.
 
   ```
   wget -qO- mpccloudsync.com/i | sh

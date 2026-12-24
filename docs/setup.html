@@ -14,7 +14,7 @@
 
 <div class="choices">
   <a class="choice" href="#sd-card"><b>From an SD card or USB drive</b><span>Copy a zip's folder to the card with your computer. The easiest way.</span></a>
-  <a class="choice" href="#internet"><b>From the internet</b><span>Enter one command on the MPC. You don't need a computer.</span></a>
+  <a class="choice" href="#internet"><b>From the internet on the MPC</b><span>Enter one command. You don't need a computer.</span></a>
 </div>
 <div class="choices">
   <a class="choice" href="#onedrive"><b><img class="brand" src="assets/onedrive.png" alt="">Set up OneDrive</b><span>Folders from the MPC, and folders already in OneDrive.</span></a>
@@ -34,8 +34,13 @@
 
 <h2 id="sd-card">Install from an SD card or USB drive</h2>
 <ol class="steps">
-  <li><b>Turn on enhancements.</b> On the MPC, go to <b>Preferences</b> &gt; <b>Enhancements</b>. Turn on <b>Enable Enhancements</b>, and accept the message about beta enhancements. Then make sure <b>Launchers</b> is selected. Cloud Sync doesn't need the others.
-<img loading="lazy" width="1280" height="800" class="shot" src="assets/shots/mpc-enhancements.png" alt="Preferences, Enhancements on the MPC, with Enable Enhancements and Launchers selected"></li>
+  <li><b>Turn on enhancements.</b> On the MPC, go to <b>Preferences</b> &gt; <b>Enhancements</b>, and select these two. Cloud Sync doesn't need the others.
+<ul>
+  <li><b>Enable Enhancements</b> When the message about beta enhancements appears, accept it.
+<img class="row" src="assets/shots/mpc-enable-enhancements.png" width="400" height="64" alt="Enable Enhancements, selected"></li>
+  <li><b>Launchers</b> This shows Cloud Sync in the MPC's menu.
+<img class="row" src="assets/shots/mpc-launchers.png" width="400" height="64" alt="Launchers, selected"></li>
+</ul></li>
   <li>On your computer, download MPC Cloud Sync.<br><a class="btn" href="https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.7/MPCCloudSync-1.4.7.zip">Download MPC Cloud Sync 1.4.7</a></li>
   <li>Unzip the file.</li>
   <li>At the top level of your SD card or USB drive, create a folder named <b>Launchers</b>. Copy the unzipped folder that has <i>launcher.json</i> in it into <b>Launchers</b>.
@@ -48,18 +53,20 @@
   <li>Save your project. Then press <b>Menu</b>, go to the last page and tap <b>Cloud Sync</b>. The first tap installs it.
 <img loading="lazy" width="1280" height="800" class="shot" src="assets/shots/mpc-menu.png" alt="Cloud Sync on the last page of the MPC's menu"></li>
 </ol>
-<p>When it's installed, Cloud Sync opens. For what it asks first, see <a href="#open">Open Cloud Sync</a>. Then connect your cloud storage.</p>
+<p>When it's installed, Cloud Sync opens. See <a href="#open">Open Cloud Sync</a>, and then connect your cloud storage.</p>
 
-<h2 id="internet">Install from the internet</h2>
+<h2 id="internet">Install from the internet on the MPC</h2>
 <p>You turn on enhancements, enter one command on the MPC, and turn off <b>Developer Panel</b> again.</p>
 <ol class="steps">
-  <li id="developer-mode"><b>Turn on enhancements.</b> On the MPC, go to <b>Preferences</b> &gt; <b>Enhancements</b>. Turn on <b>Enable Enhancements</b>, and accept the message about beta enhancements. Then select these two:
+  <li id="developer-mode"><b>Turn on enhancements.</b> On the MPC, go to <b>Preferences</b> &gt; <b>Enhancements</b>, and select these three. Cloud Sync doesn't need the others.
 <ul>
-  <li><b>Launchers</b> shows Cloud Sync in the MPC's menu. Leave it on.</li>
-  <li><b>Developer Panel</b> turns on the MPC's command line and SSH. You need it only for the installation.</li>
-</ul>
-<img loading="lazy" width="1280" height="800" class="shot" src="assets/shots/mpc-enhancements.png" alt="Preferences, Enhancements on the MPC, with Enable Enhancements and Launchers selected">
-<img loading="lazy" width="1280" height="800" class="shot" src="assets/shots/mpc-developer-panel.png" alt="Farther down the same list, with Developer Panel selected"></li>
+  <li><b>Enable Enhancements</b> When the message about beta enhancements appears, accept it.
+<img class="row" src="assets/shots/mpc-enable-enhancements.png" width="400" height="64" alt="Enable Enhancements, selected"></li>
+  <li><b>Launchers</b> This shows Cloud Sync in the MPC's menu.
+<img class="row" src="assets/shots/mpc-launchers.png" width="400" height="64" alt="Launchers, selected"></li>
+  <li><b>Developer Panel</b> This turns on the MPC's command line and SSH. You need it only for the installation.
+<img class="row" src="assets/shots/mpc-developer-panel.png" width="400" height="64" alt="Developer Panel, selected"></li>
+</ul></li>
   <li id="command"><b>Open the command line.</b> Press <b>Menu</b>, go to the second page and tap <b>Developer</b>. To show the on-screen keyboard, tap <b>Keyboard</b>.
 <img loading="lazy" width="1280" height="800" class="shot" src="assets/shots/mpc-developer.png" alt="Developer on the second page of the MPC's menu">
   <details><summary>Use a computer instead, with SSH</summary>
@@ -200,8 +207,9 @@ To use them, open them on a computer or phone, or copy them back to this folder.
 </ul>
 <ol class="steps">
   <li><b>Connect all your SD cards and USB drives</b> to the MPC.</li>
-  <li><b>Turn on Developer Panel.</b> On the MPC, go to <b>Preferences</b> &gt; <b>Enhancements</b>. Make sure <b>Enable Enhancements</b> is on, and select <b>Developer Panel</b>. You need it only for this command.</li>
-  <li><b>Open the command line.</b> Press <b>Menu</b>, go to the second page and tap <b>Developer</b>. To show the on-screen keyboard, tap <b>Keyboard</b>. For pictures, or to use a computer instead, see <a href="#command">Install from the internet</a>.</li>
+  <li><b>Turn on Developer Panel.</b> On the MPC, go to <b>Preferences</b> &gt; <b>Enhancements</b>. Make sure <b>Enable Enhancements</b> is on, and select <b>Developer Panel</b>. You need it only for this command.
+<img class="row" src="assets/shots/mpc-developer-panel.png" width="400" height="64" alt="Developer Panel, selected"></li>
+  <li><b>Open the command line.</b> Press <b>Menu</b>, go to the second page and tap <b>Developer</b>. To show the on-screen keyboard, tap <b>Keyboard</b>. For pictures, or to use a computer instead, see <a href="#command">Install from the internet on the MPC</a>.</li>
   <li><b>Enter this command.</b>
 <pre><code>wget -qO- mpccloudsync.com/u | sh</code></pre>
 For example, if Cloud Sync was deleted, the command shows:

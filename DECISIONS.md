@@ -181,7 +181,7 @@ remains readable. Open questions go at the end until they're settled.
 - **Donations go to the author's PayPal.Me link,** on the home page and at the bottom of each page. It's the one place on
   the website with a personal name. A donation doesn't buy support, features or a warranty. (Dec 2026)
 - **The website asks, then walks through.** The home page asks two questions: SD card or internet, and OneDrive or Google
-  Drive. Each answer goes to its own steps with pictures on the install page, which ends with uninstalling and restoring files.
+  Drive. The questions have no pictures. Each answer goes to its own steps with pictures on the install page, which ends with uninstalling and restoring files.
   Google Drive's limits are said before its steps. Each set of steps is complete, so each starts with the enhancements it
   needs: **Launchers** for an SD card, **Launchers** and **Developer Panel** for the internet, and **Developer Panel** for
   the restore command. The last two turn off **Developer Panel** at the end, as good practice for security. (Dec 2026)
@@ -189,7 +189,7 @@ remains readable. Open questions go at the end until they're settled.
   a page on GitHub. `mksite` takes the address from `latest.json`, so each release updates it, and a test checks it.
   (Dec 2026)
 - **Pictures of the MPC's own screens** (`mpc-*.png`) are taken on an MPC. They must show no addresses, serial numbers,
-  accounts or project names. The restore command's messages are text on the page, not a picture, because running it
+  accounts or project names. A setting is shown as just its name and check box, so it's clear which one is meant. The restore command's messages are text on the page, not a picture, because running it
   removes Cloud Sync, and text is easy to keep the same as the script. (Dec 2026)
 - **The top menu is Home, Install, User manual and GitHub.** The install page's address is still `setup.html`, because
   installed versions show it. Privacy and License and warranty are linked at the bottom of every
