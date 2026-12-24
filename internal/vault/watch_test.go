@@ -266,6 +266,20 @@ func TestWatchReplaced(t *testing.T) {
 	w.uploads["song.xpj"] = 0
 	w.mu.Unlock()
 	p := w.opens("song.new", ">>")
+	p.writes("newer")
+	p.closes()
+	if err := os.Rename(filepath.Join(w.dir, "song.new"), filepath.Join(w.dir, "song.xpj")); err != nil {
+		t.Fatal(err)
+	}
+	renamed := time.Now()
+	w.once("song.xpj", "song.xpj", "newer")
+	if d := time.Since(renamed); d > 5*watchQuiet+2*time.Second { // the worker's own round is every 30 seconds
+		t.Fatalf("uploaded %v after it was saved", d)
+	}
+	w.mu.Lock()
+	w.uploads["song.xpj"] = 0
+	w.mu.Unlock()
+	p = w.opens("song.new", ">>")
 	p.writes("new")
 	if err := os.Rename(filepath.Join(w.dir, "song.new"), filepath.Join(w.dir, "song.xpj")); err != nil {
 		t.Fatal(err)

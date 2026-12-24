@@ -301,6 +301,7 @@ func (r *Root) FreeUp(all bool) int64 {
 			e.Dirty = true
 			r.changedLocked(e, fi)
 			r.markDirty()
+			go r.Wake()
 			continue
 		}
 		if err := os.Remove(r.local(p)); err != nil && !os.IsNotExist(err) {

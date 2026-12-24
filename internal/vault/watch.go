@@ -319,6 +319,7 @@ func (r *Root) noteReplaced(p string) {
 	if e := r.ix.get(p); e != nil && !e.Dir {
 		r.wroteLocked(e)
 		r.touchedLocked(e)
+		go r.Wake() // so that the worker knows when the file is due
 	}
 }
 
