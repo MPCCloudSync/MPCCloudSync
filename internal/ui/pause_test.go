@@ -12,7 +12,7 @@ import (
 )
 
 // With MPC paused, a tap on the tile always asks about saving before anything else. Continue opens Cloud Sync, Go
-// back returns to MPC, and so does no answer. To see it: STRESS=/tmp/stress go test -run TestAskFirst ./internal/ui/
+// back returns to MPC, and so does no answer. To see it: the pictures file of the Tests run on GitHub (stress)
 func TestAskFirst(t *testing.T) {
 	u, s := fullscreenUI(t)
 	u.pageDir = testdir.New(t)

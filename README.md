@@ -95,15 +95,14 @@ This command makes `dist/MPCCloudSync-1.3.1.zip`. Its one folder is the Cloud Sy
 
 ## Tests
 
-```
-go test -race ./...                                          # Linux: includes real FUSE mounts (root, /dev/fuse)
-GOARCH=arm GOARM=7 go test -exec qemu-arm-static ./internal/...   # 32-bit ARM (Gen1, Force)
-GOARCH=arm64 go test -exec qemu-aarch64-static ./internal/...     # Gen2
-./build.sh && sh launcher/test.sh                            # the tile's install, repair and uninstall
-SHOTS=/tmp/shots go test -run TestScreens ./internal/ui/     # every screen as a PNG
-```
+Tests run on GitHub first, and then on an MPC. They don't run on a PC, because a PC has another file system, no FUSE and no inotify. The **Tests** workflow runs on each push that changes code. It runs every test as root, with real FUSE mounts, and saves two files with the run:
 
-All tests run offline. They cover:
+- `pictures` Every screen as a PNG, and the website's pictures.
+- `mpc-tests` The test programs for a first-generation MPC. To run one, copy the folder to the MPC's `/tmp`, go to the program's folder, such as `internal/vault`, and run `./test -test.v`.
+
+The tile's own test, `launcher/test.sh`, needs a finished build and runs on Linux.
+
+All tests use stand-ins for the clouds. They cover:
 
 - **Providers** Sign-in (pending, declined, no app ID), refresh after expiry, throttling retries, paging, uploads
   (small, sessions, If-Match, conflicts), ranged downloads, delta and resets, bad names.

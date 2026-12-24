@@ -16,7 +16,7 @@ import (
 )
 
 // The website's pictures, drawn by the app itself from made-up accounts and folders, so that they always match it.
-// To draw them again after a change to a screen: SITE=docs/assets go test -run TestSitePictures ./internal/ui/
+// To draw them again after a change to a screen: the pictures file of the Tests run on GitHub (site)
 func TestSitePictures(t *testing.T) {
 	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "c", NoMount: true})
 	if err != nil {

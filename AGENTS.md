@@ -28,6 +28,10 @@ When you add or change a screen:
 
 ## Check it
 
+**Never run tests on a PC.** They run on GitHub first, and then on an MPC (see DECISIONS.md). Push the branch, and the
+**Tests** workflow runs all of them. A run keeps two files for 14 days: `pictures`, which has every screen the tests
+drew, and `mpc-tests`, which has the test programs for an MPC.
+
 `TestStress` in `internal/ui/stress_test.go` draws every screen with seven accounts, seven folders, long names, and
 very large counts. It always runs, and it fails when anything tappable lands outside the screen, which is what a
 list that doesn't scroll does.
@@ -36,7 +40,7 @@ list that doesn't scroll does.
 - **Look at the pictures**, because the test can't see text that's cut off or overlapping:
 
   ```
-  STRESS=/tmp/stress GOFLAGS=-mod=vendor go test -run TestStress ./internal/ui/
+  gh run download <run ID> -n pictures -D <folder>
   ```
 
 ## Before a release

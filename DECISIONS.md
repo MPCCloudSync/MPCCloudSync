@@ -109,8 +109,8 @@ remains readable. Open questions go at the end until they're settled.
   side, and the actions along the bottom. Names and paths were cut off in a card half the screen wide. Each card says
   in plain words what it counts, because "Files" and "Cloud only" weren't clear to someone new. (Dec 2026)
 - **The website's pictures are drawn by the app** (`TestSitePictures`), from made-up accounts, so they match it. After a
-  change to a screen: `SITE=docs/assets go test -run TestSitePictures ./internal/ui/`. `go run ./cmd/mksite` builds the
-  pages. (Dec 2026)
+  change to a screen, copy the ones GitHub drew: the `site` folder in the `pictures` file of the **Tests** run.
+  `go run ./cmd/mksite` builds the pages. (Dec 2026)
 - **Say what can surprise people about their files:** deleting syncs both ways in a Cloud Sync Folder, and the folder
   looks empty when Cloud Sync isn't running, because its files are in `.mpccloudsync` on the drive. The website also
   says what was tested, and that Akai doesn't test or support launchers. (Dec 2026)
@@ -265,6 +265,11 @@ remains readable. Open questions go at the end until they're settled.
 - **Every release is tested on a real MPC with a written plan.** TESTPLAN.md lists the tests, for both clouds and both
   folder types, and keeps the results for each release. The automated tests use a stand-in for the clouds, which
   missed problems that the real Google Drive showed. (Dec 2026)
+- **Tests run on GitHub, then on an MPC, never on a PC.** Cloud Sync runs only on an MPC. A PC has another file system,
+  no FUSE and no inotify, so its results don't count, whether a test passes or fails. GitHub goes first, because it
+  can't disturb an MPC. It runs every test on each push that changes code (`.github/workflows/test.yml`), and saves the
+  test programs for an MPC, so nothing has to be compiled on a PC either. Tests that change the firewall, mount folders
+  inside MPC, or pause it run only on GitHub, and aren't in those programs. (Dec 2026)
 
 ## Open questions
 

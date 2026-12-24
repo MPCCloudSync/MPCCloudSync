@@ -18,7 +18,7 @@ import (
 // Every screen with the most and longest content it can get (seven accounts, seven folders, long names, paths,
 // errors and counts), drawn from a made-up snapshot. It always runs and fails when anything tappable lands outside
 // the screen, which is what a list that doesn't scroll or a row of cards that doesn't wrap does. To see the
-// pictures as well: STRESS=/tmp/stress go test -run TestStress ./internal/ui/
+// pictures as well: the pictures file of the Tests run on GitHub (stress)
 func TestStress(t *testing.T) {
 	out := os.Getenv("STRESS")
 	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "c", NoMount: true})

@@ -19,27 +19,7 @@ env:
 
 jobs:
   test:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache: false
-      - name: Vet
-        run: go vet ./...
-      - name: Test (as root, for FUSE)
-        shell: bash
-        run: |
-          sudo env "PATH=$PATH" go test -race -v ./... > test.log 2>&1 && code=0 || code=$?
-          grep -E '^(ok|FAIL|panic:)|^ *--- (FAIL|SKIP)|netclient_test.go' test.log || true
-          if [ "$code" != 0 ]; then echo "::group::Full test output"; cat test.log; echo "::endgroup::"; exit "$code"; fi
-          if grep -E 'needs? root|root only|no FUSE|no /dev/fuse|no iptables|iptables:' test.log; then
-            echo "::error::Tests that need root, FUSE or iptables were skipped"; exit 1
-          fi
+    uses: ./.github/workflows/test.yml
 
   build:
     needs: test
