@@ -364,13 +364,12 @@ func (si *signInScreen) Back(u *UI) bool {
 }
 
 // signedIn leaves the sign-in screen as soon as the account is signed in. A new account has no folders, so Add a folder
-// comes next, with the account chosen already. An account that has folders was signed in again: it goes back to the
-// screen the sign-in started from.
+// comes next, with the account named and chosen already. An account that has folders was signed in again: it goes back
+// to the screen the sign-in started from.
 func (u *UI) signedIn(s *app.Snapshot) {
 	v := *s.SignIn
 	u.App.CancelSignIn()
 	s.SignIn = nil
-	u.Toast("Signed in to " + providerName(v.Provider) + ".")
 	acct := ""
 	for _, a := range s.Accounts {
 		if a.Email == v.Who && a.Provider == v.Provider {
@@ -379,6 +378,7 @@ func (u *UI) signedIn(s *app.Snapshot) {
 	}
 	for _, r := range s.Roots {
 		if acct != "" && r.Account == acct {
+			u.Toast("Signed in to " + providerName(v.Provider) + ".")
 			u.Pop()
 			return
 		}
@@ -761,8 +761,12 @@ func (l *localBrowseScreen) Back(u *UI) bool {
 		return false
 	}
 	parent := filepath.Dir(l.path)
-	for _, d := range u.App.Drives() {
+	drives := u.App.Drives()
+	for _, d := range drives {
 		if l.path == d.Path {
+			if len(drives) == 1 { // the list of drives was skipped on the way in
+				return false
+			}
 			parent = ""
 		}
 	}
@@ -771,6 +775,11 @@ func (l *localBrowseScreen) Back(u *UI) bool {
 }
 
 func (l *localBrowseScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapshot) {
+	if l.path == "" && !l.loaded { // only one drive: straight to its folders
+		if d := u.App.Drives(); len(d) == 1 {
+			l.path = d[0].Path
+		}
+	}
 	if !l.loaded || l.loadedFor != l.path {
 		l.folders, l.err = nil, ""
 		fs, err := u.App.ListLocalFolders(l.path)

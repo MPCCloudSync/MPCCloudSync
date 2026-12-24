@@ -110,7 +110,7 @@ func TestStress(t *testing.T) {
 			Text: "Download failed. Open the file to try again. Details: HTTP 503 serviceNotAvailable: " + strings.Repeat("The service is temporarily unavailable. ", 5), Bytes: 4397096}, label: long}}, {"activity", &activityScreen{}}, {"settings", &settingsScreen{}},
 		{"workmode", &workModeScreen{local: "/media/SD/" + long, acct: "od-1", label: accts[0].Label}}, {"signin", &signInScreen{provider: "onedrive", started: true}},
 		{"provider", &providerScreen{}}, {"add-cloud", &cloudAccountScreen{}}, {"workmode-new", &workModeScreen{local: "/media/SD/" + long}},
-		{"add", &addFolderScreen{}}, {"pick", &accountPickScreen{title: "Sync " + long + " to", then: func(string, string) {}}},
+		{"add", &addFolderScreen{}}, {"add-new", &addFolderScreen{acct: "od-1"}}, {"pick", &accountPickScreen{title: "Sync " + long + " to", then: func(string, string) {}}},
 		{"stop-account", &stopScreen{account: "od-1", label: accts[0].Label}}, {"uninstall", &uninstallScreen{measured: true, plan: plan, download: map[string]bool{"r1": true}}}, {"waiting", &activityScreen{filter: "waiting"}}, {"folder-ok", &folderScreen{id: "r7"}},
 		{"conflicts", &activityScreen{filter: "conflicts"}}, {"resolve", &resolveScreen{root: "r7", copy: confs[1].Copy}}, {"resolve-cloud", &resolveScreen{root: "r7", copy: confs[1].Copy, cloud: true}},
 		{"resolve-busy", &resolveScreen{root: "r7", copy: confs[1].Copy, busy: true}}, {"resolved", &resolveScreen{root: "r7", copy: "gone"}}, {"resolve-all", &resolveAllScreen{}}, {"resolve-all-cloud", &resolveAllScreen{root: "r1", cloud: true}},

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"mpccloudsync.com/cloudsync/internal/app"
+	"mpccloudsync.com/cloudsync/internal/device"
 	"mpccloudsync.com/cloudsync/internal/testdir"
 	"mpccloudsync.com/cloudsync/internal/vault"
 )
@@ -96,5 +97,80 @@ func TestAfterSignIn(t *testing.T) {
 	u.startAddCloud(three, "gd-1")
 	if _, ok := u.top().(*cloudAccountScreen); !ok {
 		t.Fatalf("in the cloud, after signing in to Google Drive: %T", u.top())
+	}
+}
+
+// Add a folder, right after a sign-in, leads to the next account and back to itself: the back arrow in the folder list
+// returns to it. With one drive, the list of drives is skipped, in both directions.
+func TestAddFolderBack(t *testing.T) {
+	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "c", NoMount: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	one, two := testdir.New(t), testdir.New(t)
+	drives := []device.Drive{{Path: one, Label: "MPC ONE SD", FS: "exfat"}}
+	device.SetDrivesHook(func() []device.Drive { return drives })
+	defer device.SetDrivesHook(nil)
+	s := &app.Snapshot{ClientIDSet: true, Accounts: []app.AccountView{{ID: "gd-1", Label: "Google Drive", Email: "someone@contoso.com", Provider: "gdrive", State: "ok"}}}
+	u := New(a, "test")
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	back := func() {
+		t.Helper()
+		u.renderLocked(s)
+		for _, h := range u.hits {
+			if h.r == image.Rect(0, 0, 96, 76) {
+				h.action()
+				return
+			}
+		}
+		t.Fatal("no back arrow")
+	}
+
+	// another account, without going home first
+	add := &addFolderScreen{acct: "gd-1"}
+	u.Push(add)
+	u.renderLocked(s)
+	for _, h := range u.hits {
+		if h.action != nil && h.r.Dy() == 64 && h.r.Min.X > u.w/2 {
+			h.action()
+			break
+		}
+	}
+	if _, ok := u.top().(*providerScreen); !ok {
+		t.Fatalf("+ Add another account opened %T", u.top())
+	}
+	back()
+	if u.top() != Screen(add) {
+		t.Fatalf("back from Add an account: %T", u.top())
+	}
+
+	// one drive: its folders at once, and back to Add a folder
+	u.Push(&localBrowseScreen{acct: "gd-1"})
+	u.renderLocked(s)
+	if l := u.top().(*localBrowseScreen); l.path != one {
+		t.Fatalf("one drive: %q", l.path)
+	}
+	back()
+	if u.top() != Screen(add) {
+		t.Fatalf("back from the only drive: %T", u.top())
+	}
+
+	// two drives: the list first, and back to it
+	drives = append(drives, device.Drive{Path: two, Label: "USB", FS: "exfat"})
+	l := &localBrowseScreen{acct: "gd-1"}
+	u.Push(l)
+	u.renderLocked(s)
+	if l.path != "" {
+		t.Fatalf("two drives: %q", l.path)
+	}
+	l.path, l.loaded = two, false
+	back()
+	if u.top() != Screen(l) || l.path != "" {
+		t.Fatalf("back from one of two drives: %T %q", u.top(), l.path)
+	}
+	back()
+	if u.top() != Screen(add) {
+		t.Fatalf("back from the drives: %T", u.top())
 	}
 }
