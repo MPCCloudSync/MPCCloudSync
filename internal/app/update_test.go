@@ -100,9 +100,9 @@ func TestUpdateCheck(t *testing.T) {
 	}
 }
 
-// The install count posts a random ID (kept across restarts), the version and the CPU into the form's fields, once a
+// The check-in posts a random ID (kept across restarts), the version and the CPU into the form's fields, once a
 // day at most, and nothing while the update check is off.
-func TestInstallCount(t *testing.T) {
+func TestCheckIn(t *testing.T) {
 	var mu sync.Mutex
 	var got []url.Values
 	stats := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -131,7 +131,7 @@ func TestInstallCount(t *testing.T) {
 		return a
 	}
 	a := start()
-	waitFor(t, "first count", func() bool { return count() == 1 })
+	waitFor(t, "first check-in", func() bool { return count() == 1 })
 	mu.Lock()
 	q := got[0]
 	mu.Unlock()
@@ -143,11 +143,11 @@ func TestInstallCount(t *testing.T) {
 	a.updWake <- struct{}{}
 	time.Sleep(200 * time.Millisecond)
 	if count() != 1 {
-		t.Fatalf("counted %d times", count())
+		t.Fatalf("checked in %d times", count())
 	}
 	// a restart keeps the ID
 	b := start()
-	waitFor(t, "count after restart", func() bool { return count() == 2 })
+	waitFor(t, "check-in after restart", func() bool { return count() == 2 })
 	mu.Lock()
 	if got[1].Get("entry.1") != id {
 		t.Fatalf("new id after restart: %s vs %s", got[1].Get("entry.1"), id)
@@ -158,13 +158,13 @@ func TestInstallCount(t *testing.T) {
 	start()
 	time.Sleep(200 * time.Millisecond)
 	if count() != 2 {
-		t.Fatal("counted while off")
+		t.Fatal("checked in while off")
 	}
 }
 
 // An uninstall says once that this install is gone, as version 0. Nothing is sent if the update check is off or the
-// install was never counted, and a count that doesn't answer can't hold up the uninstall.
-func TestUninstallCount(t *testing.T) {
+// install never checked in, and a form that doesn't answer can't hold up the uninstall.
+func TestCheckInUninstalled(t *testing.T) {
 	var mu sync.Mutex
 	var got []url.Values
 	stats := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -184,22 +184,22 @@ func TestUninstallCount(t *testing.T) {
 		off              bool
 		sent             int
 	}{
-		{"counted", stats.URL, id, false, 1},
-		{"never counted", stats.URL, "", false, 0},
+		{"checked in", stats.URL, id, false, 1},
+		{"never checked in", stats.URL, "", false, 0},
 		{"turned off", stats.URL, id, true, 0},
 		{"no answer", silent.URL, id, false, 0},
 	} {
-		a, err := New(Options{Dir: testdir.New(t), NoMount: true, Logf: t.Logf, Version: "1.2.0", UninstallCount: 300 * time.Millisecond,
+		a, err := New(Options{Dir: testdir.New(t), NoMount: true, Logf: t.Logf, Version: "1.2.0", UninstallCheckIn: 300 * time.Millisecond,
 			StatsURL: tc.server + "/formResponse?entry.1={id}&entry.2={v}&entry.3={a}"})
 		if err != nil {
 			t.Fatal(err)
 		}
 		a.cfg.InstallID, a.cfg.NoUpdateCheck = tc.id, tc.off
-		if tc.name == "counted" {
-			a.opt.UninstallCount = 0 // the real limit
+		if tc.name == "checked in" {
+			a.opt.UninstallCheckIn = 0 // the real limit
 		}
 		began := time.Now()
-		done := a.CountUninstall()
+		done := a.CheckInUninstalled()
 		if d := time.Since(began); d > 100*time.Millisecond {
 			t.Errorf("%s: the uninstall waited %v", tc.name, d)
 		}
@@ -219,8 +219,8 @@ func TestUninstallCount(t *testing.T) {
 	}
 }
 
-// The install count can't hold up the update check, even when it doesn't answer.
-func TestCountDoesNotHoldUpTheCheck(t *testing.T) {
+// The check-in can't hold up the update check, even when it doesn't answer.
+func TestCheckInDoesNotHoldUpTheUpdateCheck(t *testing.T) {
 	quiet := make(chan struct{})
 	silent := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-quiet }))
 	defer silent.Close()
@@ -233,7 +233,7 @@ func TestCountDoesNotHoldUpTheCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel() // ends the count that's waiting, before the server closes
+	defer cancel() // ends the check-in that's waiting, before the server closes
 	a.Start(ctx)
 	began := time.Now()
 	waitFor(t, "the update", func() bool { u := a.Snapshot().Update; return u != nil && u.Newer == "1.3.0" })

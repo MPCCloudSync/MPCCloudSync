@@ -18,7 +18,7 @@ import (
 // DefaultUpdateURL is where the newest version is published (docs/latest.json on the website).
 const DefaultUpdateURL = "https://mpccloudsync.com/latest.json"
 
-// DefaultStatsURL counts installs: the "MPC Cloud Sync installs" Google Form, owned by mpccloudsync@gmail.com, whose answers go to a Google Sheet.
+// DefaultStatsURL is where each install checks in, so that installs can be counted: the "MPC Cloud Sync installs" Google Form, owned by mpccloudsync@gmail.com, whose answers go to a Google Sheet.
 // It gets the random install ID, the version (uninstalledVersion at an uninstall) and the CPU, nothing else. {id}, {v} and {a} are filled in, and the
 // query is posted as the form's fields.
 var DefaultStatsURL = "https://docs.google.com/forms/d/e/1FAIpQLSdgMyURV5x3QWlooZk3m3ee8bCF1pE9N-PkEnyIn5LmsEt3KQ/formResponse" +
@@ -114,7 +114,7 @@ func (a *App) CheckUpdatesNow() {
 // checkUpdates runs for the life of the app: a first check soon after start, then once a day (sooner after a
 // failure, at once when the setting is turned back on).
 //
-// This and the install count are best effort, and nothing waits for them: they have their own goroutine, make one request
+// This and the check-in are best effort, and nothing waits for them: they have their own goroutine, make one request
 // each with a time limit, don't try again until the next check, and never hold a.mu while they wait for the network.
 func (a *App) checkUpdates(ctx context.Context) {
 	url := a.opt.UpdateURL
@@ -147,7 +147,7 @@ func (a *App) checkUpdates(ctx context.Context) {
 		a.mu.Unlock()
 		a.notify()
 		if !off { // not when checks are off and someone tapped Check now. After the check, so it can't hold that up
-			a.countInstall(ctx)
+			a.checkIn(ctx)
 		}
 		if err != nil {
 			a.logf("update check: %v", err)
@@ -221,13 +221,13 @@ func parts(v string) []int {
 	return out
 }
 
-// uninstalledVersion is what the install count gets as the version when Cloud Sync is uninstalled: this install is gone.
+// uninstalledVersion is the version in the check-in when Cloud Sync is uninstalled: this install is gone.
 // The install's earlier rows say which version it was.
 const uninstalledVersion = "0"
 
-// countInstall sends this install's random ID, version and CPU, at most once a day and only while the update check
+// checkIn sends this install's random ID, version and CPU: after each start, then once a day, only while the update check
 // is on. Best effort: a failure is logged and tried again at the next check.
-func (a *App) countInstall(ctx context.Context) {
+func (a *App) checkIn(ctx context.Context) {
 	if a.opt.StatsURL == "-" {
 		return
 	}
@@ -251,8 +251,8 @@ func (a *App) countInstall(ctx context.Context) {
 	a.mu.Unlock()
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	if err := a.sendCount(ctx, id, a.opt.Version); err != nil {
-		a.logf("install count: %v", err)
+	if err := a.sendCheckIn(ctx, id, a.opt.Version); err != nil {
+		a.logf("check-in: %v", err)
 		return
 	}
 	a.mu.Lock()
@@ -260,11 +260,11 @@ func (a *App) countInstall(ctx context.Context) {
 	a.mu.Unlock()
 }
 
-// CountUninstall tells the install count that this install is gone, at the end of an uninstall. It sends nothing if the
-// update check is off, or if this install was never counted. It tries once, in the background, for a few seconds at
+// CheckInUninstalled says that this install is gone, at the end of an uninstall. It sends nothing if the
+// update check is off, or if this install never checked in. It tries once, in the background, for a few seconds at
 // most, and the uninstall goes on whatever happens. The channel closes when it's done, so that the program doesn't end
 // before the request is sent.
-func (a *App) CountUninstall() <-chan struct{} {
+func (a *App) CheckInUninstalled() <-chan struct{} {
 	done := make(chan struct{})
 	a.mu.Lock()
 	id, off := a.cfg.InstallID, a.cfg.NoUpdateCheck
@@ -273,7 +273,7 @@ func (a *App) CountUninstall() <-chan struct{} {
 		close(done)
 		return done
 	}
-	limit := a.opt.UninstallCount
+	limit := a.opt.UninstallCheckIn
 	if limit == 0 {
 		limit = 5 * time.Second
 	}
@@ -281,15 +281,15 @@ func (a *App) CountUninstall() <-chan struct{} {
 		defer close(done)
 		ctx, cancel := context.WithTimeout(context.Background(), limit)
 		defer cancel()
-		if err := a.sendCount(ctx, id, uninstalledVersion); err != nil {
-			a.logf("uninstall count: %v", err)
+		if err := a.sendCheckIn(ctx, id, uninstalledVersion); err != nil {
+			a.logf("check-in at uninstall: %v", err)
 		}
 	}()
 	return done
 }
 
-// sendCount posts one row to the install count.
-func (a *App) sendCount(ctx context.Context, id, version string) error {
+// sendCheckIn posts one row to the form.
+func (a *App) sendCheckIn(ctx context.Context, id, version string) error {
 	u := a.opt.StatsURL
 	if u == "" {
 		u = DefaultStatsURL

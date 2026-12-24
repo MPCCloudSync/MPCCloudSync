@@ -75,10 +75,10 @@ For Google's instructions, see [OAuth 2.0 for TV and limited-input device applic
 
 The device flow allows only `drive.file`, `drive.appdata` and the sign-in scopes. So with Google, MPC Cloud Sync works only with the files it creates: MPC folders, in `MPCCloudSync/<device>/` in the user's Drive. With `drive.file`, the app also can't read the My Drive folder itself, so MPC Cloud Sync refers to it as `root`.
 
-## Create the install-count form
+## Create the check-in form
 
-MPC Cloud Sync counts installs with a Google Form. Once a day, while the update check is on, each install posts three
-answers: its random install ID, its version, and its processor type, `arm` or `arm64`. An uninstall posts the same ID once more, with `0` as the version. Nothing else is sent. The
+MPC Cloud Sync counts installs with a Google Form. After each start, and then once a day, while the update check is on,
+each install checks in with three answers: its random install ID, its version, and its processor type, `arm` or `arm64`. An uninstall posts the same ID once more, with `0` as the version. Nothing else is sent. The
 answers go to a Google Sheet. Use the project's Google account, mpccloudsync@gmail.com, so the counts don't depend on
 anyone's personal account.
 
@@ -115,7 +115,7 @@ anyone's personal account.
    	"?entry.111={id}&entry.222={v}&entry.333={a}"
    ```
 
-   Update the comment above it, and the install-count entry in DECISIONS.md. The new address takes effect in the
+   Update the comment above it, and the check-in entry in DECISIONS.md. The new address takes effect in the
    next release.
 
 Installs that haven't updated keep posting to the old form. Keep the old form, and the account that owns it, until
@@ -123,8 +123,8 @@ most installs have updated, or accept that their counts stop.
 
 ### Read the counts
 
-Each install sends one row a day, so count install IDs, not rows. Version `0` means that the install was uninstalled.
-Only an install's newest row says how it is now, because someone can turn the count off, or go offline, at any time.
+Each install sends a row after each start and then once a day, so count install IDs, not rows. Version `0` means that the install was uninstalled.
+Only an install's newest row says how it is now, because someone can turn check-ins off, or go offline, at any time.
 Google names the tab with the answers **Form Responses 1** by default.
 
 1. Add a tab named **Latest**, and put this formula in its cell A2. It lists the newest row of each install:
