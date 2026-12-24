@@ -1,4 +1,4 @@
-# Runs every test: on each push that changes code, by hand, and before a release build (release.yml uses this file).
+# Runs every test: on each push that changes code or the website, by hand, and before a release build (release.yml uses this file).
 # It also saves test programs for an MPC, because tests run here first and then on a real MPC (DECISIONS.md), and the
 # pictures that the screen tests draw, so that you can look at them. It uses no secrets.
 name: Tests
@@ -6,7 +6,7 @@ name: Tests
 on:
   push:
     branches: ["**"]
-    paths: ["**.go", "go.mod", "go.sum", "vendor/**", "packaging/**", "launcher/**", ".github/workflows/test.yml"]
+    paths: ["**.go", "go.mod", "go.sum", "vendor/**", "packaging/**", "launcher/**", "docs/**", ".github/workflows/test.yml"]
   workflow_dispatch:
   workflow_call:
 
