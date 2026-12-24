@@ -182,8 +182,9 @@ remains readable. Open questions go at the end until they're settled.
   the website with a personal name. A donation doesn't buy support, features or a warranty. (Dec 2026)
 - **The website asks, then walks through.** The home page asks two questions: SD card or internet, and OneDrive or Google
   Drive. Each answer goes to its own steps with pictures on the install page, which ends with uninstalling and restoring files.
-  Google Drive's limits are said before its steps. Only the internet steps mention Developer Mode, which they turn on
-  at the start and off at the end. (Dec 2026)
+  Google Drive's limits are said before its steps. Each set of steps is complete, so each starts with the enhancements it
+  needs: **Launchers** for an SD card, **Launchers** and **Developer Panel** for the internet, and **Developer Panel** for
+  the restore command. The last two turn off **Developer Panel** at the end, as good practice for security. (Dec 2026)
 - **The download is the zip itself.** It's a step for the SD card, not a button at the top of the site, and it never leads to
   a page on GitHub. `mksite` takes the address from `latest.json`, so each release updates it, and a test checks it.
   (Dec 2026)
