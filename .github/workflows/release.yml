@@ -90,3 +90,6 @@ jobs:
             docs/i
             docs/u
             docs/latest.json
+            docs/*.html
+            docs/sitemap.xml
+            docs/robots.txt

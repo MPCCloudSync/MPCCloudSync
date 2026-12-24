@@ -7,7 +7,7 @@ All MPC Cloud Sync text follows the [Microsoft Writing Style Guide](https://lear
 This sheet covers:
 
 - Everything shown on the MPC: screen titles, buttons, status, messages, toasts and the help (?) panels.
-- The website: home, setup, manual and privacy pages.
+- The website: home, install, manual and privacy pages.
 - GitHub: README, SETUP.md, release notes and commit-visible docs.
 - Messages printed by the installer and the command line.
 
@@ -34,7 +34,9 @@ Use one name for each thing, everywhere. The left column is the name to use.
 | Use | Meaning | Don't use |
 | --- | --- | --- |
 | MPC Cloud Sync | The product, on the website, GitHub and first mention in a document | MPCCloudSync (except in folder names and URLs), the add-on, the add-in |
-| app | What MPC Cloud Sync is: "a free app for Akai MPC standalone hardware", "the Cloud Sync app". Akai's word is *launcher*. Use it once in the setup guide, where people turn launchers on. | add-in, tile, launcher (elsewhere) |
+| app | What MPC Cloud Sync is: "a free app for Akai MPC standalone hardware", "the Cloud Sync app". Akai's word is *launcher*. Use it once on the install page, where people turn launchers on. | add-in, tile, launcher (elsewhere) |
+| install page | The website's page with the steps to install Cloud Sync, connect a cloud, uninstall and rescue, at `setup.html`. | setup guide (on the website) |
+| From an SD card or USB drive; From the internet | The two ways to install. | manual install, one-line install |
 | the cloud | OneDrive and Google Drive together. Name the service when it matters which one, and say so when something works with only one. | the Cloud; OneDrive or Google Drive (when both are meant) |
 | the MPC | The hardware and its software: "The MPC pauses while Cloud Sync is open". Write *the MPC software* only when the difference matters. | MPC (without *the*, except in names such as MPC 3.11) |
 | this project | The people behind MPC Cloud Sync, when it has to be said: "This project never receives your files". The MIT license keeps its own words. | the author, the authors, the developer |

@@ -87,5 +87,7 @@ cp launcher/rescue.sh docs/u
 # docs/latest.json, what Update now reads (edit packaging/latest.json.in for a message, or a notice for older
 # versions: {"text": "...", "before": "2.0.0"})
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@SHA@/$SHA/" packaging/latest.json.in > docs/latest.json
+# the website's pages: their download link is this zip
+go run ./cmd/mksite
 ls -la "$Z"
 echo "SHA-256 $SHA"

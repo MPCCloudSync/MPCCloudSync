@@ -162,7 +162,18 @@ remains readable. Open questions go at the end until they're settled.
   publishes releases and the donation link. Commits use the project's name and address. (Dec 2026)
 - **Donations go to the author's PayPal.Me link,** on the home page and at the bottom of each page. It's the one place on
   the website with a personal name. A donation doesn't buy support, features or a warranty. (Dec 2026)
-- **The top menu is Home, Setup, User manual and GitHub.** Privacy and License and warranty are linked at the bottom of every
+- **The website asks, then walks through.** The home page asks two questions: SD card or internet, and OneDrive or Google
+  Drive. Each answer goes to its own steps with pictures on the install page, which ends with uninstall and rescue.
+  Google Drive's limits are said before its steps. Only the internet steps mention Developer Mode, which they turn on
+  at the start and off at the end. (Dec 2026)
+- **The download is the zip itself.** It's a step for the SD card, not a button at the top of the site, and it never leads to
+  a page on GitHub. `mksite` takes the address from `latest.json`, so each release updates it, and a test checks it.
+  (Dec 2026)
+- **Pictures of the MPC's own screens** (`mpc-*.png`) are taken on an MPC. They must show no addresses, serial numbers,
+  accounts or project names. The one of the rescue command shows messages from a real rescue, shortened, because
+  running it again removes Cloud Sync. (Dec 2026)
+- **The top menu is Home, Install, User manual and GitHub.** The install page's address is still `setup.html`, because
+  installed versions show it. Privacy and License and warranty are linked at the bottom of every
   page. `privacy.html` keeps its address, because the Google and Microsoft sign-in pages link to it. (Dec 2026)
 - **Home: mpccloudsync.com and the MPCCloudSync GitHub org.** The website is GitHub Pages from `main` `/docs`. DNS is
   at Squarespace. (Dec 2026)

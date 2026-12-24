@@ -47,3 +47,20 @@ pre .copy:hover { filter: brightness(1.25); }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 pre code { white-space: inherit; }
 @media (max-width: 640px) { pre { padding-right: 14px; padding-top: 46px; } }
+/* A question's answers: each one is a link to its steps, with a picture of what it's like. */
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; margin: 14px 0; }
+.choice { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; padding-bottom: 14px; }
+.choice:hover, .choice:focus-visible { border-color: var(--accent); text-decoration: none; }
+.choice > img { width: 100%; height: auto; display: block; border-bottom: 1px solid var(--line); }
+.choice > b { color: var(--text); font-size: 19px; padding: 14px 18px 2px; }
+.choice > b::after { content: " →"; color: var(--accent); }
+.choice > span { color: #d6d8de; padding: 0 18px; }
+/* Two pictures beside each other, one below the other on a phone */
+.pics { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; }
+.pics figure { margin: 0; }
+.pics figcaption { color: #d6d8de; font-size: 15px; }
+li .pics figcaption b:first-child { display: block; }
+.tree { font: 15px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow-x: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 10px 0; }
+h3 img.brand { height: 1.1em; }
+[id] { scroll-margin-top: 16px; }

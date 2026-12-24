@@ -124,14 +124,14 @@ Afterward, install Cloud Sync again if the MPC is one you use.
 
 - CHANGELOG.md has the version, and says what changed for the person using it.
 - The message in `packaging/latest.json.in` describes this version. **Update now** shows it on every MPC.
-- The manual and the setup guide match the screens.
+- The manual and the install page match the screens.
 - The draft's zip has the same SHA-256 checksum as the one you tested.
 
 ## G. After you publish
 
 | Test | Steps | Expected |
 | --- | --- | --- |
-| G1. Public download | Download the zip from the release page. | Its checksum matches the draft you tested, and the one in `latest.json` on the website. |
+| G1. Public download | On mpccloudsync.com, go to **Install** and tap the download button. | The zip downloads right away, without a page on GitHub. Its checksum matches the draft you tested, and the one in `latest.json` on the website. |
 | G2. Website | Open mpccloudsync.com/i, /u and /latest.json. | They match the files in `docs/`, with the new version. |
 | G3. Update now | On an MPC with the previous release, go to **Settings** and tap **Check now**, and then **Update now**. | The new version installs. Accounts, folders and settings remain. |
 | G4. Install command | On the MPC, enter `wget -qO- mpccloudsync.com/i \| sh`. | It finishes without an error. Accounts, folders and settings remain. |

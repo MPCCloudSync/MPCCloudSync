@@ -2,7 +2,7 @@
 
 MPC Cloud Sync adds OneDrive and Google Drive to a standalone Akai MPC. Syncing runs in its own system service, which starts at power-on and keeps running while you use MPC. A **Cloud Sync** app in the mode menu installs the service, repairs it, and shows Cloud Sync's screens.
 
-**Website, setup guide and user manual: https://mpccloudsync.com** · [Download](https://github.com/MPCCloudSync/MPCCloudSync/releases/latest) · [Privacy policy](https://mpccloudsync.com/privacy.html)
+**Website and user manual: https://mpccloudsync.com** · [Install](https://mpccloudsync.com/setup.html) · [Privacy policy](https://mpccloudsync.com/privacy.html)
 
 ## Install
 
@@ -10,8 +10,10 @@ As a precaution, it's good practice to back up your SD card first. MPC Cloud Syn
 
 You need MPC 3.11 or later, with **Preferences** > **Enhancements** > **Enable Enhancements** turned on. That shows launchers, such as the Cloud Sync app, in the mode menu.
 
-- **From a USB drive or SD card** Unzip the release, and copy the folder in it into a folder named `Launchers` at the root of the drive. Put the drive in the MPC, press **Menu**, and tap **Cloud Sync**.
-- **Over SSH** Sign in as `root` and enter this command. It puts the Cloud Sync app in `MPC Documents/Launchers` on the internal drive and runs it once.
+For the steps with pictures, see [Install MPC Cloud Sync](https://mpccloudsync.com/setup.html). In short:
+
+- **From an SD card or USB drive** [Download the zip](https://mpccloudsync.com/setup.html#sd-card), unzip it, and copy the folder in it into a folder named `Launchers` at the top level of the drive. Put the drive in the MPC, press **Menu**, and tap **Cloud Sync**.
+- **From the internet** Turn on **Developer Panel** in **Preferences** > **Enhancements**. Then press **Menu** and tap **Developer**, or connect over SSH as `root`, and enter this command. It puts the Cloud Sync app in `MPC Documents/Launchers` on the internal drive and runs it once. Turn off **Developer Panel** afterward.
 
   ```
   wget -qO- mpccloudsync.com/i | sh
@@ -91,7 +93,7 @@ MPCCLOUDSYNC_GOOGLE_CLIENT_ID=<Google client id> MPCCLOUDSYNC_GOOGLE_CLIENT_SECR
 ./build.sh 1.3.1
 ```
 
-This command makes `dist/MPCCloudSync-1.3.1.zip`. Its one folder is the Cloud Sync tile for both builds of MPC: `armv7` for first-generation MPCs and the Force, and `aarch64` for second-generation MPCs, the MPC Live III and the MPC XL. It also writes `docs/get.sh`, the one-line installer with this zip's checksum, a copy at `docs/i`, the short address, and `docs/latest.json`. The build needs only Go. Go dependencies are vendored.
+This command makes `dist/MPCCloudSync-1.3.1.zip`. Its one folder is the Cloud Sync tile for both builds of MPC: `armv7` for first-generation MPCs and the Force, and `aarch64` for second-generation MPCs, the MPC Live III and the MPC XL. It also writes `docs/get.sh`, the one-line installer with this zip's checksum, a copy at `docs/i`, the short address, `docs/latest.json`, and the website's pages, whose download link is this zip. The build needs only Go. Go dependencies are vendored.
 
 ## Tests
 

@@ -1,8 +1,10 @@
-// Mksite builds the website (docs/*.html, sitemap.xml and robots.txt) from the page bodies in docs/src.
-// Run it from the repository's top folder: go run ./cmd/mksite
+// Mksite builds the website (docs/*.html, sitemap.xml and robots.txt) from the page bodies in docs/src, and from
+// docs/latest.json, which says what the newest public version is: the download link is that version's zip.
+// Run it from the repository's top folder: go run ./cmd/mksite. build.sh runs it for each release.
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"html"
 	"log"
@@ -17,9 +19,10 @@ const (
 	donate = "https://paypal.me/AndrewJoncas"
 )
 
-// pages are the ones in the menu at the top. The license and privacy pages are linked from the bottom of each page: Google
+// pages are the ones in the menu at the top. The install page keeps the address it had as the setup guide, because
+// installed versions show it. The license and privacy pages are linked from the bottom of each page: Google
 // needs the home page to link to the privacy policy, and its address is registered with Google and Microsoft.
-var pages = [][2]string{{"index.html", "Home"}, {"setup.html", "Setup"}, {"manual.html", "User manual"}}
+var pages = [][2]string{{"index.html", "Home"}, {"setup.html", "Install"}, {"manual.html", "User manual"}}
 
 // page is one page. root is what links and pictures start with: "" beside them, and "/" on the missing-page page,
 // which GitHub Pages shows at any address.
@@ -44,9 +47,9 @@ func page(name, title, desc, body, root string) string {
 <meta property="og:image:alt" content="MPC Cloud Sync: OneDrive and Google Drive on your Akai MPC"><meta name="twitter:card" content="summary_large_image">`
 	}
 	// every screenshot is 1280x800: saying so keeps the page from jumping as they load
-	body = strings.ReplaceAll(body, `<img class="shot" `, `<img class="shot" width="1280" height="800" `)
-	if name == "manual.html" {
-		body = strings.ReplaceAll(body, `<img class="shot" `, `<img class="shot" loading="lazy" `)
+	body = strings.ReplaceAll(body, `<img class="shot`, `<img width="1280" height="800" class="shot`)
+	if name == "manual.html" || name == "setup.html" {
+		body = strings.ReplaceAll(body, `<img width=`, `<img loading="lazy" width=`)
 	}
 	return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -63,27 +66,59 @@ func page(name, title, desc, body, root string) string {
 `
 }
 
-func write(name, s string) {
-	if err := os.WriteFile(filepath.Join("docs", name), []byte(s), 0o644); err != nil {
-		log.Fatal(err)
+// latest is the newest public version and its zip, from docs/latest.json.
+func latest(docs string) (version, zip string, err error) {
+	b, err := os.ReadFile(filepath.Join(docs, "latest.json"))
+	if err != nil {
+		return "", "", err
 	}
-	fmt.Println("wrote docs/" + name)
+	var l struct {
+		Version   string
+		Downloads map[string]struct{ URL string }
+	}
+	if err := json.Unmarshal(b, &l); err != nil {
+		return "", "", fmt.Errorf("latest.json: %w", err)
+	}
+	zip = l.Downloads["armv7"].URL
+	if l.Version == "" || !strings.HasSuffix(zip, "-"+l.Version+".zip") || l.Downloads["aarch64"].URL != zip {
+		return "", "", fmt.Errorf("latest.json: no zip of version %q for both kinds of MPC", l.Version)
+	}
+	return l.Version, zip, nil
 }
 
 func main() {
 	log.SetFlags(0)
-	bodies, _ := filepath.Glob("docs/src/*.body.html")
-	if len(bodies) == 0 {
-		log.Fatal("no pages in docs/src: run this from the repository's top folder")
+	files, err := build("docs")
+	if err != nil {
+		log.Fatal(err)
 	}
+	for name, s := range files {
+		if err := os.WriteFile(filepath.Join("docs", name), []byte(s), 0o644); err != nil {
+			log.Fatal(err)
+		}
+		fmt.Println("wrote docs/" + name)
+	}
+}
+
+// build makes every file of the website from the sources in the folder docs: name to content.
+func build(docs string) (map[string]string, error) {
+	version, zip, err := latest(docs)
+	if err != nil {
+		return nil, err
+	}
+	bodies, _ := filepath.Glob(filepath.Join(docs, "src", "*.body.html"))
+	if len(bodies) == 0 {
+		return nil, fmt.Errorf("no pages in %s/src: run this from the repository's top folder", docs)
+	}
+	out := map[string]string{}
 	for _, f := range bodies {
 		b, err := os.ReadFile(f)
 		if err != nil {
-			log.Fatal(err)
+			return nil, err
 		}
 		head, body, ok := strings.Cut(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n---\n")
 		if !ok {
-			log.Fatalf("%s: no --- after the title and description", f)
+			return nil, fmt.Errorf("%s: no --- after the title and description", f)
 		}
 		meta := map[string]string{}
 		for _, l := range strings.Split(strings.TrimSpace(head), "\n") {
@@ -94,13 +129,15 @@ func main() {
 		if name == "404.html" {
 			root = "/"
 		}
-		write(name, page(name, meta["title"], meta["description"], strings.NewReplacer("{REPO}", repo, "{DONATE}", donate).Replace(body), root))
+		fill := strings.NewReplacer("{REPO}", repo, "{DONATE}", donate, "{ZIP}", zip, "{VERSION}", version)
+		out[name] = page(name, meta["title"], meta["description"], fill.Replace(body), root)
 	}
 	var m strings.Builder
 	m.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n")
 	for _, p := range append(pages, [2]string{"license.html"}, [2]string{"privacy.html"}) {
 		m.WriteString("  <url><loc>" + site + strings.TrimSuffix(p[0], "index.html") + "</loc></url>\n")
 	}
-	write("sitemap.xml", m.String()+"</urlset>\n")
-	write("robots.txt", "User-agent: *\nAllow: /\nSitemap: "+site+"sitemap.xml\n")
+	out["sitemap.xml"] = m.String() + "</urlset>\n"
+	out["robots.txt"] = "User-agent: *\nAllow: /\nSitemap: " + site + "sitemap.xml\n"
+	return out, nil
 }
