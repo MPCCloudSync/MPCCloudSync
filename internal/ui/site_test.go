@@ -50,19 +50,48 @@ func TestSitePictures(t *testing.T) {
 		Storage: &device.Drive{Path: "/media/MPC SD", Label: "MPC SD", FS: "exfat", Free: 86e9, Total: 128e9},
 		Update:  &app.UpdateView{On: true, Current: "1.4.1", CheckedAt: time.Now()},
 		SignIn:  &app.SignInView{Code: "MPC4SYNC", URL: "https://www.microsoft.com/link", Provider: "onedrive", State: "waiting", ExpiresIn: 15 * time.Minute}}
+	// the steps of a first installation: before any account, and with only a Google account
+	first, google := *s, *s
+	first.Accounts, first.Roots = nil, nil
+	google.Accounts, google.Roots = []app.AccountView{accts[1]}, nil
+	google.Accounts[0].Folders = 0
+	google.SignIn = &app.SignInView{Code: "MPC-4SY-NCS", URL: "https://www.google.com/device", Provider: "gdrive", State: "waiting", ExpiresIn: 30 * time.Minute}
+	one := *s
+	one.Accounts, one.Roots = []app.AccountView{accts[0]}, nil
+	one.Accounts[0].Folders = 0
+	var onSD []app.LocalFolder
+	for _, n := range []string{"Drum Kits", "Projects", "Recordings", "Samples"} {
+		onSD = append(onSD, app.LocalFolder{Name: n, Path: "/media/MPC SD/" + n})
+	}
+	var inCloud []app.RemoteFolder
+	for _, n := range []string{"Field Recordings", "Sample Library", "Stems"} {
+		inCloud = append(inCloud, app.RemoteFolder{Name: n, Path: "/Music/" + n})
+	}
+	plan := []app.UninstallFolder{
+		{ID: "p", Label: "Projects", Kind: string(vault.KindCloudBacked), Drive: "MPC SD", LocalFiles: 1482, LocalBytes: 9.4e9, Free: 86e9},
+		{ID: "r", Label: "Recordings", Kind: string(vault.KindBackup), Drive: "MPC SD", LocalFiles: 264, LocalBytes: 5.8e9, Free: 86e9},
+		{ID: "l", Label: "Sample Library", Kind: string(vault.KindCloud), Drive: "MPC SD", LocalFiles: 318, LocalBytes: 2.1e9, CloudOnly: 12322, CloudBytes: 82.5e9, Free: 86e9},
+	}
 	for _, p := range []struct {
 		name string
 		sc   Screen
+		s    *app.Snapshot
 	}{
-		{"home", nil}, {"folder", &folderScreen{id: "l"}}, {"provider", &providerScreen{}}, {"signin", &signInScreen{provider: "onedrive", started: true}},
-		{"mode", &workModeScreen{local: "/media/MPC SD/Projects", acct: "od", label: "OneDrive", mode: vault.KindCloudBacked}}, {"settings", &settingsScreen{}},
+		{"home", nil, s}, {"folder", &folderScreen{id: "l"}, s}, {"provider", &providerScreen{}, s}, {"signin", &signInScreen{provider: "onedrive", started: true}, s},
+		{"mode", &workModeScreen{local: "/media/MPC SD/Projects", acct: "od", label: "OneDrive", mode: vault.KindCloudBacked}, s}, {"settings", &settingsScreen{}, s},
+		{"welcome", nil, &first}, {"signin-google", &signInScreen{provider: "gdrive", started: true}, &google},
+		{"add", &addFolderScreen{acct: "od"}, &one}, {"add-google", &addFolderScreen{acct: "gd"}, &google},
+		{"pick-mpc", &localBrowseScreen{path: "/media/MPC SD", loadedFor: "/media/MPC SD", loaded: true, folders: onSD}, s},
+		{"pick-cloud", &remoteBrowseScreen{acct: "od", label: "OneDrive", path: "/Music", loadedFor: "/Music", folders: inCloud}, s},
+		{"mode-google", &workModeScreen{local: "/media/MPC SD/Projects", acct: "gd", label: "Google Drive", mode: vault.KindBackup}, &google},
+		{"uninstall", &uninstallScreen{measured: true, plan: plan, download: map[string]bool{}}, s},
 	} {
 		u.mu.Lock()
 		u.Home()
 		if p.sc != nil {
 			u.Push(p.sc)
 		}
-		b := bytes.Clone(u.renderLocked(s))
+		b := bytes.Clone(u.renderLocked(p.s))
 		u.mu.Unlock()
 		save("shots/"+p.name+".png", b)
 	}
