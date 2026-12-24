@@ -11,8 +11,8 @@ import (
 )
 
 // + Add folder asks where the files are now. A folder on the MPC: with two accounts, none is picked for it, so Start
-// can't be tapped until an account is; with one, it's that one. A folder in the cloud: Google Drive accounts are shown
-// but can't be chosen.
+// can't be tapped until an account is; with one, it's that one. A folder in the cloud: only OneDrive
+// accounts are listed, and with one, it's that one. With only Google Drive, a folder in the cloud isn't offered.
 func TestAddFolderFlow(t *testing.T) {
 	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "c", NoMount: true})
 	if err != nil {
@@ -64,18 +64,40 @@ func TestAddFolderFlow(t *testing.T) {
 		t.Fatal("Start can be tapped before a folder type is chosen")
 	}
 
-	// in the cloud: the Google Drive account can't be chosen; the OneDrive one can
-	rows := 0
-	for _, h := range render(&cloudAccountScreen{}, &two) {
-		if h.action != nil && h.r.Min.X == 28 && h.r.Dy() == 100 {
-			rows++
+	// in the cloud: only OneDrive accounts are listed
+	rows := func(s *app.Snapshot) (n int) {
+		for _, h := range render(&cloudAccountScreen{}, s) {
+			if h.action != nil && h.r.Min.X == 28 && h.r.Dy() == 100 {
+				n++
+			}
 		}
-		if h.action != nil && h.r.Min.X == 28 && h.r.Dy() == 100 && h.r.Min.Y < 200 { // the first row, Google Drive
-			t.Fatal("the Google Drive account can be chosen for a folder in the cloud")
-		}
+		return
 	}
-	if rows != 1 {
-		t.Fatalf("%d accounts can be chosen; want only the OneDrive one", rows)
+	three := two
+	three.Accounts = append(three.Accounts[:2:2], app.AccountView{ID: "od-2", Label: "OneDrive", Provider: "onedrive"})
+	if rows(&two) != 1 || rows(&three) != 2 {
+		t.Fatalf("%d and %d accounts are listed; want the OneDrive ones, 1 and 2", rows(&two), rows(&three))
+	}
+	u.mu.Lock()
+	u.startAddCloud(two, "")
+	r, ok := u.top().(*remoteBrowseScreen)
+	u.mu.Unlock()
+	if !ok || r.acct != "od-1" {
+		t.Fatalf("in the cloud, with one OneDrive account: %T", u.top())
+	}
+
+	// + Add folder: both choices with a OneDrive account, only the MPC with Google Drive alone
+	cards := func(s *app.Snapshot) (n int) {
+		for _, h := range render(&addFolderScreen{}, s) {
+			if h.action != nil && h.r.Min.Y > 76 && h.r.Dy() > 200 {
+				n++
+			}
+		}
+		return
+	}
+	google := app.Snapshot{Accounts: two.Accounts[:1]}
+	if cards(&two) != 2 || cards(&google) != 1 {
+		t.Fatalf("+ Add folder offers %d and %d choices; want 2 and 1", cards(&two), cards(&google))
 	}
 }
 

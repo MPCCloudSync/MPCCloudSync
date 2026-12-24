@@ -12,8 +12,8 @@ import (
 	"mpccloudsync.com/cloudsync/internal/vault"
 )
 
-// After signing in to a new account, Add a folder opens with that account chosen, whichever cloud it is. With only
-// Google Drive, which shows Cloud Sync no folders it didn't create, a folder in the cloud leads to a OneDrive sign-in.
+// After signing in to a new account, Add a folder opens with that account chosen, whichever cloud it is. After
+// Google Drive, which shows Cloud Sync no folders it didn't create, only a folder on the MPC is offered.
 // Signing in again to an account that has folders goes back to where it started.
 func TestAfterSignIn(t *testing.T) {
 	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "c", NoMount: true})
@@ -24,7 +24,7 @@ func TestAfterSignIn(t *testing.T) {
 	od2 := app.AccountView{ID: "od-2", Label: "OneDrive 2", Email: "someone@outlook.com", Provider: "onedrive", State: "ok"}
 	gd := app.AccountView{ID: "gd-1", Label: "Google Drive", Email: "someone@contoso.com", Provider: "gdrive", State: "ok"} // the same address
 	folder := app.RootView{ID: "r1", Kind: string(vault.KindBackup), Label: "Projects", Account: "od-1"}
-	const inCloud, onMPC = 1, 0
+	const onMPC = 0
 
 	for _, tc := range []struct {
 		name     string
@@ -39,8 +39,8 @@ func TestAfterSignIn(t *testing.T) {
 			func(s Screen) bool { l, ok := s.(*localBrowseScreen); return ok && l.acct == "od-1" }},
 		{"google, on the MPC", []app.AccountView{od, gd}, []app.RootView{folder}, gd, nil, onMPC,
 			func(s Screen) bool { l, ok := s.(*localBrowseScreen); return ok && l.acct == "gd-1" }},
-		{"google only, in the cloud", []app.AccountView{gd}, nil, gd, nil, inCloud,
-			func(s Screen) bool { l, ok := s.(*signInScreen); return ok && l.provider == "onedrive" }},
+		{"google only", []app.AccountView{gd}, nil, gd, nil, onMPC,
+			func(s Screen) bool { l, ok := s.(*localBrowseScreen); return ok && l.acct == "gd-1" }},
 		{"again, with folders", []app.AccountView{od, gd}, []app.RootView{folder}, od, &accountScreen{id: "od-1"}, -1,
 			func(s Screen) bool { l, ok := s.(*accountScreen); return ok && l.id == "od-1" }},
 		{"again, without folders", []app.AccountView{od, od2}, []app.RootView{folder}, od2, &accountScreen{id: "od-2"}, onMPC,
@@ -69,12 +69,16 @@ func TestAfterSignIn(t *testing.T) {
 				}
 				var cards []hit
 				for _, h := range u.hits {
-					if h.action != nil && h.r.Dy() > 400 {
+					if h.action != nil && h.r.Min.Y > 76 && h.r.Dy() > 200 {
 						cards = append(cards, h)
 					}
 				}
-				if len(cards) != 2 || !cards[1].r.In(image.Rect(0, 0, u.w, u.h)) {
-					t.Fatalf("%d cards", len(cards))
+				want := 2
+				if tc.in.Provider == "gdrive" {
+					want = 1
+				}
+				if len(cards) != want || !cards[want-1].r.In(image.Rect(0, 0, u.w, u.h)) {
+					t.Fatalf("%d cards, want %d", len(cards), want)
 				}
 				cards[tc.card].action()
 			}

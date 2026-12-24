@@ -78,7 +78,9 @@ func (h *homeScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapsho
 		c.RoundRect(r, 16, cPanel)
 		yy := c.Paragraph(r.Min.X+32, r.Min.Y+56, rw-64, "Nothing synced yet.", 28, true, cText, 40)
 		yy = c.Paragraph(r.Min.X+32, yy+8, rw-64, "Tap + Add folder to sync a folder on your MPC, such as Projects or Samples, with OneDrive or Google Drive.", 22, false, cDim, 32)
-		c.Paragraph(r.Min.X+32, yy+12, rw-64, "You can also add a folder that's already in OneDrive, such as a sample library. Its files download the first time you open them.", 22, false, cDim, 32)
+		if len(oneDrives(s)) > 0 {
+			c.Paragraph(r.Min.X+32, yy+12, rw-64, "You can also add a folder that's already in OneDrive, such as a sample library. Its files download the first time you open them.", 22, false, cDim, 32)
+		}
 		return
 	}
 	provs := map[string]string{}
@@ -311,8 +313,9 @@ func (u *UI) startAddCloud(s app.Snapshot, acct string) {
 		u.Push(&driveScreen{})
 		return
 	}
-	for _, a := range s.Accounts {
-		if a.Provider != "gdrive" && (len(s.Accounts) == 1 || a.ID == acct) {
+	accts := oneDrives(&s)
+	for _, a := range accts {
+		if len(accts) == 1 || a.ID == acct {
 			u.Push(&remoteBrowseScreen{acct: a.ID, label: a.Label, path: "/"})
 			return
 		}

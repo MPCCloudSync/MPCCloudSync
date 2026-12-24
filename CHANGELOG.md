@@ -7,7 +7,7 @@ What changed in each version of MPC Cloud Sync, newest first. To install or upda
 Fewer steps from signing in to adding a folder.
 
 - After you sign in to OneDrive or Google Drive, **Add a folder** opens right away, with the new account already chosen. To sign in to more accounts first, tap **+ Add another account** there. If you sign in again to an account that already has folders, you return to the screen you started from.
-- If you've signed in only to Google Drive, **A folder in the cloud** is now dimmed and says why: Google Drive lets Cloud Sync see only the files it creates, so a folder that's already there can't be added. You can add a OneDrive account from there.
+- **Add a folder** now shows only what works with your accounts. **A folder in the cloud** needs OneDrive, so it no longer appears if you use only Google Drive, and Google Drive accounts are no longer listed for it.
 - When you choose a folder on the MPC and only one SD card or USB drive is connected, its folders show right away.
 - The back arrow in the folder list now goes back to **Add a folder**, not to the home screen.
 

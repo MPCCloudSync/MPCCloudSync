@@ -101,7 +101,7 @@ Add `Cloud Sync test` as a Backup Folder. Run every test with OneDrive, and then
 
 | Test | Steps | Expected |
 | --- | --- | --- |
-| D1. A folder in the cloud, OneDrive only | Tap **+ Add folder** > **A folder in the cloud**, and choose a folder in OneDrive. | Every file is listed with its size. A file downloads when you open it. Google Drive accounts show **Not supported**. |
+| D1. A folder in the cloud, OneDrive only | Tap **+ Add folder** > **A folder in the cloud**, and choose a folder in OneDrive. | Every file is listed with its size. A file downloads when you open it. Google Drive accounts aren't listed. |
 | D2. A name OneDrive doesn't allow | Add a file named `CON.wav` to a folder that syncs with OneDrive. (SD cards usually don't allow `?` in a name.) | The status shows a file that can't sync, with the reason. The file isn't renamed. The other files sync. |
 
 ## E. Uninstall and rescue
@@ -112,7 +112,7 @@ an MPC that someone else set up unless they agree.
 | Test | Steps | Expected |
 | --- | --- | --- |
 | E1. Uninstall | Go to **Settings** and tap **Uninstall Cloud Sync**. Leave cloud-only files in the cloud. | Every file that was on the MPC is in its folder, unchanged. Each Cloud Sync Folder with cloud-only files has a list of them. Nothing is deleted from the cloud. Cloud Sync and its folder in `Launchers` are gone. |
-| E2. Install on a clean MPC | Copy the draft's folder to `Launchers` on the drive. Tap **Cloud Sync**. Sign in to one account, tap **+ Add another account**, and sign in to the other. Add the folders again. | Cloud Sync installs and opens. After each sign-in, **Add a folder** opens. Files that didn't change aren't uploaded again. |
+| E2. Install on a clean MPC | Copy the draft's folder to `Launchers` on the drive. Tap **Cloud Sync**. Sign in to one account, tap **+ Add another account**, and sign in to the other. Add the folders again. | Cloud Sync installs and opens. After each sign-in, **Add a folder** opens. After Google Drive, it offers only **A folder on the MPC**. Files that didn't change aren't uploaded again. |
 | E3. Rescue command | Run the file `u` from the build's `website-files` artifact on the MPC. | Every file is back in its folder, unchanged. Cloud Sync, its sign-ins and *Where your files are.txt* are gone. The MPC software keeps running. |
 
 Afterward, install Cloud Sync again if the MPC is one you use.

@@ -16,9 +16,11 @@ remains readable. Open questions go at the end until they're settled.
   switch between them. Google Drive has to work for everyone, so there is no personal-only setup. (Nov–Dec 2026)
 - **Add a folder opens right after a sign-in.** An account does nothing until it has a folder, so there's no "Signed in"
   screen to tap through. Both clouds open the same screen, with the new account chosen already. It names that account
-  and has **+ Add another account**, so adding a second one doesn't go through the home screen. With only Google Drive
-  accounts, **A folder in the cloud** says why it can't be used and leads to a OneDrive sign-in. Signing in again to an
-  account that has folders goes back to where it started. (Dec 2026)
+  and has **+ Add another account**, so adding a second one doesn't go through the home screen. Signing in again
+  to an account that has folders goes back to where it started. (Dec 2026)
+- **Don't show what an account can't do.** **A folder in the cloud** needs OneDrive. It isn't shown after a Google Drive
+  sign-in or with only Google Drive accounts, and Google Drive accounts aren't listed for it. The website and manual
+  explain why. (Dec 2026)
 - **Google Drive uses the `drive.file` permission.** Cloud Sync sees only the files it creates or is given, not the
   whole Drive. This keeps Google's review light and keeps the app's reach small. (Dec 2026)
 - **SD cards and external drives only.** The first versions don't use the MPC's internal drive. (Dec 2026)
