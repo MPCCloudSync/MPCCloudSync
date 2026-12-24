@@ -19,7 +19,7 @@ For the steps with pictures, see [Install MPC Cloud Sync](https://mpccloudsync.c
   wget -qO- mpccloudsync.com/i | sh
   ```
 
-If Cloud Sync doesn't open or uninstall, `wget -qO- mpccloudsync.com/u | sh` puts your files back and removes it. For details, see [If something goes wrong](https://mpccloudsync.com/manual.html#rescue).
+If Cloud Sync was deleted without being uninstalled, or doesn't open or uninstall, `wget -qO- mpccloudsync.com/u | sh` moves your files back to their original folders and removes it. For details, see [If something goes wrong](https://mpccloudsync.com/manual.html#rescue).
 
 After a firmware update, press **Menu** and tap **Cloud Sync** once. That brings syncing back, with your sign-ins and folders as they were.
 

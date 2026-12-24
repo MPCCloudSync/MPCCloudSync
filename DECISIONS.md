@@ -132,7 +132,9 @@ remains readable. Open questions go at the end until they're settled.
 - **Files can always be put back without Cloud Sync.** `launcher/rescue.sh`, at mpccloudsync.com/u, needs neither a
   working program nor its settings. `folder.txt` beside each folder's files says where they belong, and *Where your
   files are.txt* says it to a person with the card in a computer. It overwrites nothing, and removes Cloud Sync only
-  after every file is back. The address is /u, not /fu, which reads as an insult. (Dec 2026)
+  after every file is back. The address is /u, not /fu, which reads as an insult. People see it as restoring files, not
+  as a rescue: "rescue" sounds as if the files were lost. It says how many files it will move, and their size, before
+  it changes anything, and doesn't ask, because it only moves files back and overwrites nothing. (Dec 2026)
 - **A file on the MPC is never overwritten by one that Cloud Sync only thinks is missing.** A new folder's files are taken in
   before anything reads the cloud (`startRoot`). Up to 1.4.1 that was a race, and a file that lost it counted as in the
   cloud only, so opening it downloaded the cloud's version over it. Each start looks for such files (`ClaimUnseen`), and
@@ -149,7 +151,7 @@ remains readable. Open questions go at the end until they're settled.
   Offline as soon as the MPC has no network address, or when an account's cloud hasn't answered for 10 seconds
   (`cloud.Link`). A download that MPC waits for gives up in seconds (`cloud.WithHurry`). (Dec 2026)
 - **Uninstalling needs every drive that has Cloud Sync Folders.** Without the drive, its files would remain in
-  `.mpccloudsync` with nothing to show them. For a drive that's gone for good, the rescue command takes `lost`.
+  `.mpccloudsync` with nothing to show them. For a drive that's gone for good, the restore command takes `lost`.
   (Dec 2026)
 - **An app, not a tile or an add-in.** That's the word people know. Akai's word, launcher, is used once in the setup
   guide. The website has a License and warranty page. (Dec 2026)
@@ -166,15 +168,15 @@ remains readable. Open questions go at the end until they're settled.
 - **Donations go to the author's PayPal.Me link,** on the home page and at the bottom of each page. It's the one place on
   the website with a personal name. A donation doesn't buy support, features or a warranty. (Dec 2026)
 - **The website asks, then walks through.** The home page asks two questions: SD card or internet, and OneDrive or Google
-  Drive. Each answer goes to its own steps with pictures on the install page, which ends with uninstall and rescue.
+  Drive. Each answer goes to its own steps with pictures on the install page, which ends with uninstalling and restoring files.
   Google Drive's limits are said before its steps. Only the internet steps mention Developer Mode, which they turn on
   at the start and off at the end. (Dec 2026)
 - **The download is the zip itself.** It's a step for the SD card, not a button at the top of the site, and it never leads to
   a page on GitHub. `mksite` takes the address from `latest.json`, so each release updates it, and a test checks it.
   (Dec 2026)
 - **Pictures of the MPC's own screens** (`mpc-*.png`) are taken on an MPC. They must show no addresses, serial numbers,
-  accounts or project names. The one of the rescue command shows messages from a real rescue, shortened, because
-  running it again removes Cloud Sync. (Dec 2026)
+  accounts or project names. The restore command's messages are text on the page, not a picture, because running it
+  removes Cloud Sync, and text is easy to keep the same as the script. (Dec 2026)
 - **The top menu is Home, Install, User manual and GitHub.** The install page's address is still `setup.html`, because
   installed versions show it. Privacy and License and warranty are linked at the bottom of every
   page. `privacy.html` keeps its address, because the Google and Microsoft sign-in pages link to it. (Dec 2026)

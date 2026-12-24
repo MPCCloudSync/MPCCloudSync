@@ -17,6 +17,7 @@ Fewer steps from signing in to adding a folder, and more reliable Backup Folders
 - After each upload, Cloud Sync now compares the cloud's checksum with the file on the MPC. If they don't match, it uploads the file again. Before, it checked only downloads this way.
 - **Free up after** and **Free up space now** now remove a file from the MPC only if its checksum in the cloud matched, and the file hasn't changed since.
 - Fixed: If you turned the MPC off right after a file downloaded, the file on the MPC could be damaged.
+- The command that restores your files, for when Cloud Sync was deleted or doesn't open, now shows how many files it will move back, and their size, before it changes anything.
 
 ## 1.4.7
 

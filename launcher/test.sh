@@ -312,6 +312,7 @@ touch "$U/mpccloudsync.service" "$U/multi-user.target.wants/mpccloudsync.service
 printf 'mpccloudsync %s fuse.mpccloudsync rw 0 0\n' "$(esc "$SD/Projects")" >> "$R/proc/mounts"
 check "exits 0" rescue
 check "files are back" back Projects
+check "says how much, before it stops anything" test "$(sed -n 2p "$STATE/out")/$(grep -n 'Stopping' "$STATE/out" | cut -d: -f1)" = "  MY SD/Projects: 3 files, 11 bytes/4"
 check "unmounted first" called "umount $SD/Projects"
 check "Cloud Sync's folder on the card is gone" test ! -e "$SD/.mpccloudsync"
 check "app, program and unit removed" test ! -e "$L" -a ! -e "$D" -a ! -e "$U/mpccloudsync.service"
@@ -344,6 +345,16 @@ fresh Projects w-1 Projects
 rm -rf "${D:?}"
 check "exits 0" rescue
 check "files are back" back Projects
+
+echo "== rescue: more than one folder, one of them large"
+fresh Projects w-1 Projects
+mkdir -p "$SD/.mpccloudsync/roots/w-2/files/A - b"
+printf 'Samples\n' > "$SD/.mpccloudsync/roots/w-2/folder.txt"
+dd if=/dev/zero of="$SD/.mpccloudsync/roots/w-2/files/A - b/-rw 1 long name.wav" bs=1 count=0 seek=3000000000 2> /dev/null
+check "exits 0" rescue
+check "each folder and its size" grep -qx "  MY SD/Samples: 1 file, 3.0 GB" "$STATE/out"
+check "the total" grep -qx "  In total: 4 files, 3.0 GB" "$STATE/out"
+check "both are back" test -f "$SD/Samples/A - b/-rw 1 long name.wav" -a -f "$SD/Projects/Song.xpj"
 
 echo "== rescue: a card from 1.4.0, without folder.txt"
 fresh "Beats & Loops" w-1
@@ -378,6 +389,7 @@ check "names the folder and the drive" grep -q "My folder, on MY SD" "$STATE/out
 rm -rf "${SD:?}"
 check "lost: exits 0" rescue lost
 check "lost: removed" test ! -e "$D"
+check "lost: says there's nothing to put back" grep -q "No files to put back" "$STATE/out"
 
 echo "== rescue: nobody knows where the files belong"
 fresh Projects w-1

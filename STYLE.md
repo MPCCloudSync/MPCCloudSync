@@ -35,7 +35,7 @@ Use one name for each thing, everywhere. The left column is the name to use.
 | --- | --- | --- |
 | MPC Cloud Sync | The product, on the website, GitHub and first mention in a document | MPCCloudSync (except in folder names and URLs), the add-on, the add-in |
 | app | What MPC Cloud Sync is: "a free app for Akai MPC standalone hardware", "the Cloud Sync app". Akai's word is *launcher*. Use it once on the install page, where people turn launchers on. | add-in, tile, launcher (elsewhere) |
-| install page | The website's page with the steps to install Cloud Sync, connect a cloud, uninstall and rescue, at `setup.html`. | setup guide (on the website) |
+| install page | The website's page with the steps to install Cloud Sync, connect a cloud, uninstall and restore your files, at `setup.html`. | setup guide (on the website) |
 | From an SD card or USB drive; From the internet | The two ways to install. | manual install, one-line install |
 | the cloud | OneDrive and Google Drive together. Name the service when it matters which one, and say so when something works with only one. | the Cloud; OneDrive or Google Drive (when both are meant) |
 | the MPC | The hardware and its software: "The MPC pauses while Cloud Sync is open". Write *the MPC software* only when the difference matters. | MPC (without *the*, except in names such as MPC 3.11) |
@@ -47,7 +47,8 @@ Use one name for each thing, everywhere. The left column is the name to use.
 | changes waiting | Changes on the MPC or in the cloud that haven't synced yet. Tapping the status shows each one and why it's waiting. | pending, queued, in the queue |
 | Sync history; Recent activity | Sync history lists one folder's uploads, downloads and problems. Recent activity lists them for every folder. Both filter by Waiting, All, Uploaded, Downloaded and Problems. | log, activity log, history (alone) |
 | Uninstall Cloud Sync; Download; Download all | The Settings button and screen that remove Cloud Sync from the MPC. Download brings one folder's cloud-only files back first, and Download all does it for every folder. Uninstall confirms. | remove, delete, uninstall the add-in |
-| In the cloud only - MPC Cloud Sync.txt | The note left in a Cloud Sync Folder that stops syncing or is uninstalled. It lists the files that remain in the cloud only. | readme, manifest, index |
+| restore your files; the restore command | Move the files on the MPC back to their original folders when Cloud Sync was deleted, or doesn't open or uninstall. Say that nothing is downloaded. | rescue, recover, repair |
+| In the cloud only - MPC Cloud Sync.txt | The list left in a Cloud Sync Folder that stops syncing or is uninstalled, if it has cloud-only files. Where you name it, say that it's in that folder, or link to the install page's section about it. | readme, manifest, index |
 | Backup Folder | An MPC folder copied one way to the cloud. Every file remains on the MPC, and changes made in the cloud don't come back to it. | backup folder, Keep backed up, Backed up (as a type) |
 | Cloud Sync Folder | A folder that syncs both ways between the MPC and the cloud. It starts from a folder on the MPC or from a folder that's already in OneDrive. Files you haven't opened for a while remain in the cloud only and download when you open them. | Cloud Folder (as a separate type), cloud-backed, frees space, working folder, converted folder, two-way folder |
 | MPC folder | Any folder on the MPC's SD card or drive (before or after it syncs) | local folder, working folder |

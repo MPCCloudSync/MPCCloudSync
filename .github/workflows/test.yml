@@ -55,6 +55,31 @@ jobs:
           path: pictures
           retention-days: 14
 
+  # The tile, the uninstaller and the restore command, in a package without Google's keys. release.yml tests the real one.
+  scripts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - name: Build
+        run: ./build.sh 0.0.0
+      - name: Test the scripts
+        run: sh launcher/test.sh build/MPCCloudSync-0.0.0
+      - name: Test them again with BusyBox's tools, as on the MPC (see release.yml)
+        run: |
+          command -v busybox > /dev/null || sudo apt-get install -y -qq busybox-static > /dev/null
+          for f in launcher/*.sh docs/i docs/u; do busybox sh -n "$f"; done
+          bb="$RUNNER_TEMP/bb"
+          mkdir "$bb" && busybox --install -s "$bb"
+          rm -f "$bb/sh" "$bb/ash"
+          PATH="$bb:$PATH" sh launcher/test.sh build/MPCCloudSync-0.0.0
+
   # Not netclient (it changes the firewall), device (it mounts folders inside MPC) or the screens' program (it pauses
   # MPC): those tests run only here.
   mpc-tests:

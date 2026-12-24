@@ -12,7 +12,7 @@ description: Install MPC Cloud Sync on your Akai MPC from an SD card or the inte
   <a class="choice" href="#onedrive"><b><img class="brand" src="assets/onedrive.png" alt="">Set up OneDrive</b><span>Folders from the MPC, and folders already in OneDrive.</span></a>
   <a class="choice" href="#google-drive"><b><img class="brand" src="assets/gdrive.png" alt="">Set up Google Drive</b><span>Folders from the MPC only.</span></a>
 </div>
-<p>Already installed? <a href="#update">Update</a> · <a href="#firmware">After an MPC update</a> · <a href="#remove">Uninstall</a> · <a href="#rescue">Rescue your files</a></p>
+<p>Already installed? <a href="#update">Update</a> · <a href="#firmware">After an MPC update</a> · <a href="#remove">Uninstall</a> · <a href="#rescue">Restore your files</a></p>
 
 <h2>Before you start</h2>
 <ul>
@@ -154,19 +154,56 @@ description: Install MPC Cloud Sync on your Akai MPC from an SD card or the inte
   <li>Tap <b>Uninstall</b>. Cloud Sync is removed, and the screen returns to the MPC.</li>
 </ol>
 <ul>
-  <li><b>Cloud Sync Folders</b> become plain folders in the same place in the Browser, with every file that's on the MPC. Cloud-only files remain in the cloud, and each folder gets a list of them, named <i>In the cloud only - MPC Cloud Sync.txt</i>.</li>
+  <li><b>Cloud Sync Folders</b> become plain folders in the same place in the Browser, with every file that's on the MPC. Cloud-only files remain in the cloud, and the folder gets <a href="#cloud-only-list">a list of them</a>.</li>
   <li><b>Backup Folders</b> remain as they are.</li>
 </ul>
 <p>Nothing is deleted from OneDrive or Google Drive. If you installed Cloud Sync from an SD card or USB drive, its folder in <i>Launchers</i> on that drive is removed too, because the MPC would still show Cloud Sync in the menu. To install it again, download it again.</p>
 
-<h2 id="rescue">Rescue your files</h2>
-<p>Use this only if Cloud Sync doesn't open or uninstall. One command puts your files back in their folders and removes Cloud Sync, even when Cloud Sync is damaged. Nothing is deleted from the cloud.</p>
+<h3 id="cloud-only-list">The list of files that are in the cloud only</h3>
+<p>If some of a Cloud Sync Folder's files aren't on the MPC when you uninstall or stop syncing, Cloud Sync leaves a text file in that folder, so you know what's missing and where to find it. If every file is on the MPC, there's no list.</p>
+<ul>
+  <li><b>Where it is:</b> in the folder itself, beside your files. For example, <i>Projects › In the cloud only - MPC Cloud Sync.txt</i> on your SD card. To read it, put the SD card or USB drive in a computer, and open the folder.</li>
+  <li><b>What it says:</b> where the folder is in OneDrive or Google Drive, and the name and size of each file that's only there. It also lists files that are newer in the cloud than on the MPC.</li>
+</ul>
+<pre class="out"><code>"Projects" no longer syncs with MPC Cloud Sync. It's a plain folder again, with every file that was
+on the MPC. These files are in the cloud only and weren't downloaded:
+
+    OneDrive › Documents › MPCCloudSync › MPC One › Projects
+
+Old Beat.xpj  (412 KB)
+Old Beat_[ProjectData]/Kick.wav  (1.3 MB)
+
+To use them, open them on a computer or phone, or copy them back to this folder.</code></pre>
+<p>If you sync the folder with the same place in the cloud again, Cloud Sync removes the list.</p>
+
+<h2 id="rescue">Restore your files to their original folders</h2>
+<p>Use this if Cloud Sync was deleted without being uninstalled first, or if it doesn't open or uninstall. Your Cloud Sync Folders then look empty in the Browser, but <b>the files that were on the MPC are still on your SD card or USB drive</b>. Cloud Sync keeps them in its own folder, <code>.mpccloudsync</code>, and shows them in their original folders while it runs.</p>
+<p>One command moves them back to their original folders, and removes what's left of Cloud Sync:</p>
+<ul>
+  <li>Before it changes anything, it shows how many files it will move back, and their size.</li>
+  <li>The files move on the same drive, so nothing is downloaded, and you don't need extra space.</li>
+  <li>Files that are in the cloud only remain there.</li>
+  <li>If Cloud Sync still works, it first tries for up to a minute to sync changes that are waiting. Otherwise, nothing changes in the cloud.</li>
+</ul>
 <ol class="steps">
   <li>Connect all your SD cards and USB drives to the MPC.</li>
   <li><a href="#developer-mode">Turn on Developer Mode</a>, and open the command line.</li>
   <li>Enter this command:
 <pre><code>wget -qO- mpccloudsync.com/u | sh</code></pre>
-<img class="shot" src="assets/shots/mpc-rescue.png" alt="An example of the rescue command's messages: Cloud Sync is removed, and your files are back in their folders"></li>
+For example, if Cloud Sync was deleted, the command shows:
+<pre class="out"><code>These files are on the MPC and go back to their folders:
+  MPC SD/Projects: 167 files, 1.2 GB
+  MPC SD/Samples: 2140 files, 8.4 GB
+  In total: 2307 files, 9.6 GB
+They're moved on the same drive. Files that are in the cloud only aren't downloaded.
+Stopping Cloud Sync...
+Looking for files to put back...
+  MPC SD/Projects: its files are back.
+  MPC SD/Samples: its files are back.
+Removing Cloud Sync...
+Cloud Sync is removed, and your files are back in their folders. Nothing was deleted from the cloud.
+Files that were only in the cloud are still there. Open them in OneDrive or Google Drive.
+Restart the MPC now.</code></pre></li>
   <li>Turn off <b>Developer Panel</b>, and restart the MPC.</li>
 </ol>
 <p>For other things to try first, and how to get your files with a computer, see <a href="manual.html#rescue">If something goes wrong</a> in the manual.</p>

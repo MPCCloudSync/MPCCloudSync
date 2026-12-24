@@ -66,3 +66,4 @@ h3 img.brand { height: 1.1em; }
 [id] { scroll-margin-top: 16px; }
 .note p { margin: .4em 0; }
 .note ul { margin: .4em 0; }
+pre.out { padding-right: 14px; padding-top: 12px; font-size: .85em; }

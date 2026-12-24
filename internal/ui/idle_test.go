@@ -10,6 +10,14 @@ import (
 	"mpccloudsync.com/cloudsync/internal/testdir"
 )
 
+// startUI runs the drawing loop until the test ends, and waits for it: the fonts are shared, so a loop that's still
+// drawing would race with the next test.
+func startUI(t testing.TB, u *UI, page string) {
+	stop, done := make(chan struct{}), make(chan struct{})
+	go func() { defer close(done); u.Run(page, stop) }()
+	t.Cleanup(func() { close(stop); <-done })
+}
+
 // Nothing is drawn while nobody sees the page (drawing took 14% of a core on an MPC One), and drawing starts again
 // when the tile shows it or the demo's web page waits for a frame.
 func TestIdleDrawsNothing(t *testing.T) {
@@ -18,10 +26,8 @@ func TestIdleDrawsNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	u := New(a, "1.3.0")
-	stop := make(chan struct{})
-	defer close(stop)
 	page := testdir.New(t)
-	go u.Run(page, stop)
+	startUI(t, u, page)
 	version := func() int64 { _, v := u.Frame(); return v }
 	waitUntil(t, "the first frame", func() bool { return version() > 0 })
 	time.Sleep(300 * time.Millisecond) // let a pending redraw finish
