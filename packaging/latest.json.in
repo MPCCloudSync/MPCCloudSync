@@ -1,6 +1,6 @@
 {
   "version": "@VERSION@",
-  "message": "After you sign in to OneDrive or Google Drive, Add a folder now opens right away with the new account chosen.",
+  "message": "In a Backup Folder, a file no longer uploads while it's still being written. After you sign in to an account, Add a folder opens right away.",
   "notices": [],
   "downloads": {
     "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v@VERSION@/MPCCloudSync-@VERSION@.zip", "sha256": "@SHA@"},
