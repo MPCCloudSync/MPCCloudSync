@@ -68,9 +68,9 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
           cache: false
       - name: Build
-        run: ./build.sh 0.0.0
+        run: ./build.sh
       - name: Test the scripts
-        run: sh launcher/test.sh build/MPCCloudSync-0.0.0
+        run: sh launcher/test.sh
       - name: Test them again with BusyBox's tools, as on the MPC (see release.yml)
         run: |
           command -v busybox > /dev/null || sudo apt-get install -y -qq busybox-static > /dev/null
@@ -78,7 +78,7 @@ jobs:
           bb="$RUNNER_TEMP/bb"
           mkdir "$bb" && busybox --install -s "$bb"
           rm -f "$bb/sh" "$bb/ash"
-          PATH="$bb:$PATH" sh launcher/test.sh build/MPCCloudSync-0.0.0
+          PATH="$bb:$PATH" sh launcher/test.sh
 
   # Not netclient (it changes the firewall), device (it mounts folders inside MPC) or the screens' program (it pauses
   # MPC): those tests run only here.
