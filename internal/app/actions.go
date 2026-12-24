@@ -129,7 +129,9 @@ func (a *App) finishSignIn(ctx context.Context, provider string, tok msauth.Toke
 				ac.cancel()
 			}
 			nac := a.addAccount(f)
-			nac.info = info
+			a.mu.Lock()
+			nac.info = info // the screens read it as soon as the account is there
+			a.mu.Unlock()
 			a.runAccount(nac)
 			for _, rt := range a.rootsOf(f.ID) {
 				rt.r.Wake()
@@ -146,7 +148,9 @@ func (a *App) finishSignIn(ctx context.Context, provider string, tok msauth.Toke
 		return "", err
 	}
 	ac := a.addAccount(af)
+	a.mu.Lock()
 	ac.info = info
+	a.mu.Unlock()
 	a.runAccount(ac)
 	a.emit(vault.Event{Time: time.Now(), Kind: "info", Text: "Signed in to " + label + " as " + info.Email})
 	return info.Email, nil

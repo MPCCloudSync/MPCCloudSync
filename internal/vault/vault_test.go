@@ -268,9 +268,12 @@ func TestCloudRootThroughFUSE(t *testing.T) {
 	// free up: old files leave the MPC but stay listed; opening brings them back
 	time.Sleep(200 * time.Millisecond) // FUSE releases arrive after close() returns
 	r.mu.Lock()
-	for _, e := range r.ix.Entries {
+	for p, e := range r.ix.Entries {
 		e.Access = time.Now().Add(-40 * 24 * time.Hour)
-		e.LMTime = e.Access
+		if e.Local && !e.Dir {
+			os.Chtimes(r.local(p), e.Access, e.Access)
+			r.noteLocalStat(p, e)
+		}
 	}
 	r.mu.Unlock()
 	freed := r.FreeUp(false)
