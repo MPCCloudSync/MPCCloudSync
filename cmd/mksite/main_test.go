@@ -65,7 +65,7 @@ func TestLinks(t *testing.T) {
 	for name, s := range files {
 		for _, m := range link.FindAllStringSubmatch(s, -1) {
 			to := m[1]
-			if strings.HasPrefix(to, "https://") {
+			if strings.HasPrefix(to, "https://") || strings.HasPrefix(to, "mailto:") {
 				continue
 			}
 			file, place, hash := strings.Cut(strings.TrimPrefix(to, "/"), "#")
