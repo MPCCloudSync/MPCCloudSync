@@ -93,6 +93,12 @@ remains readable. Open questions go at the end until they're settled.
 - **An update check at startup, on by default.** It can be turned off in Settings. (Dec 2026)
 - **Install counts only.** Cloud Sync sends a random install ID, its version and the processor type, nothing else.
   (Dec 2026)
+- **An uninstall is counted as version 0.** Without it, an install that's gone looks the same as one that's offline. It
+  needs no change to the form, and the install's earlier rows say which version it was. It isn't sent if the update
+  check is off. An MPC that's offline, or a Cloud Sync that was deleted another way, can't say so. (Dec 2026)
+- **The update check and the install count are best effort, and nothing waits for them.** They run in the background,
+  one request each with a time limit, with no retry until the next check, and hold no lock while they wait. The check
+  goes first. An uninstall gives the count 5 seconds at most, while it ends the sign-ins. (Dec 2026)
 - **Install counts go to a Google Form owned by the project Gmail.** The form "MPC Cloud Sync installs" and its sheet
   belong to mpccloudsync@gmail.com, and 1.3.1 and later post to it. The old form went with the old project Google
   account, so installs of 1.3.0 and earlier still sync but aren't counted. SETUP.md has the steps and the formulas for

@@ -19,7 +19,7 @@ import (
 const DefaultUpdateURL = "https://mpccloudsync.com/latest.json"
 
 // DefaultStatsURL counts installs: the "MPC Cloud Sync installs" Google Form, owned by mpccloudsync@gmail.com, whose answers go to a Google Sheet.
-// It gets the random install ID, the version and the CPU, nothing else. {id}, {v} and {a} are filled in, and the
+// It gets the random install ID, the version (uninstalledVersion at an uninstall) and the CPU, nothing else. {id}, {v} and {a} are filled in, and the
 // query is posted as the form's fields.
 var DefaultStatsURL = "https://docs.google.com/forms/d/e/1FAIpQLSdgMyURV5x3QWlooZk3m3ee8bCF1pE9N-PkEnyIn5LmsEt3KQ/formResponse" +
 	"?entry.1278034373={id}&entry.807387714={v}&entry.1288960613={a}"
@@ -113,6 +113,9 @@ func (a *App) CheckUpdatesNow() {
 
 // checkUpdates runs for the life of the app: a first check soon after start, then once a day (sooner after a
 // failure, at once when the setting is turned back on).
+//
+// This and the install count are best effort, and nothing waits for them: they have their own goroutine, make one request
+// each with a time limit, don't try again until the next check, and never hold a.mu while they wait for the network.
 func (a *App) checkUpdates(ctx context.Context) {
 	url := a.opt.UpdateURL
 	if url == "" {
@@ -133,9 +136,6 @@ func (a *App) checkUpdates(ctx context.Context) {
 			wait = 24 * time.Hour
 			continue
 		}
-		if !off {
-			a.countInstall(ctx) // not when checks are off and someone tapped Check now
-		}
 		l, err := a.fetchLatest(ctx, url)
 		a.mu.Lock()
 		a.checking = false
@@ -145,9 +145,12 @@ func (a *App) checkUpdates(ctx context.Context) {
 			a.latest, a.checkedAt, a.checkErr = l, time.Now(), ""
 		}
 		a.mu.Unlock()
+		a.notify()
+		if !off { // not when checks are off and someone tapped Check now. After the check, so it can't hold that up
+			a.countInstall(ctx)
+		}
 		if err != nil {
 			a.logf("update check: %v", err)
-			a.notify()
 			wait = 30 * time.Minute
 			if off {
 				wait = 24 * time.Hour
@@ -157,7 +160,6 @@ func (a *App) checkUpdates(ctx context.Context) {
 		if newer(l.Version, a.opt.Version) {
 			a.logf("update: %s is available (this is %s)", l.Version, a.opt.Version)
 		}
-		a.notify()
 		wait = 24 * time.Hour
 	}
 }
@@ -219,14 +221,14 @@ func parts(v string) []int {
 	return out
 }
 
+// uninstalledVersion is what the install count gets as the version when Cloud Sync is uninstalled: this install is gone.
+// The install's earlier rows say which version it was.
+const uninstalledVersion = "0"
+
 // countInstall sends this install's random ID, version and CPU, at most once a day and only while the update check
 // is on. Best effort: a failure is logged and tried again at the next check.
 func (a *App) countInstall(ctx context.Context) {
-	u := a.opt.StatsURL
-	if u == "" {
-		u = DefaultStatsURL
-	}
-	if u == "" || u == "-" {
+	if a.opt.StatsURL == "-" {
 		return
 	}
 	a.mu.Lock()
@@ -247,40 +249,78 @@ func (a *App) countInstall(ctx context.Context) {
 	}
 	id := a.cfg.InstallID
 	a.mu.Unlock()
-	base, query, _ := strings.Cut(u, "?")
-	form, err := url.ParseQuery(query)
-	if err != nil {
-		return
-	}
-	fill := map[string]string{"{id}": id, "{v}": a.opt.Version, "{a}": runtime.GOARCH}
-	for k, vs := range form {
-		for i, v := range vs {
-			if f, ok := fill[v]; ok {
-				vs[i] = f
-			}
-		}
-		form[k] = vs
-	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base, strings.NewReader(form.Encode()))
-	if err != nil {
-		return
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("User-Agent", "MPCCloudSync/"+a.opt.Version)
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
+	if err := a.sendCount(ctx, id, a.opt.Version); err != nil {
 		a.logf("install count: %v", err)
-		return
-	}
-	io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		a.logf("install count: %s", resp.Status)
 		return
 	}
 	a.mu.Lock()
 	a.pingedAt = time.Now()
 	a.mu.Unlock()
+}
+
+// CountUninstall tells the install count that this install is gone, at the end of an uninstall. It sends nothing if the
+// update check is off, or if this install was never counted. It tries once, in the background, for a few seconds at
+// most, and the uninstall goes on whatever happens. The channel closes when it's done, so that the program doesn't end
+// before the request is sent.
+func (a *App) CountUninstall() <-chan struct{} {
+	done := make(chan struct{})
+	a.mu.Lock()
+	id, off := a.cfg.InstallID, a.cfg.NoUpdateCheck
+	a.mu.Unlock()
+	if id == "" || off || a.opt.StatsURL == "-" {
+		close(done)
+		return done
+	}
+	limit := a.opt.UninstallCount
+	if limit == 0 {
+		limit = 5 * time.Second
+	}
+	go func() {
+		defer close(done)
+		ctx, cancel := context.WithTimeout(context.Background(), limit)
+		defer cancel()
+		if err := a.sendCount(ctx, id, uninstalledVersion); err != nil {
+			a.logf("uninstall count: %v", err)
+		}
+	}()
+	return done
+}
+
+// sendCount posts one row to the install count.
+func (a *App) sendCount(ctx context.Context, id, version string) error {
+	u := a.opt.StatsURL
+	if u == "" {
+		u = DefaultStatsURL
+	}
+	base, query, _ := strings.Cut(u, "?")
+	form, err := url.ParseQuery(query)
+	if err != nil {
+		return err
+	}
+	fill := map[string]string{"{id}": id, "{v}": version, "{a}": runtime.GOARCH}
+	for _, vs := range form {
+		for i, v := range vs {
+			if f, ok := fill[v]; ok {
+				vs[i] = f
+			}
+		}
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base, strings.NewReader(form.Encode()))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("User-Agent", "MPCCloudSync/"+a.opt.Version)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err
+	}
+	io.Copy(io.Discard, io.LimitReader(resp.Body, 4<<10))
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("%s", resp.Status)
+	}
+	return nil
 }

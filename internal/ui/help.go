@@ -98,7 +98,8 @@ const (
 		"internet, for example at a gig. Syncing continues in both directions."
 	helpUpdates = "Once a day, Cloud Sync checks mpccloudsync.com for a newer version and tells you when one is " +
 		"available. The check also adds this MPC to an anonymous install count: a random number, the version and the chip " +
-		"type. Nothing about you, your accounts or your files is sent. Turn this off to stop both."
+		"type. When you uninstall Cloud Sync, it's told once that this MPC is gone. Nothing about you, your accounts or your " +
+		"files is sent. Turn this off to stop all of it."
 	helpUpdateNow = "Downloads the new version, checks it against its SHA-256 checksum and installs it. " +
 		"Cloud Sync then restarts, and syncing continues. Check now looks for a new version right away."
 	helpDrive = "The drive that keeps files you open from the cloud. A folder named Cloud appears on it in the Browser. " +

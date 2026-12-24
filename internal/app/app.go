@@ -48,6 +48,8 @@ type Options struct {
 	UpdateURL    string        // default DefaultUpdateURL
 	UpdateFirst  time.Duration // first update check this long after start (default 20 s, for the network to come up)
 	StatsURL     string        // where the install count goes (default DefaultStatsURL; "-" for none)
+
+	UninstallCount time.Duration // how long an uninstall gives the install count at most (default 5 s)
 	// Update now: where the download is unpacked (default /tmp), this MPC's chip as named in latest.json (default
 	// from the build), and how the install is started so it outlives this process (default systemd-run).
 	UpdateTmp   string

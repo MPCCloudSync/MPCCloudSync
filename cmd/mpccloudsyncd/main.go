@@ -71,8 +71,11 @@ func main() {
 		if err != nil {
 			log.Fatalf("stopping sync: %v", err)
 		}
+		cancel() // no update check any more
+		counted := a.CountUninstall()
 		// the end of an uninstall: Google sign-ins revoked, the sealed sign-ins and history and their key removed
 		a.ForgetPrivate()
+		<-counted
 		return
 	}
 

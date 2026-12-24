@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -158,6 +159,86 @@ func TestInstallCount(t *testing.T) {
 	time.Sleep(200 * time.Millisecond)
 	if count() != 2 {
 		t.Fatal("counted while off")
+	}
+}
+
+// An uninstall says once that this install is gone, as version 0. Nothing is sent if the update check is off or the
+// install was never counted, and a count that doesn't answer can't hold up the uninstall.
+func TestUninstallCount(t *testing.T) {
+	var mu sync.Mutex
+	var got []url.Values
+	stats := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.ParseForm()
+		mu.Lock()
+		got = append(got, r.PostForm)
+		mu.Unlock()
+	}))
+	defer stats.Close()
+	quiet := make(chan struct{})
+	silent := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-quiet }))
+	defer silent.Close()
+	defer close(quiet)
+	const id = "0123456789abcdef0123456789abcdef"
+	for _, tc := range []struct {
+		name, server, id string
+		off              bool
+		sent             int
+	}{
+		{"counted", stats.URL, id, false, 1},
+		{"never counted", stats.URL, "", false, 0},
+		{"turned off", stats.URL, id, true, 0},
+		{"no answer", silent.URL, id, false, 0},
+	} {
+		a, err := New(Options{Dir: testdir.New(t), NoMount: true, Logf: t.Logf, Version: "1.2.0", UninstallCount: 300 * time.Millisecond,
+			StatsURL: tc.server + "/formResponse?entry.1={id}&entry.2={v}&entry.3={a}"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.cfg.InstallID, a.cfg.NoUpdateCheck = tc.id, tc.off
+		if tc.name == "counted" {
+			a.opt.UninstallCount = 0 // the real limit
+		}
+		began := time.Now()
+		done := a.CountUninstall()
+		if d := time.Since(began); d > 100*time.Millisecond {
+			t.Errorf("%s: the uninstall waited %v", tc.name, d)
+		}
+		select {
+		case <-done:
+		case <-time.After(10 * time.Second):
+			t.Fatalf("%s: never ends", tc.name)
+		}
+		mu.Lock()
+		if len(got) != tc.sent {
+			t.Errorf("%s: sent %v", tc.name, got)
+		} else if tc.sent == 1 && (got[0].Get("entry.1") != id || got[0].Get("entry.2") != "0" || got[0].Get("entry.3") != runtime.GOARCH || len(got[0]) != 3) {
+			t.Errorf("%s: sent %v", tc.name, got[0])
+		}
+		got = nil
+		mu.Unlock()
+	}
+}
+
+// The install count can't hold up the update check, even when it doesn't answer.
+func TestCountDoesNotHoldUpTheCheck(t *testing.T) {
+	quiet := make(chan struct{})
+	silent := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-quiet }))
+	defer silent.Close()
+	defer close(quiet)
+	latest := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"version":"1.3.0"}`)) }))
+	defer latest.Close()
+	a, err := New(Options{Dir: testdir.New(t), NoMount: true, Logf: t.Logf, Version: "1.2.0", UpdateURL: latest.URL,
+		StatsURL: silent.URL + "/formResponse?entry.1={id}", UpdateFirst: time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel() // ends the count that's waiting, before the server closes
+	a.Start(ctx)
+	began := time.Now()
+	waitFor(t, "the update", func() bool { u := a.Snapshot().Update; return u != nil && u.Newer == "1.3.0" })
+	if d := time.Since(began); d > 5*time.Second {
+		t.Fatalf("the check took %v", d)
 	}
 }
 
