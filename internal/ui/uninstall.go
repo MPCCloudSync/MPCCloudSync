@@ -145,8 +145,9 @@ func uninstallLine(f app.UninstallFolder, download bool) string {
 	case download:
 		return fmt.Sprintf("Downloads %s first. Then it becomes a plain folder in the same place, with every file.", plural(f.CloudOnly, "file", "files"))
 	}
-	return fmt.Sprintf("Becomes a plain folder with the %s on the MPC. %s in the cloud only remain there and are listed in a file in the folder.",
-		plural(f.LocalFiles, "file", "files"), plural(f.CloudOnly, "file", "files"))
+	return fmt.Sprintf("Becomes a plain folder with the %s on the MPC. %s in the cloud only %s there and %s listed in a file in the folder.",
+		plural(f.LocalFiles, "file", "files"), plural(f.CloudOnly, "file", "files"),
+		verb(f.CloudOnly, "remains", "remain"), verb(f.CloudOnly, "is", "are"))
 }
 
 func allFiles(n int) string {

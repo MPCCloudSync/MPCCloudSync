@@ -2,6 +2,14 @@
 
 What changed in each version of MPC Cloud Sync, newest first. To install or update, see the [install page](https://mpccloudsync.com/setup.html).
 
+## 1.4.9
+
+Fixes for files you delete on the MPC while they upload.
+
+- Fixed: In a Backup Folder, if you deleted or renamed a file on the MPC while a change to it was uploading, Cloud Sync also deleted the file from the cloud, even if **Delete from the cloud too** was off. The file now remains in the cloud.
+- If you delete a file on the MPC while it uploads, the upload now stops. Before, Cloud Sync uploaded all of a large file first.
+- **Stop syncing** and **Uninstall** now say it correctly when one file is only in the cloud.
+
 ## 1.4.8
 
 Fewer steps from signing in to adding a folder, and more reliable Backup Folders.

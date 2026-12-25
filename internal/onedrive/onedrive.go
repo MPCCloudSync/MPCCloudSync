@@ -680,8 +680,9 @@ func (c *Client) uploadSession(ctx context.Context, parentID, name string, r io.
 		chunk = 32 * 320 << 10 // 10 MiB
 	}
 	// done ends the session for good. When the upload stops part way (Cloud Sync stopping, the connection dropping,
-	// OneDrive busy), a kept session is left open to carry on next time. Without a place to keep it, or when
-	// OneDrive refused the upload itself, it's cancelled: an unfinished session holds the file's name until it expires.
+	// OneDrive busy), a kept session is left open to carry on next time. Without a place to keep it, when the file is
+	// gone, or when OneDrive refused the upload itself, it's cancelled: an unfinished session holds the file's name
+	// until it expires.
 	done := func(cancel bool) {
 		if cancel {
 			c.cancelUpload(sessURL)
@@ -692,7 +693,7 @@ func (c *Client) uploadSession(ctx context.Context, parentID, name string, r io.
 	}
 	stopped := func(err error) {
 		var he *cloud.HTTPError
-		resumable := c.Uploads != nil && (ctx.Err() != nil || !errors.As(err, &he) || he.Status >= 500 || he.Status == 408 || he.Status == 429)
+		resumable := c.Uploads != nil && context.Cause(ctx) != cloud.ErrUnwanted && (ctx.Err() != nil || !errors.As(err, &he) || he.Status >= 500 || he.Status == 408 || he.Status == 429)
 		if !resumable {
 			done(true)
 		}

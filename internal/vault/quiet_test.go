@@ -25,6 +25,7 @@ type quietRig struct {
 	uploads  int
 	onUpload func()
 	onSend   func()            // runs before an upload, after the file's checksum was worked out
+	onPart   func()            // runs each time a part of a file has arrived
 	spoil    bool              // the cloud receives something else than was sent
 	answer   func(*cloud.Item) // changes what the cloud says about a file
 	asked    int               // how often the cloud was asked about a file
@@ -43,7 +44,13 @@ func (h hookedProvider) Upload(ctx context.Context, parentID, name string, f io.
 	if h.q.spoil {
 		f = spoiled{f}
 	}
-	it, err := h.Provider.Upload(ctx, parentID, name, f, size, mtime, id, etag, progress)
+	part := func(n int64) {
+		if h.q.onPart != nil {
+			h.q.onPart()
+		}
+		progress(n)
+	}
+	it, err := h.Provider.Upload(ctx, parentID, name, f, size, mtime, id, etag, part)
 	if err == nil && h.q.answer != nil {
 		h.q.answer(&it)
 	}

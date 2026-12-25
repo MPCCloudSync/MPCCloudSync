@@ -63,6 +63,10 @@ remains readable. Open questions go at the end until they're settled.
   gives no checksum, even when it's asked again, the file counts as uploaded but isn't freed up. A cloud that changes a
   file on its own, as OneDrive for work or school can do with Office documents, shows up as a file that can't sync.
   It's in `internal/vault/confirm.go`, for both clouds and both folder types. (Dec 2026)
+- **Deleting a file while it uploads is the same as deleting it just before.** The upload stops between two parts, never
+  during one, because only then is it certain that the cloud doesn't have the whole file. The unfinished upload is
+  cancelled in the cloud too, so it doesn't hold the name. If all of the file has arrived already, the folder's own rule
+  decides: a Backup Folder keeps it unless **Delete from the cloud too** is on. (Dec 2026)
 - **Events, not polling.** In a Cloud Sync Folder, every open, write and close goes through Cloud Sync. In a Backup Folder,
   Linux reports them (inotify), including when a program closes a file it was writing. Cloud Sync sleeps until then, and
   one timer runs until the next file is due. It searches all open files only when it can't know from events: at the

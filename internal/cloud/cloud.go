@@ -79,6 +79,9 @@ var (
 	ErrAuth         = errors.New("access expired; sign in again")
 	ErrOffline      = errors.New("no connection")
 	ErrBadName      = errors.New("name not allowed in the cloud")
+	// ErrUnwanted, as the cause of an upload's cancelled context, says that the file is gone. The unfinished upload is
+	// ended in the cloud too, instead of kept to carry on later.
+	ErrUnwanted = errors.New("the file was deleted while it was uploading")
 )
 
 // HTTPError is an unexpected response from the provider.

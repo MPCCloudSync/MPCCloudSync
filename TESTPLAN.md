@@ -85,6 +85,7 @@ Add `Cloud Sync test` as a Cloud Sync Folder. Run every test with OneDrive, and 
 | B12. Moved while offline | Disconnect the MPC. Move two files out of a folder to another one, one of them a file that's only in the cloud. Delete the folder they were in. Connect again. | Both files are in their new folder, on the MPC and in the cloud. The old folder is gone from both. |
 | B13. Add again | Tap **Stop syncing**. Change one file on the MPC. Add the folder again, to the same account. | The file you changed is a conflict, with both versions kept. The other files don't upload again and have no extra copies. |
 | B14. A file that's still being written | Copy a file of at least 500 MB into the folder. While it copies, save a project in the folder. | The project uploads while the large file is still copying. The large file uploads once, about 10 seconds after it's complete. |
+| B15. Deleted while it uploads | Copy a file of at least 100 MB into the folder. When it's partly uploaded, delete it on the MPC. Then save a small file with the same name. | The upload stops within about 15 seconds, and the large file isn't in the cloud. The small file uploads once. |
 
 ## C. Backup Folder
 
@@ -99,6 +100,7 @@ Add `Cloud Sync test` as a Backup Folder. Run every test with OneDrive, and then
 | C5. Changed in the cloud, then saved | Change a file in the cloud. Save the same file on the MPC three times, and let each save upload. | The cloud's version is never replaced. There's one conflict copy, with the last save. The MPC's file is unchanged by Cloud Sync. |
 | C6. A file that's still being written | Copy a file of at least 500 MB into the folder. While it copies, save a project in the folder. Then record a sample for a few minutes and save it there. Watch **Recent activity**. | The project uploads while the large file is still copying. Each file uploads once, about 10 seconds after it's complete. |
 | C7. Paused while writing | Start recording a sample to the folder, or start copying a large file to it with MPC's Browser. While it's being written, tap **Cloud Sync** and **Continue**. Leave Cloud Sync open for a minute, and then go back to MPC and let it finish. | While Cloud Sync is open, the file doesn't upload. It uploads once, after it's complete. |
+| C8. Deleted while it uploads | Back up a file. Replace it with one of at least 100 MB, and delete it on the MPC when the new one is partly uploaded. Do it with **Delete from the cloud too** off, and then on. | The upload stops within about 15 seconds. With the setting off, the first version is still in the cloud. With it on, the file is gone. |
 
 ## D. A folder in the cloud and files that can't sync
 
@@ -238,10 +240,12 @@ no matter what Cloud Sync did.
 
 Found, and not fixed:
 
-- If you delete a file while it uploads, Cloud Sync uploads the rest of it, and then deletes it from the cloud. Nothing
-  is lost, but a large file uses the connection for nothing. Until it's done, the folder shows **Uploading** with no
-  changes waiting. **Pause** waits for the same upload.
-- If one file is only in the cloud, **Stop syncing** says that "the 1 file only in the cloud remain there".
+- If you delete a file while it uploads, Cloud Sync uploads the rest of it, and then deletes it from the cloud. A large
+  file uses the connection for nothing. Until it's done, the folder shows **Uploading** with no changes waiting.
+  **Pause** waits for the same upload. In a Backup Folder, the file is deleted from the cloud even if **Delete from the
+  cloud too** is off. That was found in the code after the release. Fixed in 1.4.9.
+- If one file is only in the cloud, **Stop syncing** says that "the 1 file only in the cloud remain there". Fixed in
+  1.4.9.
 
 ### 1.4.7, December 22, 2026
 

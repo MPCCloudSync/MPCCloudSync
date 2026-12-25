@@ -90,8 +90,9 @@ func (st *stopScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapsh
 		return
 	}
 	leave := fmt.Sprintf("Nothing is downloaded, so this works without free space or internet. %s becomes a plain folder "+
-		"with the %s already on the MPC, %s in all. The %s only in the cloud remain there and are listed in \"%s\" in the folder.",
-		which, plural(local, "file", "files"), formatBytes(localBytes), plural(cloudOnly, "file", "files"), app.NoteName)
+		"with the %s already on the MPC, %s in all. The %s only in the cloud %s there and %s listed in \"%s\" in the folder.",
+		which, plural(local, "file", "files"), formatBytes(localBytes), plural(cloudOnly, "file", "files"),
+		verb(cloudOnly, "remains", "remain"), verb(cloudOnly, "is", "are"), app.NoteName)
 	card(0, "Leave them in the cloud", leave, st.verb(), true, "", func() { st.run(u, false) })
 
 	back := fmt.Sprintf("First downloads the %s only in the cloud, %s in all. Then %s becomes a plain folder with "+

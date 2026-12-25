@@ -1,6 +1,6 @@
 {
   "version": "@VERSION@",
-  "message": "Files now upload only when they're complete, and each upload is checked. After you sign in to an account, Add a folder opens right away.",
+  "message": "A file you delete from a Backup Folder while it uploads now remains in the cloud, unless Delete from the cloud too is on.",
   "notices": [],
   "downloads": {
     "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v@VERSION@/MPCCloudSync-@VERSION@.zip", "sha256": "@SHA@"},

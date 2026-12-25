@@ -778,6 +778,14 @@ func writeFrame(dir string, b []byte) {
 	os.Rename(tmp, filepath.Join(dir, "frame.png"))
 }
 
+// verb gives the word that goes with n things.
+func verb(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
+}
+
 func plural(n int, one, many string) string {
 	if n == 1 {
 		return "1 " + one

@@ -672,8 +672,15 @@ func (c *Client) uploadResumable(ctx context.Context, key string, want cloud.Sav
 		progress(off)
 	}
 	// stopped keeps the upload to carry on next time when it stopped part way (Cloud Sync stopping, the connection
-	// dropping, Drive busy), and forgets it when Drive refused it.
+	// dropping, Drive busy), and forgets it when Drive refused it. When the file is gone, it's cancelled.
 	stopped := func(err error) {
+		if context.Cause(ctx) == cloud.ErrUnwanted {
+			c.cancelUpload(session)
+			if c.Uploads != nil {
+				c.Uploads.Del(key)
+			}
+			return
+		}
 		var he *cloud.HTTPError
 		if c.Uploads != nil && !(ctx.Err() != nil || !errors.As(err, &he) || he.Status >= 500 || he.Status == 408 || he.Status == 429) {
 			c.Uploads.Del(key)
