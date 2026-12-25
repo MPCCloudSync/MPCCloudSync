@@ -36,7 +36,7 @@ func main() {
 	dir := flag.String("dir", exeDir, "Cloud Sync's folder: config.json, accounts/")
 	pageDir := flag.String("page-dir", "/run/mpccloudsync/page", "where the screens are drawn (frame.png) and taps arrive (input.sock)")
 	demo := flag.Bool("demo", false, "run against a built-in fake OneDrive (builds with -tags demo only)")
-	restore := flag.Bool("restore", false, "stop syncing every folder without downloading anything, and exit (before an uninstall)")
+	restore := flag.Bool("restore", false, "stop syncing every folder without downloading or uploading anything, and exit (before an uninstall)")
 	showVersion := flag.Bool("version", false, "print the version")
 	flag.Parse()
 	if *showVersion {
@@ -47,7 +47,7 @@ func main() {
 	log.SetPrefix("mpccloudsync: ")
 
 	opt := app.Options{Dir: *dir, ClientID: clientID, GoogleID: googleID, GoogleSecret: googleSecret, Version: version, NSHelper: filepath.Join(exeDir, "mpccloudsync-nsmount"),
-		Connected: netclient.Connected}
+		Connected: netclient.Connected, Releasing: *restore}
 	if *demo {
 		if err := demoSetup(&opt); err != nil {
 			log.Fatal(err)
@@ -71,8 +71,10 @@ func main() {
 		if err != nil {
 			log.Fatalf("stopping sync: %v", err)
 		}
+		sent := a.CheckInUninstalled()
 		// the end of an uninstall: Google sign-ins revoked, the sealed sign-ins and history and their key removed
 		a.ForgetPrivate()
+		<-sent
 		return
 	}
 
@@ -116,7 +118,9 @@ func main() {
 			log.Printf("stopping sync: %v (the folder's files are kept where it says)", err)
 			return
 		}
+		sent := a.CheckInUninstalled()
 		a.ForgetPrivate()
+		<-sent
 		removeLeftovers(*dir, *pageDir)
 	}
 }

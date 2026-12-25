@@ -103,9 +103,7 @@ func bigIdle(t testing.TB, n int) *UI {
 		return len(r) == 1 && r[0].Status.Files == n && r[0].Status.State == "ok" && r[0].Status.Pending == 0
 	})
 	u := New(a, "1.0")
-	stop := make(chan struct{})
-	t.Cleanup(func() { close(stop) })
-	go u.Run(testdir.New(t), stop)
+	startUI(t, u, testdir.New(t))
 	wait("the first frame", func() bool { _, v := u.Frame(); return v > 0 })
 	time.Sleep(3 * time.Second) // the list is saved 2 s after its last change
 	return u

@@ -1,7 +1,6 @@
 package app
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"os"
@@ -9,7 +8,6 @@ import (
 	"sort"
 	"strings"
 	"syscall"
-	"time"
 
 	"mpccloudsync.com/cloudsync/internal/vault"
 )
@@ -20,14 +18,14 @@ const NoteName = vault.NoteName
 // RescueDir is where a released cloud folder's changes that never reached the cloud are put, under the drive.
 const RescueDir = "MPC Cloud Sync - not uploaded"
 
-// ReleaseAll stops syncing every folder without downloading anything, before an uninstall. Files in the cloud are
-// safe there and may not even fit on the drive, so they remain in the cloud. Nothing on the MPC is hidden or lost:
+// ReleaseAll stops syncing every folder without downloading or uploading anything, before an uninstall. Files in the
+// cloud are safe there and may not even fit on the drive, so they remain in the cloud. Nothing on the MPC is hidden or lost:
 //   - a Cloud Sync Folder (from an MPC folder or from OneDrive) becomes a plain folder in the same place in the Browser,
 //     with every file that's on the MPC, plus a note listing the ones in the cloud only (and where they are);
 //   - a Backup Folder was always a plain folder: it just stops being backed up.
 //
-// It tries one last upload first (a minute at most, all folders together) and needs no network otherwise. It returns
-// a line per folder saying what happened.
+// It changes nothing in the cloud and needs no network. Changes that haven't synced remain in the files on the MPC: the
+// Uninstall screen asks about them first. It returns a line per folder saying what happened.
 func (a *App) ReleaseAll() ([]string, error) {
 	if err := a.driveFirst(); err != nil { // before anything changes
 		return nil, err
@@ -40,38 +38,29 @@ func (a *App) ReleaseAll() ([]string, error) {
 	a.mu.Unlock()
 	sort.Slice(rts, func(i, j int) bool { return rts[i].r.Spec.Label < rts[j].r.Spec.Label })
 
-	ctx := a.ctx
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	pctx, cancel := context.WithTimeout(ctx, time.Minute)
-	for _, rt := range rts {
-		if pctx.Err() == nil {
-			rt.r.Push(pctx)
-		}
-	}
-	cancel()
-
 	var lines []string
 	drives := map[string]bool{}
 	for _, rt := range rts {
 		s := rt.r.SpecCopy()
 		var line string
+		unsynced := len(rt.r.NotUploaded())
 		var err error
 		switch s.Kind {
 		case vault.KindCloudBacked, vault.KindCloud:
 			line, err = a.releaseCloudBacked(rt)
 		default:
-			n := len(rt.r.NotUploaded())
 			a.stopRoot(rt)
 			os.RemoveAll(s.StoreDir)
 			line = s.Label + ": no longer syncing. The folder is unchanged."
-			if n > 0 {
-				line += " " + plural(n, "recent change wasn't", "recent changes weren't") + " uploaded and remain in the folder."
-			}
 		}
 		if err != nil {
 			return lines, fmt.Errorf("%s: %w", s.Label, err)
+		}
+		switch {
+		case unsynced == 1:
+			line += " 1 file has changes that aren't in the cloud. It remains in the folder."
+		case unsynced > 1:
+			line += " " + plural(unsynced, "file", "files") + " have changes that aren't in the cloud. They remain in the folder."
 		}
 		lines = append(lines, line)
 		if s.Drive != "" {

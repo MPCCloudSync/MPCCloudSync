@@ -74,10 +74,9 @@ func TestHistoryShots(t *testing.T) {
 		{"folder-all", &activityScreen{root: "sp", label: "Splice"}},
 		{"detail-upload", &eventScreen{e: s.Activity[5], label: "Projects", provider: "onedrive", dest: "OneDrive - Contoso › Documents › MPCCloudSync › MPC One › Projects"}},
 		{"folder", &folderScreen{id: "s"}}, {"settings", &settingsScreen{}},
-		{"add", &addFolderScreen{}},
-		{"add-mpc", &workModeScreen{local: "/media/SD/Samples"}},
-		{"add-mpc-chosen", &workModeScreen{local: "/media/SD/Samples", acct: "od", label: "OneDrive - Contoso", mode: vault.KindCloudBacked}},
-		{"add-cloud", &cloudAccountScreen{}},
+		{"add-account", &accountPickScreen{}}, {"add", &addFolderScreen{acct: "od"}},
+		{"add-mpc", &workModeScreen{local: "/media/SD/Samples", acct: "od"}},
+		{"add-mpc-chosen", &workModeScreen{local: "/media/SD/Samples", acct: "od", mode: vault.KindCloudBacked}},
 		{"uninstall", &uninstallScreen{measured: true, download: map[string]bool{}, plan: []app.UninstallFolder{
 			{ID: "k", Label: "Kits", Kind: string(vault.KindBackup), LocalFiles: 312, LocalBytes: 2 << 30, Free: 20 << 30, Drive: "sd"},
 			{ID: "p", Label: "Projects", Kind: string(vault.KindCloudBacked), LocalFiles: 847, LocalBytes: 492 << 20, CloudOnly: 7101, CloudBytes: 12 << 30, Free: 20 << 30, Drive: "sd"},
@@ -173,9 +172,8 @@ func TestManyAccountsShots(t *testing.T) {
 		name string
 		sc   Screen
 	}{
-		{"many-home", nil}, {"many-cloud", &cloudAccountScreen{}}, {"many-mpc", &workModeScreen{local: "/media/SD/Samples"}},
-		{"many-mpc-chosen", &workModeScreen{local: "/media/SD/Samples", acct: "od-Band", label: "OneDrive - Band", mode: vault.KindBackup}},
-		{"many-pick", &accountPickScreen{title: "Sync Samples to", then: func(string, string) {}}},
+		{"many-home", nil}, {"many-pick", &accountPickScreen{}},
+		{"many-mpc-chosen", &workModeScreen{local: "/media/SD/Samples", acct: "od-Band", mode: vault.KindBackup}},
 	} {
 		u.mu.Lock()
 		u.Home()

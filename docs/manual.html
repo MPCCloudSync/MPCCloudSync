@@ -7,20 +7,21 @@
 <meta property="og:image" content="https://mpccloudsync.com/assets/share.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="MPC Cloud Sync: OneDrive and Google Drive on your Akai MPC"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/favicon.png"><link rel="stylesheet" href="assets/site.css"></head>
-<body><header><div class="bar"><a href="index.html" aria-label="MPC Cloud Sync home page"><img src="assets/logo.png" alt=""></a><a class="name" href="index.html">MPC Cloud Sync</a><nav><a href="index.html">Home</a><a href="setup.html">Setup</a><a href="manual.html" class="on" aria-current="page">User manual</a><a href="https://github.com/MPCCloudSync/MPCCloudSync">GitHub</a></nav></div></header>
+<body><header><div class="bar"><a href="index.html" aria-label="MPC Cloud Sync home page"><img src="assets/logo.png" alt=""></a><a class="name" href="index.html">MPC Cloud Sync</a><nav><a href="index.html">Home</a><a href="setup.html">Install</a><a href="manual.html" class="on" aria-current="page">User manual</a><a href="https://github.com/MPCCloudSync/MPCCloudSync">GitHub</a></nav></div></header>
 <main>
 <h1>User manual</h1>
 <p class="lead">This manual describes each Cloud Sync screen. On the MPC, tap <b>?</b> in the top-right corner of any screen for the same help.</p>
+<p>To install, update or uninstall Cloud Sync, or restore your files, see <a href="setup.html">Install MPC Cloud Sync</a>.</p>
 <p><a href="#home">Home screen</a> · <a href="#accounts">Accounts</a> · <a href="#folder-types">Folder types</a> · <a href="#mpc-folders">A folder on the MPC</a> · <a href="#onedrive-folders">A folder in the cloud</a> · <a href="#storage">Where the files are</a> · <a href="#folder">Folder screen</a> · <a href="#cant-sync">Files that can't sync</a> · <a href="#settings">Settings</a> · <a href="#conflicts">Conflicts</a> · <a href="#trouble">Troubleshooting</a> · <a href="#rescue">If something goes wrong</a></p>
 
 <h2 id="home">Home screen</h2>
 <p>To open Cloud Sync, press <b>Menu</b>, go to the last page and tap <b>Cloud Sync</b>. Cloud Sync asks whether to save your project first. To save it, tap <b>Go back</b>. To open Cloud Sync, tap <b>Continue</b>.</p>
-<img class="shot" loading="lazy" width="1280" height="800" src="assets/shots/ask.png" alt="Save your project first? With the buttons Go back and Continue">
+<img loading="lazy" width="1280" height="800" class="shot" src="assets/shots/ask.png" alt="Save your project first? With the buttons Go back and Continue">
 <p>The MPC pauses while Cloud Sync is open. Your project remains open, and playback carries on where it was when you return. Save first anyway, in case the MPC is turned off or can't carry on. What you play on a MIDI keyboard while the MPC is paused is ignored. If the MPC is playing other gear, such as a synth, over MIDI, its notes end when the MPC pauses. MIDI clock stops too, so gear that follows the MPC's tempo stops or drifts until you return.</p>
 <p>Don't connect or remove an SD card or USB drive while Cloud Sync is open. Return to the MPC first, and eject a drive there before you remove it.</p>
 <p>To return to the MPC, tap the arrow at the top left of the home screen. Syncing runs in the background either way.</p>
 <div class="note"><b>If you don't see "Save your project first?"</b> Cloud Sync couldn't pause the MPC. Instead, the MPC software closes while Cloud Sync is open, and starts again when you return. Unsaved changes are lost, so always save first.</div>
-<img class="shot" loading="lazy" width="1280" height="800" src="assets/shots/home.png" alt="The Cloud Sync home screen">
+<img loading="lazy" width="1280" height="800" class="shot" src="assets/shots/home.png" alt="The Cloud Sync home screen">
 <ul>
   <li><b>Accounts</b> lists each OneDrive and Google Drive account you've signed in to.</li>
   <li><b>Synced folders</b> lists each folder that syncs. The badge on its icon shows its type: arrows both ways for a Cloud Sync Folder, and a green up arrow for a Backup Folder. Each folder also shows its cloud, account and status. Its bar shows how many files are on the MPC, or for a Backup Folder, how many are backed up.</li>
@@ -40,15 +41,16 @@
 </table>
 
 <h2 id="accounts">Accounts</h2>
+<p>For pictures of each step, see <a href="setup.html#onedrive">Set up OneDrive</a> and <a href="setup.html#google-drive">Set up Google Drive</a>.</p>
 <ol>
   <li>Tap <b>Add account</b>.</li>
   <li>Tap <img class="brand" src="assets/onedrive.png" alt=""><b>OneDrive</b> or <img class="brand" src="assets/gdrive.png" alt=""><b>Google Drive</b>.</li>
   <li>Scan the QR code with your phone. Or, on any computer, open the address shown and enter the code.</li>
-  <li>Sign in and approve access. A few seconds later, the account appears on the MPC.</li>
+  <li>Sign in and approve access. A few seconds later, <b>Add a folder</b> opens on the MPC, so you can choose what to sync with the account. To sign in to another account first, tap <b>+ Add another account</b>. To add a folder later, tap the back arrow.</li>
 </ol>
 <p>You never enter your password on the MPC, and it's never sent to the MPC.</p>
-<img class="shot" loading="lazy" width="1280" height="800" src="assets/shots/provider.png" alt="Choosing OneDrive or Google Drive">
-<img class="shot" loading="lazy" width="1280" height="800" src="assets/shots/signin.png" alt="Signing in with a QR code">
+<img loading="lazy" width="1280" height="800" class="shot" src="assets/shots/provider.png" alt="Choosing OneDrive or Google Drive">
+<img loading="lazy" width="1280" height="800" class="shot" src="assets/shots/signin.png" alt="Signing in with a QR code">
 <p>You can add several accounts, such as personal, work, school and Google accounts, and use them at the same time. Tap an account to see its storage, sign in again or sign out.</p>
 <p>Signing out removes the account's folders from the MPC's Browser. For each Cloud Sync Folder, you choose whether to leave cloud-only files in the cloud or download them first. Nothing is deleted from the cloud.</p>
 <div class="note"><b>Work and school accounts</b> Some organizations allow only apps their IT department has approved. If Microsoft says you need an administrator's approval, ask your IT department or use a personal account.</div>
@@ -56,25 +58,31 @@
 <h2 id="folder-types">Folder types</h2>
 <p>There are two folder types:</p>
 <ul>
-  <li><b>Cloud Sync Folder</b> Syncs both ways. Changes on the MPC go to the cloud, and changes in the cloud come to the MPC. That includes deleting. A file you delete on the MPC is deleted in the cloud too, and a file deleted in the cloud is deleted on the MPC. Files you haven't opened for a while are removed from the MPC after they're safely in the cloud. They remain in the Browser and download when you open them.</li>
+  <li><b>Cloud Sync Folder</b> Syncs both ways. Changes on the MPC go to the cloud, and changes in the cloud come to the MPC. That includes deleting. A file you delete on the MPC is deleted in the cloud too, and a file deleted in the cloud is deleted on the MPC. With Google Drive, files you add from a computer don't come to the MPC. Files you haven't opened for a while are removed from the MPC after they're safely in the cloud. They remain in the Browser and download when you open them.</li>
   <li><b>Backup Folder</b> Copies one way. Each change on the MPC is copied to the cloud. Nothing on the MPC is removed, and changes made in the cloud don't come back to it. If a file was changed in the cloud, that version is kept, and the MPC's version is saved beside it in the cloud with "MPC conflict" in its name. If you delete a file on the MPC, its copy remains in the cloud, unless you turn on <b>Delete from the cloud too</b>.</li>
 </ul>
 <div class="note"><b>For a safety copy, choose a Backup Folder.</b> In a Cloud Sync Folder, a file you delete by mistake is deleted in both places. If that happens, look in OneDrive's recycle bin or Google Drive's trash, which keep deleted files for a while.</div>
-<p>To add one, tap <b>+ Add folder</b>. Cloud Sync asks where the files are now:</p>
+<p>To add one, tap <b>+ Add folder</b>, or sign in to a new account. If you have more than one account, choose the one to use. To sign in to a new one, tap <b>Add another account</b>. Cloud Sync then asks where the files are now:</p>
 <table>
   <tr><th>Your files are</th><th>Tap</th><th>Result</th></tr>
   <tr><td>On the MPC, such as Projects or Samples</td><td><b>A folder on the MPC</b></td><td>A Cloud Sync Folder or a Backup Folder, your choice, in OneDrive or Google Drive. The folder remains in the same place in the Browser, so projects still find their samples.</td></tr>
   <tr><td>Already in OneDrive, such as a sample library uploaded from your computer</td><td><b>A folder in the cloud</b></td><td>A Cloud Sync Folder in the Browser. It uses no space on the MPC until you open its files.</td></tr>
 </table>
+<p>You can choose only what works:</p>
+<ul>
+  <li>A folder that already syncs is marked <b>Already synced</b>. You can't choose it again, or a folder inside it.</li>
+  <li>On the MPC, you can't choose a folder or drive that has a synced folder in it. Choose another folder in it instead.</li>
+  <li>A whole SD card or USB drive can only be a Backup Folder.</li>
+</ul>
 
 <h2 id="mpc-folders">A folder on the MPC</h2>
-<p>Choose a folder on an SD card or USB drive, such as Projects or Samples, and tap <b>Use this folder</b>. Then tap the account to sync it to, OneDrive or Google Drive, and the folder type: <b>Cloud Sync Folder</b> or <b>Backup Folder</b>. Tap <b>Start</b>. If a project from that folder is open on the MPC, close it before you do this.</p>
-<img class="shot" loading="lazy" width="1280" height="800" src="assets/shots/mode.png" alt="Choosing the account and the folder type">
+<p>Choose a folder on an SD card or USB drive, such as Projects or Samples, and tap <b>Use this folder</b>. Then choose the folder type, <b>Cloud Sync Folder</b> or <b>Backup Folder</b>, and tap <b>Start</b>. To use another account, go back and choose it first. If a project from that folder is open on the MPC, close it before you do this.</p>
+<img loading="lazy" width="1280" height="800" class="shot" src="assets/shots/mode.png" alt="Choosing the folder type">
 <p>In the cloud, each folder is in <i>MPCCloudSync › this MPC's name › the folder's name</i>, so files from different MPCs never mix. In OneDrive, that's inside your <i>Documents</i> folder, so on a Windows PC it appears in Documents. Folders on the MPC's internal drive aren't supported.</p>
 
 <h2 id="onedrive-folders">A folder in the cloud</h2>
 <p><b>A folder in the cloud</b> works with <img class="brand" src="assets/onedrive.png" alt="">OneDrive only. It adds a folder that's already in OneDrive to the MPC's Browser as a Cloud Sync Folder. On the MPC, it appears on your drive for cloud files, in <i>Cloud › the account's name › the folder's name</i>. Every file is listed right away with its name and size, and downloads the first time you open it. A large sample library uses no space until you open its files. Changes sync both ways.</p>
-<p>This isn't available with Google Drive, so Google Drive accounts are marked <b>Not supported</b>. For the reason, see <a href="index.html#drives">OneDrive and Google Drive</a>.</p>
+<p>This isn't available with <img class="brand" src="assets/gdrive.png" alt="">Google Drive, so <b>A folder in the cloud</b> doesn't appear if you use only Google Drive. Because of how app registrations work with Google, Cloud Sync sees only the files that it creates, which are the ones it syncs or backs up from the MPC. For the same reason, files that you add to a synced folder in Google Drive, such as from a computer, don't come down to the MPC. For pictures of each step, see <a href="setup.html#google-drive">Set up Google Drive</a>.</p>
 
 <h2 id="storage">Where the files are</h2>
 <p>When a folder on the MPC becomes a Cloud Sync Folder, its files move to a folder named <code>.mpccloudsync</code> on the same drive. Cloud Sync shows them in the folder's usual place, so nothing changes in the MPC's Browser and projects still find their samples.</p>
@@ -87,7 +95,7 @@
 
 <h2 id="folder">Folder screen</h2>
 <p>To open a folder's screen, tap the folder on the home screen.</p>
-<img class="shot" loading="lazy" width="1280" height="800" src="assets/shots/folder.png" alt="A folder's screen, with its name, status and paths at the top, then four numbers, two settings and a row of buttons">
+<img loading="lazy" width="1280" height="800" class="shot" src="assets/shots/folder.png" alt="A folder's screen, with its name, status and paths at the top, then four numbers, two settings and a row of buttons">
 <p>The numbers on this screen show where the folder's files are:</p>
 <table>
   <tr><th>On the screen</th><th>What it means</th></tr>
@@ -107,9 +115,9 @@
   <tr><td>Pause</td><td>Stops syncing this folder until you tap <b>Resume</b>. Files already on the MPC still open, and changes wait.</td></tr>
   <tr><td>Keep all files on the MPC</td><td>Cloud Sync Folders only. Downloads every file in the folder and never frees up space. The whole folder then works without internet, for example at a gig. Syncing continues in both directions.</td></tr>
   <tr><td>Free up after</td><td>Cloud Sync Folders only. Sets how long a file can go unopened before it's kept in the cloud only. Tap − or + to choose from 7 days to 2 years or <b>Never</b>, or tap the number to enter 1 to 3,650 days. <b>Default</b> uses the setting in <b>Settings</b>, which is 365 days on a new installation. For files that were in the folder when it became a Cloud Sync Folder, the count starts then.</td></tr>
-  <tr><td>Free up space now</td><td>Cloud Sync Folders only. Removes every file that's safely in the cloud from the MPC right away.</td></tr>
+  <tr><td>Free up space now</td><td>Cloud Sync Folders only. Removes every file that's safely in the cloud from the MPC right away. A file counts as safely in the cloud only after its checksum there matches the file on the MPC.</td></tr>
   <tr><td>Delete from the cloud too</td><td>Backup Folders only. Off by default, so deleting a file on the MPC leaves its copy in the cloud. When it's on, deleting a file on the MPC deletes it in the cloud too. The cloud keeps it in its recycle bin or trash for a while.</td></tr>
-  <tr><td>Stop syncing</td><td>A Backup Folder stops copying and remains as it is. Nothing is deleted from the cloud. If some files in a Cloud Sync Folder are only in the cloud, you choose <b>Leave them in the cloud</b> or <b>Bring everything back</b>. <b>Leave them in the cloud</b> downloads nothing. The folder becomes a plain folder in the same place in the Browser. It has the files already on the MPC and a list of the rest. <b>Bring everything back</b> downloads the rest first, and it's available only when the files fit on the drive.</td></tr>
+  <tr><td>Stop syncing</td><td>A Backup Folder stops copying and remains as it is. Nothing is deleted from the cloud. If some files in a Cloud Sync Folder are only in the cloud, you choose <b>Leave them in the cloud</b> or <b>Bring everything back</b>. <b>Leave them in the cloud</b> downloads nothing. The folder becomes a plain folder in the same place in the Browser. It has the files already on the MPC and <a href="setup.html#cloud-only-list">a list of the rest</a>, named <i>In the cloud only - MPC Cloud Sync.txt</i>. <b>Bring everything back</b> downloads the rest first, and it's available only when the files fit on the drive.</td></tr>
 </table>
 
 <h2 id="cant-sync">Files that can't sync</h2>
@@ -122,14 +130,14 @@
 </ul>
 
 <h2 id="settings">Settings</h2>
-<img class="shot" loading="lazy" width="1280" height="800" src="assets/shots/settings.png" alt="Settings">
+<img loading="lazy" width="1280" height="800" class="shot" src="assets/shots/settings.png" alt="Settings">
 <ul>
   <li><b>Drive for cloud files</b> The drive that keeps files you open from the cloud. A folder named Cloud appears on it in the Browser. It also keeps your sign-ins and the sync history, encrypted so that only this MPC can read them. While the drive is out, your accounts show <b>Drive not connected</b> and wait for it. You can change the drive only if you have no folders that started in the cloud.</li>
   <li><b>Free up after</b> The default for Cloud Sync Folders, which is 365 days on a new installation. Tap the number to enter any number of days. Each folder can have its own setting.</li>
-  <li><b>Check for updates</b> On by default. Once a day, Cloud Sync checks this website for a newer version. When one is available, Cloud Sync tells you once after the MPC starts, and in <b>Settings</b>. The check also adds your MPC to an anonymous install count: a random number, the version and the chip type. For details, see the <a href="privacy.html">privacy policy</a>. Nothing about you or your files is sent. Turning this off stops both.</li>
-  <li><b>Update now</b> Downloads the new version, checks it against its SHA-256 checksum and installs it. Cloud Sync then restarts, and syncing continues. <b>Check now</b> looks for a new version right away. You can also update with the <a href="setup.html">install command</a>.</li>
+  <li><b>Check for updates</b> On by default. After it starts, and then once a day, Cloud Sync checks this website for a newer version. When one is available, Cloud Sync tells you once after the MPC starts, and in <b>Settings</b>. It also sends an anonymous check-in, so this project can count how many MPCs use Cloud Sync: a random install number, the version and the chip type. When you uninstall Cloud Sync, a last check-in says that it's gone. For details, see the <a href="privacy.html">privacy policy</a>. Nothing about you or your files is sent. Turning this off stops all of it.</li>
+  <li><b>Update now</b> Downloads the new version, checks it against its SHA-256 checksum and installs it. Cloud Sync then restarts, and syncing continues. <b>Check now</b> looks for a new version right away.</li>
   <li><b>Recent activity</b> The latest downloads, uploads, conflicts and problems in every folder, with the same filters as Sync history. Tap an entry to see all of it. The history keeps the latest 2,000 entries, and it remains after Cloud Sync restarts or updates.</li>
-  <li><b>Uninstall Cloud Sync</b> Removes Cloud Sync from the MPC. Files on the MPC remain where they are, and nothing is deleted from the cloud. For the steps and what happens to each folder, see <a href="setup.html#remove">Remove MPC Cloud Sync</a>.</li>
+  <li><b>Uninstall Cloud Sync</b> Removes Cloud Sync from the MPC. Files on the MPC remain where they are, and nothing is deleted from the cloud. For the steps and what happens to each folder, see <a href="setup.html#remove">Uninstall MPC Cloud Sync</a>.</li>
 </ul>
 
 <h2 id="conflicts">Conflicts</h2>
@@ -139,7 +147,7 @@
   <li>You add a folder that the cloud already has, for example after you reinstall Cloud Sync, and a file in it is different.</li>
 </ul>
 <p>The cloud's version keeps the name. The MPC's version is saved beside it as <i>name (MPC conflict date time)</i>, for example <i>Beat (MPC conflict 2026-12-22 0017).xpj</i>, and it uploads too. Files that are the same in both places remain one file.</p>
-<img class="shot" loading="lazy" width="1280" height="800" src="assets/shots/conflict.png" alt="Choosing between two versions of a project">
+<img loading="lazy" width="1280" height="800" class="shot" src="assets/shots/conflict.png" alt="Choosing between two versions of a project">
 <p>To choose the version you want to use:</p>
 <ol>
   <li>On the home screen, tap <b>conflicts to resolve</b> at the top. You can also tap it on a folder, to see only that folder's conflicts.</li>
@@ -154,7 +162,7 @@
 
 <h2 id="trouble">Troubleshooting</h2>
 <h3>Cloud Sync isn't in the menu</h3>
-<p>Cloud Sync needs MPC 3.11 or later, with <b>Enable Enhancements</b> and <b>Launchers</b> turned on in <b>Preferences</b> &gt; <b>Enhancements</b>. It's on the last page of the menu. On a USB drive or SD card, the Cloud Sync folder must be in a folder named <b>Launchers</b> at the top level of the drive.</p>
+<p>It's on the last page of the menu. If it isn't there, check that <b>Enable Enhancements</b> and <b>Launchers</b> are still on in <b>Preferences</b> &gt; <b>Enhancements</b>. If they are, <a href="setup.html">install Cloud Sync</a> again. Your accounts, folders and settings are kept.</p>
 <h3>A folder looks empty, or syncing stopped, after an MPC update</h3>
 <p>Your files aren't lost. Updating the MPC's software removes the part of Cloud Sync that starts syncing at power-on, and Cloud Sync Folders look empty until it's back. Press <b>Menu</b> and tap <b>Cloud Sync</b> once. Your accounts, folders and settings remain. For details, see <a href="#storage">Where the files are</a>.</p>
 <h3>A folder looks empty on a computer</h3>
@@ -163,6 +171,10 @@
 <p>When the Cloud Sync service can't start, the MPC keeps running and Cloud Sync doesn't open. Each tap writes what happened to <code>/data/mpc-addins/mpccloudsync/launcher.log</code>. On the MPC's command line, <code>systemctl status mpccloudsync</code> shows the service's state, and <code>journalctl -u mpccloudsync</code> shows its log. To get your files back, see <a href="#rescue">If something goes wrong</a>.</p>
 <h3>A file doesn't open</h3>
 <p>A file that's only in the cloud downloads first. Check that the MPC is connected to the internet. Large files take a moment.</p>
+<h3>A file you just saved hasn't uploaded</h3>
+<p>Cloud Sync waits until the program that's saving the file closes it, and then 10 more seconds, so that only complete files upload. Before you turn the MPC off, check that the status is <b>Up to date</b>. If a file hasn't uploaded by then, it uploads the next time the MPC is on.</p>
+<h3>The copy in the cloud doesn't match the file on the MPC</h3>
+<p>After each upload, Cloud Sync compares the cloud's checksum with the file on the MPC. If they differ, it uploads the file again. After 3 tries, it shows the file as one that can't sync. The file on the MPC isn't changed or removed. To try again, tap <b>Sync now</b>.</p>
 <h3>An upload stopped partway</h3>
 <p>When an upload stops partway, for example because the MPC restarts or the network drops, Cloud Sync continues it from where it stopped. This works with OneDrive and Google Drive. A file that changed in the meantime starts over.</p>
 <h3>Sync history says OneDrive is holding a file's name</h3>
@@ -176,10 +188,8 @@
 <p>Files that finished syncing are in the cloud. Files on the MPC are on your SD card or USB drive, even when their folder looks empty. Try these steps in order, and stop when your files are back.</p>
 <ol class="steps">
   <li><b>Repair Cloud Sync.</b> Restart the MPC, press <b>Menu</b>, go to the last page and tap <b>Cloud Sync</b>. Cloud Sync repairs itself, and your folders appear again.</li>
-  <li><b>Uninstall Cloud Sync.</b> In Cloud Sync, go to <b>Settings</b> and tap <b>Uninstall Cloud Sync</b>. Your files go back to their folders.</li>
-  <li><b>Use the rescue command.</b> If Cloud Sync doesn't open or uninstall, connect all your SD cards and USB drives. Then enter this command on the MPC's command line. For how to open it, see the <a href="setup.html#command">setup guide</a>.
-<pre><code>wget -qO- mpccloudsync.com/u | sh</code></pre>
-  The command stops Cloud Sync, puts the files back in their folders and removes Cloud Sync. It works even when Cloud Sync is damaged or already gone. If a folder already has a file with the same name, both are kept. Cloud Sync's copy is then in a folder named <i>Recovered by Cloud Sync</i>. The command can't always end Cloud Sync's access to your cloud account. To make sure, remove MPC Cloud Sync at <a href="https://account.microsoft.com/privacy/app-access">account.microsoft.com</a> or <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>.</li>
+  <li><b>Uninstall Cloud Sync.</b> In Cloud Sync, go to <b>Settings</b> and tap <b>Uninstall Cloud Sync</b>. Your files go back to their folders. For the steps, see <a href="setup.html#remove">Uninstall MPC Cloud Sync</a>.</li>
+  <li><b>Use the restore command.</b> If Cloud Sync was deleted, or doesn't open or uninstall, one command moves the files on the MPC back to their original folders. For the steps, see <a href="setup.html#rescue">Restore your files to their original folders</a>.</li>
 </ol>
 <h3>Copy the files by hand</h3>
 <p>You can also get your files with a computer:</p>

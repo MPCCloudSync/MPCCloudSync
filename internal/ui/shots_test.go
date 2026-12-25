@@ -68,6 +68,8 @@ func topName(u *UI) string {
 		return "help"
 	case *providerScreen:
 		return "provider"
+	case *addFolderScreen:
+		return "add"
 	}
 	return "?"
 }
@@ -184,6 +186,9 @@ func TestScreens(t *testing.T) {
 	fg.Approve()
 	waitUntil(t, "signed in", func() bool { s := a.Snapshot(); return s.SignIn != nil && s.SignIn.State == "done" })
 	save(u, "04-signed-in")
+	if topName(u) != "add" {
+		t.Fatalf("after signing in: %s", topName(u))
+	}
 	acct := a.Snapshot().Accounts[0]
 
 	u.mu.Lock()
@@ -259,12 +264,12 @@ func TestScreens(t *testing.T) {
 	tap(u, 40, 38)
 	u.mu.Lock()
 	u.Pop()
-	u.Push(&localBrowseScreen{})
+	u.Push(&localBrowseScreen{acct: acct.ID})
 	u.mu.Unlock()
 	save(u, "08-mpc-folders")
 	u.mu.Lock()
 	u.Pop()
-	u.Push(&workModeScreen{local: filepath.Join(sd, "Samples"), acct: acct.ID, label: acct.Label, mode: vault.KindCloudBacked})
+	u.Push(&workModeScreen{local: filepath.Join(sd, "Samples"), acct: acct.ID, mode: vault.KindCloudBacked})
 	u.mu.Unlock()
 	save(u, "09-work-mode")
 	u.mu.Lock()

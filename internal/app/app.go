@@ -47,7 +47,10 @@ type Options struct {
 	Version      string        // this build; no version (tests) means no update check
 	UpdateURL    string        // default DefaultUpdateURL
 	UpdateFirst  time.Duration // first update check this long after start (default 20 s, for the network to come up)
-	StatsURL     string        // where the install count goes (default DefaultStatsURL; "-" for none)
+	StatsURL     string        // where the check-in goes (default DefaultStatsURL; "-" for none)
+
+	Releasing        bool          // only to make every folder a plain folder again (ReleaseAll): nothing syncs or checks for updates
+	UninstallCheckIn time.Duration // how long an uninstall gives its check-in at most (default 5 s)
 	// Update now: where the download is unpacked (default /tmp), this MPC's chip as named in latest.json (default
 	// from the build), and how the install is started so it outlives this process (default systemd-run).
 	UpdateTmp   string
@@ -116,7 +119,7 @@ type App struct {
 	checkErr    string       // and it failed
 	instDir     string       // its working folder
 	checkedAt   time.Time
-	pingedAt    time.Time // last install count sent
+	pingedAt    time.Time // last check-in sent
 	updWake     chan struct{}
 }
 
@@ -276,14 +279,14 @@ func (a *App) Start(ctx context.Context) error {
 		}
 	}
 	for _, ac := range a.accountList() {
-		if !a.accountWaiting(ac.file.ID) { // the others start when the drive with their sign-in is back
+		if !a.opt.Releasing && !a.accountWaiting(ac.file.ID) { // the others start when the drive with their sign-in is back
 			a.runAccount(ac)
 		}
 	}
 	if !a.opt.NoMount {
 		go a.watchMPC(ctx)
 	}
-	if a.opt.Version != "" {
+	if a.opt.Version != "" && !a.opt.Releasing {
 		if a.opt.UpdateFirst == 0 {
 			a.opt.UpdateFirst = 20 * time.Second
 		}
@@ -654,9 +657,11 @@ func (a *App) startRoot(s vault.Spec, fresh bool) error {
 	if s.Kind != vault.KindBackup && !a.opt.NoMount {
 		a.mount(rt)
 	}
-	go r.Run(ctx)
-	if s.Kind == vault.KindBackup {
-		go r.Watch(ctx, 15*time.Minute)
+	if !a.opt.Releasing {
+		go r.Run(ctx)
+		if s.Kind == vault.KindBackup {
+			go r.Watch(ctx, 15*time.Minute)
+		}
 	}
 	go func() { // save the index now and then, and on the way out
 		t := time.NewTicker(time.Minute)

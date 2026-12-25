@@ -18,7 +18,7 @@ import (
 // Every screen with the most and longest content it can get (seven accounts, seven folders, long names, paths,
 // errors and counts), drawn from a made-up snapshot. It always runs and fails when anything tappable lands outside
 // the screen, which is what a list that doesn't scroll or a row of cards that doesn't wrap does. To see the
-// pictures as well: STRESS=/tmp/stress go test -run TestStress ./internal/ui/
+// pictures as well: the pictures file of the Tests run on GitHub (stress)
 func TestStress(t *testing.T) {
 	out := os.Getenv("STRESS")
 	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "c", NoMount: true})
@@ -99,6 +99,13 @@ func TestStress(t *testing.T) {
 	s := app.Snapshot{Accounts: accts, Roots: roots, Activity: acts, DeviceName: "MPC Live III Studio B Main Unit", FreeUpDays: 3650, ClientIDSet: true,
 		Update: &app.UpdateView{On: true, Current: "1.2.18", Newer: "1.10.100", CanUpdate: true, Message: strings.Repeat("A long message about what's new. ", 6), CheckErr: "Couldn't reach mpccloudsync.com. Check that the MPC is connected to the internet."},
 		SignIn: &app.SignInView{Code: "ABCD-EFGH-IJKL", URL: "https://www.microsoft.com/link/devicelogin", Provider: "onedrive", State: "error", Err: "Microsoft didn't allow the sign in. Details: " + strings.Repeat("AADSTS50020 ", 12), ExpiresIn: 14 * time.Minute}}
+	var onMPC []app.LocalFolder
+	var inCloud []app.RemoteFolder
+	for i := 0; i < 60; i++ {
+		n := long + " " + long + " " + strconv.Itoa(i)
+		onMPC = append(onMPC, app.LocalFolder{Name: n, Path: "/media/SD/" + n, Synced: i%2 == 0})
+		inCloud = append(inCloud, app.RemoteFolder{Name: n, Path: "/" + n, Synced: i%2 == 0})
+	}
 	shots := []struct {
 		name string
 		sc   Screen
@@ -108,10 +115,14 @@ func TestStress(t *testing.T) {
 		{"history", &activityScreen{root: "r1", label: long}}, {"event", &eventScreen{e: vault.Event{Time: time.Now().Add(-90 * time.Second), Root: "r1", Kind: "error",
 			Path: "Projects/" + long + "_[ProjectData]/" + long + " Final Mix Version 12 (copy).WAV",
 			Text: "Download failed. Open the file to try again. Details: HTTP 503 serviceNotAvailable: " + strings.Repeat("The service is temporarily unavailable. ", 5), Bytes: 4397096}, label: long}}, {"activity", &activityScreen{}}, {"settings", &settingsScreen{}},
-		{"workmode", &workModeScreen{local: "/media/SD/" + long, acct: "od-1", label: accts[0].Label}}, {"signin", &signInScreen{provider: "onedrive", started: true}},
-		{"provider", &providerScreen{}}, {"add-cloud", &cloudAccountScreen{}}, {"workmode-new", &workModeScreen{local: "/media/SD/" + long}},
-		{"add", &addFolderScreen{}}, {"pick", &accountPickScreen{title: "Sync " + long + " to", then: func(string, string) {}}},
-		{"stop-account", &stopScreen{account: "od-1", label: accts[0].Label}}, {"uninstall", &uninstallScreen{measured: true, plan: plan, download: map[string]bool{"r1": true}}}, {"waiting", &activityScreen{filter: "waiting"}}, {"folder-ok", &folderScreen{id: "r7"}},
+		{"workmode", &workModeScreen{local: "/media/SD/" + long, acct: "od-1"}}, {"signin", &signInScreen{provider: "onedrive", started: true}},
+		{"provider", &providerScreen{}}, {"workmode-chosen", &workModeScreen{local: "/media/SD/" + long, acct: r8.Account, mode: vault.KindCloudBacked}},
+		{"pick-synced", &localBrowseScreen{acct: "od-1", path: "/media/SD/" + long, loadedFor: "/media/SD/" + long, loaded: true, folders: onMPC, cant: long + " has a folder in it that already syncs. Choose another folder in it."}},
+		{"pick-cloud-synced", &remoteBrowseScreen{acct: "od-1", label: accts[0].Label, path: "/" + long, loadedFor: "/" + long, folders: inCloud, cant: "This folder is inside a folder that already syncs with the MPC."}},
+		{"pick-cloud", &remoteBrowseScreen{acct: "od-1", label: accts[0].Label, path: "/" + long, loadedFor: "/" + long, folders: inCloud, files: 1234567}},
+		{"workmode-drive", &workModeScreen{local: "/media/SD/" + long, acct: "od-1", mode: vault.KindBackup, cantSync: long + " can only be a Backup Folder. For a Cloud Sync Folder, choose a folder in it, such as Projects."}},
+		{"add", &addFolderScreen{acct: "od-1"}}, {"add-google", &addFolderScreen{acct: r8.Account}}, {"pick", &accountPickScreen{}},
+		{"stop-account", &stopScreen{account: "od-1", label: accts[0].Label}}, {"uninstall", &uninstallScreen{measured: true, plan: plan, download: map[string]bool{"r1": true}}}, {"waiting", &activityScreen{filter: "waiting"}}, {"unsynced", &unsyncedScreen{syncing: true}}, {"folder-ok", &folderScreen{id: "r7"}},
 		{"conflicts", &activityScreen{filter: "conflicts"}}, {"resolve", &resolveScreen{root: "r7", copy: confs[1].Copy}}, {"resolve-cloud", &resolveScreen{root: "r7", copy: confs[1].Copy, cloud: true}},
 		{"resolve-busy", &resolveScreen{root: "r7", copy: confs[1].Copy, busy: true}}, {"resolved", &resolveScreen{root: "r7", copy: "gone"}}, {"resolve-all", &resolveAllScreen{}}, {"resolve-all-cloud", &resolveAllScreen{root: "r1", cloud: true}},
 		{"stop-choice", &stopScreen{rootID: "r7", label: long}}, {"stop-all-here", &stopScreen{rootID: "r8", label: long}}, {"resolve-google", &resolveScreen{root: "r8", copy: confs[1].Copy}}, {"resolve-google-cloud", &resolveScreen{root: "r8", copy: confs[1].Copy, cloud: true}},

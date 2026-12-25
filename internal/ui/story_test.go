@@ -132,9 +132,9 @@ func TestStory(t *testing.T) {
 		t.Fatal(err)
 	}
 	home()
-	push(&localBrowseScreen{path: sd})
+	push(&localBrowseScreen{acct: acct.ID, path: sd})
 	shot("06-mpc-folders")
-	push(&workModeScreen{local: filepath.Join(sd, "Projects"), acct: acct.ID, label: acct.Label, mode: vault.KindCloudBacked})
+	push(&workModeScreen{local: filepath.Join(sd, "Projects"), acct: acct.ID, mode: vault.KindCloudBacked})
 	shot("07-mode")
 	if err := a.AddWorkingFolder(acct.ID, filepath.Join(sd, "Projects"), vault.KindCloudBacked); err != nil {
 		t.Fatal(err)

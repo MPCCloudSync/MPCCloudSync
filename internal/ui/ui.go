@@ -371,6 +371,9 @@ func (u *UI) drawLocked(s *app.Snapshot) *Canvas {
 			}
 		}
 	}
+	if si, ok := u.top().(*signInScreen); ok && si.started && s.SignIn != nil && s.SignIn.State == "done" {
+		u.signedIn(s)
+	}
 	scr := u.top()
 	u.header(c, scr, s)
 	body := image.Rect(0, 84, u.w, u.h)

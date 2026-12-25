@@ -14,6 +14,13 @@ remains readable. Open questions go at the end until they're settled.
   scan a QR code with a phone and finish there. (Nov 2026)
 - **OneDrive first, then Google Drive.** OneDrive works with personal and work or school accounts, and the user can
   switch between them. Google Drive has to work for everyone, so there is no personal-only setup. (Nov–Dec 2026)
+- **Add a folder opens right after a sign-in.** An account does nothing until it has a folder, so there's no "Signed in"
+  screen to tap through. Both clouds open the same screen, with the new account chosen already. It names that account
+  and has **+ Add another account**, so adding a second one doesn't go through the home screen. Signing in again
+  to an account that has folders goes back to where it started. (Dec 2026)
+- **Don't show what an account can't do.** **A folder in the cloud** needs OneDrive. It isn't shown after a Google Drive
+  sign-in or with only Google Drive accounts, and Google Drive accounts aren't listed for it. The website and manual
+  explain why. (Dec 2026)
 - **Google Drive uses the `drive.file` permission.** Cloud Sync sees only the files it creates or is given, not the
   whole Drive. This keeps Google's review light and keeps the app's reach small. (Dec 2026)
 - **SD cards and external drives only.** The first versions don't use the MPC's internal drive. (Dec 2026)
@@ -23,8 +30,16 @@ remains readable. Open questions go at the end until they're settled.
 
 - **Two folder types only: Cloud Sync Folder and Backup Folder.** A Cloud Sync Folder syncs both ways; a Backup
   Folder copies one way, from the MPC to the cloud. Both terms are capitalized. (Dec 2026)
-- **One "+ Add folder" flow.** It asks where the folder is: "A folder on the MPC" or "A folder in the cloud", then
-  walks through the rest. (Dec 2026)
+- **One "+ Add folder" flow, and the account comes first.** With no account, it signs in. With one, it uses that one.
+  With more, it asks which, and offers to add another. Then it asks where the files are, "A folder on the MPC" or
+  "A folder in the cloud", then for the folder, and for a folder on the MPC, its type. Before, the account was asked
+  last, beside the folder type, so other accounts still showed up after one was chosen. Now each screen shows only
+  the chosen account and what it can do, and it's the same flow as after a sign-in. (Dec 2026)
+- **Only what works is offered.** From the MPC, a folder is a Cloud Sync Folder or a Backup Folder, with either cloud.
+  From the cloud (OneDrive only), it's always a Cloud Sync Folder, because there's nothing on the MPC to back up. A
+  folder that already syncs is marked and can't be opened or chosen, and a whole drive offers only Backup Folder. The
+  rules are in `CantAdd` and `CantAddCloud`, which both the screens and the adding itself use. A OneDrive folder around
+  one that syncs, such as Documents, can still be added, because each of them gets every change. (Dec 2026)
 - **Cloud folders appear under `Cloud/<account>/<folder>` on the drive.** Files download when they're opened, and
   files not used for a while can be freed up from the MPC while they remain in the cloud. (Dec 2026)
 - **Conflicts keep both copies.** Nothing is overwritten silently. (Nov 2026)
@@ -37,6 +52,23 @@ remains readable. Open questions go at the end until they're settled.
   never replaced. The MPC's version goes beside it once, and later saves update that copy. (Dec 2026)
 - **A file counts as changed in the cloud only if its content changed.** Google Drive raises a file's version number on
   its own after an upload, so Cloud Sync compares the content's fingerprint. (Dec 2026)
+- **A file uploads 10 seconds after the program writing it closes it, if it stays closed.** The rule is the same for both
+  folder types, for new and changed files, and after a restart. It's in one place, `internal/vault/quiet.go`. A wait alone
+  isn't enough: opening Cloud Sync pauses MPC, so a half-written file can sit unchanged for as long as the screens are
+  open. The 10 seconds are for programs that close a file and open it again to write more. A longer wait would make it
+  more likely that someone turns the MPC off before a save is in the cloud. (Dec 2026)
+- **An upload counts only when the cloud's checksum matches the file on the MPC.** Until then, the file is still waiting,
+  and it's never freed up. If they differ because the file changed during the upload, the wait starts again. If the
+  cloud's copy is wrong, the file uploads again, and after 3 tries it's listed as a file that can't sync. If the cloud
+  gives no checksum, even when it's asked again, the file counts as uploaded but isn't freed up. A cloud that changes a
+  file on its own, as OneDrive for work or school can do with Office documents, shows up as a file that can't sync.
+  It's in `internal/vault/confirm.go`, for both clouds and both folder types. (Dec 2026)
+- **Events, not polling.** In a Cloud Sync Folder, every open, write and close goes through Cloud Sync. In a Backup Folder,
+  Linux reports them (inotify), including when a program closes a file it was writing. Cloud Sync sleeps until then, and
+  one timer runs until the next file is due. It searches all open files only when it can't know from events: at the
+  start, for new folders, after events were lost, and when a waiting file was opened again. The fsnotify library didn't
+  offer the close event, so `internal/vault/watch.go` asks Linux itself. A look at the whole folder every 15 minutes is
+  only a safety net. (Dec 2026)
 - **One file in the cloud is on the list once.** If an upload finds its name taken by a file the list has under another
   name, that file was renamed in the cloud: the rename is applied first. A list that has a file twice is repaired at the
   start, and what's on the MPC is uploaded again rather than guessed about. (Dec 2026)
@@ -64,9 +96,22 @@ remains readable. Open questions go at the end until they're settled.
   the folder syncs with the same place again, it's deleted first, and a Backup Folder never copies it. A file of that
   name that isn't Cloud Sync's list isn't deleted. (Dec 2026)
 - **An update check at startup, on by default.** It can be turned off in Settings. (Dec 2026)
-- **Install counts only.** Cloud Sync sends a random install ID, its version and the processor type, nothing else.
+- **A check-in, and nothing else.** Cloud Sync sends a random install ID, its version and the processor type, after each
+  start and then once a day. It's called a check-in, not an install count: the MPC sends no count, and the sheet does
+  the counting by install ID, so more than one a day changes nothing. (Dec 2026)
+- **Uninstalling asks about changes that haven't synced, and restoring files never syncs.** Uninstall lists the waiting
+  changes, says that the files are saved on the MPC, and offers **Finish syncing** or **Uninstall now**. When the syncing
+  is done, it waits for a tap: it never uninstalls on its own. The restore command only moves files back to their
+  folders and changes nothing in the cloud (`Options.Releasing`). Before 1.4.8, both spent up to a minute on a last sync,
+  which could be too short, hid what was left, and could delete files in the cloud that were deleted on the MPC.
   (Dec 2026)
-- **Install counts go to a Google Form owned by the project Gmail.** The form "MPC Cloud Sync installs" and its sheet
+- **An uninstall checks in as version 0.** Without it, an install that's gone looks the same as one that's offline. It
+  needs no change to the form, and the install's earlier rows say which version it was. It isn't sent if the update
+  check is off. An MPC that's offline can't say so, and neither can a Cloud Sync that was deleted while it wasn't running. (Dec 2026)
+- **The update check and the check-in are best effort, and nothing waits for them.** They run in the background,
+  one request each with a time limit, with no retry until the next check, and hold no lock while they wait. The update
+  check goes first. An uninstall gives its check-in 5 seconds at most, while it ends the sign-ins. (Dec 2026)
+- **Check-ins go to a Google Form owned by the project Gmail.** The form "MPC Cloud Sync installs" and its sheet
   belong to mpccloudsync@gmail.com, and 1.3.1 and later post to it. The old form went with the old project Google
   account, so installs of 1.3.0 and earlier still sync but aren't counted. SETUP.md has the steps and the formulas for
   reading the counts. (Dec 2026)
@@ -97,15 +142,17 @@ remains readable. Open questions go at the end until they're settled.
   side, and the actions along the bottom. Names and paths were cut off in a card half the screen wide. Each card says
   in plain words what it counts, because "Files" and "Cloud only" weren't clear to someone new. (Dec 2026)
 - **The website's pictures are drawn by the app** (`TestSitePictures`), from made-up accounts, so they match it. After a
-  change to a screen: `SITE=docs/assets go test -run TestSitePictures ./internal/ui/`. `go run ./cmd/mksite` builds the
-  pages. (Dec 2026)
+  change to a screen, copy the ones GitHub drew: the `site` folder in the `pictures` file of the **Tests** run.
+  `go run ./cmd/mksite` builds the pages. (Dec 2026)
 - **Say what can surprise people about their files:** deleting syncs both ways in a Cloud Sync Folder, and the folder
   looks empty when Cloud Sync isn't running, because its files are in `.mpccloudsync` on the drive. The website also
   says what was tested, and that Akai doesn't test or support launchers. (Dec 2026)
 - **Files can always be put back without Cloud Sync.** `launcher/rescue.sh`, at mpccloudsync.com/u, needs neither a
   working program nor its settings. `folder.txt` beside each folder's files says where they belong, and *Where your
   files are.txt* says it to a person with the card in a computer. It overwrites nothing, and removes Cloud Sync only
-  after every file is back. The address is /u, not /fu, which reads as an insult. (Dec 2026)
+  after every file is back. The address is /u, not /fu, which reads as an insult. People see it as restoring files, not
+  as a rescue: "rescue" sounds as if the files were lost. It says how many files it will move, and their size, before
+  it changes anything, and doesn't ask, because it only moves files back and overwrites nothing. (Dec 2026)
 - **A file on the MPC is never overwritten by one that Cloud Sync only thinks is missing.** A new folder's files are taken in
   before anything reads the cloud (`startRoot`). Up to 1.4.1 that was a race, and a file that lost it counted as in the
   cloud only, so opening it downloaded the cloud's version over it. Each start looks for such files (`ClaimUnseen`), and
@@ -122,7 +169,7 @@ remains readable. Open questions go at the end until they're settled.
   Offline as soon as the MPC has no network address, or when an account's cloud hasn't answered for 10 seconds
   (`cloud.Link`). A download that MPC waits for gives up in seconds (`cloud.WithHurry`). (Dec 2026)
 - **Uninstalling needs every drive that has Cloud Sync Folders.** Without the drive, its files would remain in
-  `.mpccloudsync` with nothing to show them. For a drive that's gone for good, the rescue command takes `lost`.
+  `.mpccloudsync` with nothing to show them. For a drive that's gone for good, the restore command takes `lost`.
   (Dec 2026)
 - **An app, not a tile or an add-in.** That's the word people know. Akai's word, launcher, is used once in the setup
   guide. The website has a License and warranty page. (Dec 2026)
@@ -138,7 +185,22 @@ remains readable. Open questions go at the end until they're settled.
   publishes releases and the donation link. Commits use the project's name and address. (Dec 2026)
 - **Donations go to the author's PayPal.Me link,** on the home page and at the bottom of each page. It's the one place on
   the website with a personal name. A donation doesn't buy support, features or a warranty. (Dec 2026)
-- **The top menu is Home, Setup, User manual and GitHub.** Privacy and License and warranty are linked at the bottom of every
+- **The website asks, then walks through.** The home page asks two questions: SD card or internet, and OneDrive or Google
+  Drive. The questions have no pictures. Each answer goes to its own steps with pictures on the install page, which ends with uninstalling and restoring files.
+  Google Drive's limits are said before its steps. Each set of steps is complete, so each starts with the enhancements it
+  needs: **Launchers** for an SD card, **Launchers** and **Developer Panel** for the internet, and **Developer Panel** for
+  the restore command. The last two turn off **Developer Panel** at the end, as good practice for security. (Dec 2026)
+- **The install page and the manual don't repeat each other.** Installing, updating, uninstalling and restoring files are
+  only on the install page. The manual is about using Cloud Sync, and links there. They stay two pages, because installed
+  versions link to `setup.html`, and the way to install shouldn't be the start of a long manual. (Dec 2026)
+- **The download is the zip itself.** It's a step for the SD card, not a button at the top of the site, and it never leads to
+  a page on GitHub. `mksite` takes the address from `latest.json`, so each release updates it, and a test checks it.
+  (Dec 2026)
+- **Pictures of the MPC's own screens** (`mpc-*.png`) are taken on an MPC. They must show no addresses, serial numbers,
+  accounts or project names. A setting is shown as just its name and check box, so it's clear which one is meant. The restore command's messages are text on the page, not a picture, because running it
+  removes Cloud Sync, and text is easy to keep the same as the script. (Dec 2026)
+- **The top menu is Home, Install, User manual and GitHub.** The install page's address is still `setup.html`, because
+  installed versions show it. Privacy and License and warranty are linked at the bottom of every
   page. `privacy.html` keeps its address, because the Google and Microsoft sign-in pages link to it. (Dec 2026)
 - **Home: mpccloudsync.com and the MPCCloudSync GitHub org.** The website is GitHub Pages from `main` `/docs`. DNS is
   at Squarespace. (Dec 2026)
@@ -253,6 +315,18 @@ remains readable. Open questions go at the end until they're settled.
 - **Every release is tested on a real MPC with a written plan.** TESTPLAN.md lists the tests, for both clouds and both
   folder types, and keeps the results for each release. The automated tests use a stand-in for the clouds, which
   missed problems that the real Google Drive showed. (Dec 2026)
+- **Tests run on GitHub, then on an MPC, never on a PC.** Cloud Sync runs only on an MPC. A PC has another file system,
+  no FUSE and no inotify, so its results don't count, whether a test passes or fails. GitHub goes first, because it
+  can't disturb an MPC. It runs every test on each push that changes code (`.github/workflows/test.yml`), and saves the
+  test programs for an MPC, so nothing has to be compiled on a PC either. Tests that change the firewall, mount folders
+  inside MPC, or pause it run only on GitHub, and aren't in those programs. (Dec 2026)
+- **Processor and memory use have limits, and every release is measured on an MPC.** Cloud Sync runs while someone plays,
+  and 1.4.6 once used 18% of a core with nothing to do, which no other test noticed. `testplan/usage.sh` measures each
+  stage in TESTPLAN.md's section H and fails above its limit. The limits are well above what 1.4.8 used, so they catch a
+  change for the worse without failing on chance. GitHub tests only the script, because its computers say nothing about
+  an MPC's processor and SD card. Uploads and downloads are limited for each MB/s, because they use more of the
+  processor on a faster connection. The first-generation MPC keeps two of its four cores for sound and MIDI, and Cloud
+  Sync can't run on those. (Dec 2026)
 
 ## Open questions
 

@@ -14,7 +14,7 @@ import (
 )
 
 // The folder screen in each state, with ordinary and very long names: everything tappable is on the screen, and no two
-// buttons overlap. To see the pictures: STRESS=/tmp/stress go test -run TestFolderScreen ./internal/ui/
+// buttons overlap. To see the pictures: the pictures file of the Tests run on GitHub (stress)
 func TestFolderScreen(t *testing.T) {
 	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "c", NoMount: true})
 	if err != nil {

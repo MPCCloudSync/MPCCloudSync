@@ -63,7 +63,7 @@ After each test in sections B and C, check these:
 | A2. Ask before opening | With a project playing, tap **Cloud Sync**. Tap **Go back**. Open it again and wait 30 seconds. | Both times, the MPC carries on with the project open. |
 | A3. Open and return | Tap **Continue**. Look at each screen, and then tap the arrow at the top left of the home screen. | The MPC pauses. When you return, playback carries on where it was. Taps and notes you played while it was paused do nothing. |
 | A4. Restart | Turn the MPC off and on. Don't open Cloud Sync. Save a file in a synced folder. | The file uploads. Cloud Sync Folders show their files. |
-| A5. Processor use when closed | Close Cloud Sync, and wait until every folder is **Up to date**. Over one minute, measure the processor time of `mpccloudsyncd` in `/proc/<its process ID>/stat`. Then send only a touch to the service's `input.sock`, wait 15 seconds, and measure again. | Both times, it uses less than 2% of one processor core. |
+| A5. Processor use when closed | Run H1. Then send only a touch to the service's `input.sock`, wait 15 seconds, and run H1 again. | It passes both times. |
 
 ## B. Cloud Sync Folder
 
@@ -80,10 +80,11 @@ Add `Cloud Sync test` as a Cloud Sync Folder. Run every test with OneDrive, and 
 | B7. Use the cloud's version | Make another conflict. Choose the cloud's version. | The cloud's version has the name. The other one remains, named `MPC` with its date and time. |
 | B8. Resolve all | Make three conflicts. Tap **Resolve all**, and choose one side. | Every file has the version you chose. Every other version remains. No conflicts are left. |
 | B9. Renamed in the cloud | Tap **Pause**. Add a new file on the MPC. In the cloud, rename a different file to the new file's name. Tap **Resume**. | The renamed file has the name. The MPC's new file is beside it as a conflict copy. Each file is listed once. |
-| B10. Free up and download | Tap **Free up space now**. Open a file. | The files remain in the Browser. The file downloads and opens. |
+| B10. Free up and download | Save a file, and tap **Free up space now** right away, before it's uploaded. Tap it again when the status is **Up to date**. Open a file. | The first time, the file you saved stays on the MPC. The second time, it's freed up too. The files remain in the Browser. The file downloads and opens, with the same checksum as before. |
 | B11. Offline | Save a file and let it upload. Disconnect the MPC right away. Save the file again, and replace another file by deleting it and copying a new one to the same name. Open a file that's only in the cloud. Look at the home screen, and then connect again. | The status shows **Offline**. Files on the MPC open. The file that's only in the cloud gives an error within a minute. After you connect, both changes upload, and no file is missing on the MPC or in the cloud. |
 | B12. Moved while offline | Disconnect the MPC. Move two files out of a folder to another one, one of them a file that's only in the cloud. Delete the folder they were in. Connect again. | Both files are in their new folder, on the MPC and in the cloud. The old folder is gone from both. |
 | B13. Add again | Tap **Stop syncing**. Change one file on the MPC. Add the folder again, to the same account. | The file you changed is a conflict, with both versions kept. The other files don't upload again and have no extra copies. |
+| B14. A file that's still being written | Copy a file of at least 500 MB into the folder. While it copies, save a project in the folder. | The project uploads while the large file is still copying. The large file uploads once, about 10 seconds after it's complete. |
 
 ## C. Backup Folder
 
@@ -96,24 +97,54 @@ Add `Cloud Sync test` as a Backup Folder. Run every test with OneDrive, and then
 | C3. Add again, no changes | Tap **Stop syncing**. Add the folder again. | Nothing uploads again. There are no extra copies. |
 | C4. Add again, one change | Tap **Stop syncing**. Change one file on the MPC. Add the folder again. | The cloud's version remains, with the MPC's version beside it once. |
 | C5. Changed in the cloud, then saved | Change a file in the cloud. Save the same file on the MPC three times, and let each save upload. | The cloud's version is never replaced. There's one conflict copy, with the last save. The MPC's file is unchanged by Cloud Sync. |
+| C6. A file that's still being written | Copy a file of at least 500 MB into the folder. While it copies, save a project in the folder. Then record a sample for a few minutes and save it there. Watch **Recent activity**. | The project uploads while the large file is still copying. Each file uploads once, about 10 seconds after it's complete. |
+| C7. Paused while writing | Start recording a sample to the folder, or start copying a large file to it with MPC's Browser. While it's being written, tap **Cloud Sync** and **Continue**. Leave Cloud Sync open for a minute, and then go back to MPC and let it finish. | While Cloud Sync is open, the file doesn't upload. It uploads once, after it's complete. |
 
 ## D. A folder in the cloud and files that can't sync
 
 | Test | Steps | Expected |
 | --- | --- | --- |
-| D1. A folder in the cloud, OneDrive only | Tap **+ Add folder** > **A folder in the cloud**, and choose a folder in OneDrive. | Every file is listed with its size. A file downloads when you open it. Google Drive accounts show **Not supported**. |
+| D0. Only what works is offered | With a folder already syncing, tap **+ Add folder** and choose OneDrive. Tap **A folder on the MPC**, look at the drive itself, and then go back and tap **A folder in the cloud** and open *Documents › MPCCloudSync › this MPC*. Then do the same on a drive where nothing syncs, and choose Google Drive for a folder on the MPC. | The folder that syncs is marked **Already synced** in both lists and doesn't open. **Use this folder** can't be tapped for its drive, and the screen says why. A drive where nothing syncs offers only **Backup Folder**. For Google Drive, **Cloud Sync Folder** says that files added from a computer don't come to the MPC. |
+| D1. A folder in the cloud, OneDrive only | With accounts for both clouds, tap **+ Add folder**, choose OneDrive, tap **A folder in the cloud**, and choose a folder. Then tap **+ Add folder** and choose Google Drive. | Every file is listed with its size. A file downloads when you open it. Each screen shows only the account you chose. Google Drive offers only **A folder on the MPC**. |
 | D2. A name OneDrive doesn't allow | Add a file named `CON.wav` to a folder that syncs with OneDrive. (SD cards usually don't allow `?` in a name.) | The status shows a file that can't sync, with the reason. The file isn't renamed. The other files sync. |
 
-## E. Uninstall and rescue
+## H. Processor and memory use
+
+Cloud Sync works while you play, so it has to leave the MPC enough processor time and memory. These tests measure both at
+each stage with `testplan/usage.sh`, and compare them with a limit. A failed limit means that something changed for the
+worse, even if everything still syncs.
+
+Copy `testplan/usage.sh` to the MPC's `/tmp`. For each test, start the stage, and then run the command while it's going
+on. The script only reads, prints **Passed** or **Failed**, and takes the number of seconds that you add to the command.
+`sh /tmp/usage.sh list` shows the limits. Processor use is in percent of one core. A first-generation MPC has four, and
+keeps two of them for sound and MIDI. Cloud Sync can't use those two.
+
+Run one stage at a time, with every other folder **Up to date** and Cloud Sync's screens closed, except in H2. Use the
+test folder from section B, and run H3 to H6 with each cloud. The two clouds use different checksums.
+
+| Test | Steps | Command | Limit |
+| --- | --- | --- | --- |
+| H1. Nothing to do | Close Cloud Sync, and wait until every folder is **Up to date**. | `sh /tmp/usage.sh idle 60` | 2%, 64 MB |
+| H2. Screens open | Open Cloud Sync, and leave the home screen open. | `sh /tmp/usage.sh screens 20` | 30%, 128 MB |
+| H3. Writing | Copy a file of 500 MB into the Cloud Sync Folder. | `sh /tmp/usage.sh write 20` | 30%, 64 MB |
+| H4. Checksum | About 10 seconds after H3's file is complete, Cloud Sync reads it before it uploads. Measure then. | `sh /tmp/usage.sh checksum 8` | 60%, 64 MB |
+| H5. Uploading | Wait until the folder shows **Uploading**. | `sh /tmp/usage.sh upload 25` | 40% for each MB/s sent, 64 MB |
+| H6. Downloading | After the upload, tap **Free up space now**, and then open the file on the MPC. | `sh /tmp/usage.sh download 20` | 40% for each MB/s received, 64 MB |
+| H7. Adding a folder | Put 3,000 small files in a new folder, and add it as a Backup Folder. Measure from the moment you tap **Start**. Then tap **Stop syncing**. | `sh /tmp/usage.sh add 20` | 60%, 64 MB |
+
+Record the numbers in the results, not only **Passed**, so you can compare releases.
+
+## E. Uninstall and restore
 
 Run these last. They delete Cloud Sync's sign-ins, so you have to sign in and add your folders again. Don't run them on
 an MPC that someone else set up unless they agree.
 
 | Test | Steps | Expected |
 | --- | --- | --- |
-| E1. Uninstall | Go to **Settings** and tap **Uninstall Cloud Sync**. Leave cloud-only files in the cloud. | Every file that was on the MPC is in its folder, unchanged. Each Cloud Sync Folder with cloud-only files has a list of them. Nothing is deleted from the cloud. Cloud Sync and its folder in `Launchers` are gone. |
-| E2. Install on a clean MPC | Copy the draft's folder to `Launchers` on the drive. Tap **Cloud Sync**. Sign in to both accounts, and add the folders again. | Cloud Sync installs and opens. Files that didn't change aren't uploaded again. |
-| E3. Rescue command | Run the file `u` from the build's `website-files` artifact on the MPC. | Every file is back in its folder, unchanged. Cloud Sync, its sign-ins and *Where your files are.txt* are gone. The MPC software keeps running. |
+| E1. Uninstall | Go to **Settings** and tap **Uninstall Cloud Sync**. Leave cloud-only files in the cloud. | Every file that was on the MPC is in its folder, unchanged. Each Cloud Sync Folder with cloud-only files has a list of them. Nothing is deleted from the cloud. Cloud Sync and its folder in `Launchers` are gone. The check-in sheet has one new row with this MPC's install number and version 0. |
+| E1b. Changes that haven't synced | Before E1, disconnect the MPC from the network. Save a project and delete a file in a Cloud Sync Folder. Go to **Settings** > **Uninstall Cloud Sync** and tap **Uninstall**. Connect the network again, and tap **Finish syncing**. | Both changes are listed, each with why it's waiting. After the network is back, the list empties, and Cloud Sync doesn't uninstall until you tap **Uninstall** and confirm. The cloud has the project, and the deleted file is gone there. |
+| E2. Install on a clean MPC | Copy the draft's folder to `Launchers` on the drive. Tap **Cloud Sync**. Sign in to one account, tap **+ Add another account**, and sign in to the other. Add the folders again. | Cloud Sync installs and opens. After each sign-in, **Add a folder** opens. After Google Drive, it offers only **A folder on the MPC**. Files that didn't change aren't uploaded again. |
+| E3. Restore command | Run the file `u` from the build's `website-files` artifact on the MPC. | Before anything changes, it shows how many files each folder has, and their size, and both are right. Nothing in the cloud changes, even if a change was waiting. Every file is back in its folder, unchanged. Cloud Sync, its sign-ins and *Where your files are.txt* are gone. The MPC software keeps running. |
 
 Afterward, install Cloud Sync again if the MPC is one you use.
 
@@ -121,14 +152,14 @@ Afterward, install Cloud Sync again if the MPC is one you use.
 
 - CHANGELOG.md has the version, and says what changed for the person using it.
 - The message in `packaging/latest.json.in` describes this version. **Update now** shows it on every MPC.
-- The manual and the setup guide match the screens.
+- The manual and the install page match the screens.
 - The draft's zip has the same SHA-256 checksum as the one you tested.
 
 ## G. After you publish
 
 | Test | Steps | Expected |
 | --- | --- | --- |
-| G1. Public download | Download the zip from the release page. | Its checksum matches the draft you tested, and the one in `latest.json` on the website. |
+| G1. Public download | On mpccloudsync.com, go to **Install** and tap the download button. | The zip downloads right away, without a page on GitHub. Its checksum matches the draft you tested, and the one in `latest.json` on the website. |
 | G2. Website | Open mpccloudsync.com/i, /u and /latest.json. | They match the files in `docs/`, with the new version. |
 | G3. Update now | On an MPC with the previous release, go to **Settings** and tap **Check now**, and then **Update now**. | The new version installs. Accounts, folders and settings remain. |
 | G4. Install command | On the MPC, enter `wget -qO- mpccloudsync.com/i \| sh`. | It finishes without an error. Accounts, folders and settings remain. |
@@ -143,6 +174,74 @@ Afterward, install Cloud Sync again if the MPC is one you use.
 
 Add a table for each release, newest first. For each test, enter **Passed**, **Failed** or **Not run**. If a test ran on an
 earlier draft, say so. Don't include addresses, account names, serial numbers or passwords.
+
+### 1.4.8, December 25, 2026
+
+First-generation MPC One, MPC 3.11.0. Everything here ran on the draft release. The automated tests ran on the same MPC
+first, except those that run only on GitHub, and all of them passed.
+
+| Test | OneDrive | Google Drive |
+| --- | --- | --- |
+| B1. First sync | Passed | Passed |
+| B2. Quick saves | Passed | Passed |
+| B3. Delete right after an upload | Passed | Passed |
+| B4. Change in the cloud | Passed | Passed |
+| B5. Conflict | Passed, with four conflicts | Passed, with four conflicts |
+| B6. Use the MPC's version | Passed | Passed |
+| B7. Use the cloud's version | Passed | Passed |
+| B8. Resolve all | Passed | Passed |
+| B9. Renamed in the cloud | Passed | Passed |
+| B10. Free up and download | Passed | Passed |
+| B11. Offline | Passed | Passed |
+| B12. Moved while offline | Passed | Passed |
+| B13. Add again | Passed | Passed |
+| B14. A file that's still being written | Passed | Passed |
+| C1. First backup | Passed | Passed |
+| C2. Delete on the MPC | Passed | Passed |
+| C3. Add again, no changes | Passed | Passed |
+| C4. Add again, one change | Passed | Passed |
+| C5. Changed in the cloud, then saved | Passed | Passed |
+| C6. A file that's still being written | Passed, without recording in MPC (see below) | Passed, in the same way |
+| C7. Paused while writing | Passed, with a file from a script (see below) | Passed, in the same way |
+
+B11 and B12 ran twice: once with the network port off, and once with the network on but no internet. A file that's only in
+the cloud gave an error at once without a network, and after 9 and 15 seconds without internet. The home screen showed
+**Offline** within 30 seconds.
+
+In C6 and C7, a script wrote the files, because recording needs a person. In C7, it left a half-written file open for more
+than a minute while Cloud Sync's screens were open. The file uploaded once, 26 seconds after it was complete.
+
+| Test | Result |
+| --- | --- |
+| A1. Update with the draft | Passed. The draft was copied to the MPC over the network, not from an SD card. |
+| A2. Ask before opening | Passed. Cloud Sync was opened by a script that does what the tile does. No project was playing, and nobody checked the sound. The question closed by itself after 31 seconds. |
+| A3. Open and return | Passed, in the same way, with the home screen, **Settings**, **Recent activity**, a folder and **Which account?**. The screens were open for a minute, and MPC carried on afterward. |
+| A4. Restart | Not run |
+| A5. Processor use when closed | Passed: 0.2% after closing, and 0.1% after a lone touch |
+| D0. Only what works is offered | Passed |
+| D1. A folder in the cloud, OneDrive only | Passed |
+| D2. A name OneDrive doesn't allow | Passed, with `CON.wav` |
+| E1 to E3 | Not run. They remove Cloud Sync from an MPC that's in use. The uninstaller and the restore command changed in 1.4.8, so only the automated tests have covered those changes. |
+
+| Processor and memory use | OneDrive | Google Drive |
+| --- | --- | --- |
+| H1. Nothing to do | 0.1%, 27 MB, with both accounts | The same measurement |
+| H2. Screens open | 6%, 76 MB, with both accounts | The same measurement |
+| H3. Writing | 7%, 21 MB | 15%, 18 MB |
+| H4. Checksum | 25%, 18 MB | 24%, 19 MB |
+| H5. Uploading | 5%, 18 MB | 23%, 19 MB |
+| H6. Downloading | 38% at 2.0 MB/s, 32 MB | 86% at 5.0 MB/s, 34 MB |
+| H7. Adding a folder | 13%, 26 MB | Not run |
+
+Two uploads at once, one to each cloud, used 15% at 0.9 MB/s and 26 MB. MPC itself used about 75% of a core throughout,
+no matter what Cloud Sync did.
+
+Found, and not fixed:
+
+- If you delete a file while it uploads, Cloud Sync uploads the rest of it, and then deletes it from the cloud. Nothing
+  is lost, but a large file uses the connection for nothing. Until it's done, the folder shows **Uploading** with no
+  changes waiting. **Pause** waits for the same upload.
+- If one file is only in the cloud, **Stop syncing** says that "the 1 file only in the cloud remain there".
 
 ### 1.4.7, December 22, 2026
 

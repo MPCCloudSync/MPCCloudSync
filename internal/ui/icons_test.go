@@ -35,10 +35,14 @@ func TestKindIcons(t *testing.T) {
 // The Cloud Sync Folder card says when files leave the MPC, from the default in Settings, and says so plainly when
 // that default is Never.
 func TestSyncCardSaysTheDefault(t *testing.T) {
-	if s := syncCardText(365); !strings.Contains(s, "By default, files you haven't opened for 365 days are removed") {
+	if s := syncCardText(365, false); !strings.Contains(s, "By default, files you haven't opened for 365 days are removed") {
 		t.Fatalf("365: %q", s)
 	}
-	if s := syncCardText(0); !strings.Contains(s, "files remain on the MPC and are never removed") || strings.Contains(s, "Never days") {
+	if s := syncCardText(0, false); !strings.Contains(s, "files remain on the MPC and are never removed") || strings.Contains(s, "Never days") {
 		t.Fatalf("never: %q", s)
+	}
+	// Google Drive: it doesn't promise what Google doesn't allow
+	if s := syncCardText(365, true); strings.Contains(s, "changes in the cloud come to the MPC") || !strings.Contains(s, "Files you add to Google Drive from a computer don't come") {
+		t.Fatalf("Google Drive: %q", s)
 	}
 }

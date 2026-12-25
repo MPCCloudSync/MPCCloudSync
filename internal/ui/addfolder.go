@@ -6,18 +6,86 @@ import (
 	"mpccloudsync.com/cloudsync/internal/app"
 )
 
-// addFolderScreen is + Add folder: first, where the files are now. On the MPC: choose the folder, then where it
-// syncs to and its type. In the cloud: choose a OneDrive account (Google Drive can't show folders it didn't create),
-// then the folder, which becomes a Cloud Sync Folder.
-type addFolderScreen struct{}
+// + Add folder: first the account, then where the files are now, then the folder. On the MPC, its type comes last. In
+// the cloud, it becomes a Cloud Sync Folder. The account comes first, so every screen after it shows only what that
+// account can do. With one account there's nothing to choose, and with none, signing in comes first.
+func (u *UI) startAdd(s *app.Snapshot) {
+	switch len(s.Accounts) {
+	case 0:
+		u.Push(&providerScreen{})
+	case 1:
+		u.Push(&addFolderScreen{acct: s.Accounts[0].ID})
+	default:
+		u.Push(&accountPickScreen{})
+	}
+}
+
+// accountPickScreen chooses the account for a new folder. The list scrolls, and a new account can be added at its end.
+type accountPickScreen struct{ st listState }
+
+func (p *accountPickScreen) Title() string { return "Which account?" }
+
+func (p *accountPickScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapshot) {
+	view := image.Rect(28, body.Min.Y+30, u.w-40, body.Max.Y-24)
+	u.list(c, view, &p.st, len(s.Accounts)+1, 100, 14, func(cc *Canvas, i int, r image.Rectangle) {
+		cc.RoundRect(r, 14, cPanel)
+		if i == len(s.Accounts) {
+			cc.iconPlus(r.Min.X+48, r.Min.Y+50, 28, cAccent)
+			cc.TextIn(image.Rect(r.Min.X+96, r.Min.Y, r.Max.X-60, r.Max.Y), "Add another account", 26, true, cText)
+			u.onTap(r, func() { u.Push(&providerScreen{}) })
+			return
+		}
+		a := s.Accounts[i]
+		accountIn(cc, r, a.Label, a, r.Max.X-60)
+		cc.iconChevron(r.Max.X-30, r.Min.Y+50, 28, false, cDim)
+		u.onTap(r, func() { u.Push(&addFolderScreen{acct: a.ID}) })
+	})
+}
+
+// accountIn draws an account in a row about 100 pixels high: the cloud, a title and the address, up to right.
+func accountIn(c *Canvas, r image.Rectangle, title string, a app.AccountView, right int) {
+	mid := r.Min.Y + r.Dy()/2
+	if !c.brand(a.Provider, r.Min.X+48, mid, 44) {
+		c.iconCloud(r.Min.X+48, mid, 40, cDim)
+	}
+	c.TextIn(image.Rect(r.Min.X+96, mid-38, right, mid), title, 26, true, cText)
+	c.TextIn(image.Rect(r.Min.X+96, mid-2, right, mid+38), a.Email, 20, false, cDim)
+}
+
+// addFolderScreen asks where the files are now, for one account. Google Drive can't show folders Cloud Sync didn't
+// create, so with Google Drive, only a folder on the MPC is offered. It also comes right after signing in to a new
+// account.
+type addFolderScreen struct{ acct string }
 
 func (a *addFolderScreen) Title() string { return "Add a folder" }
 
 func (a *addFolderScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapshot) {
-	c.Text(28, body.Min.Y+56, "Where are the files now?", 28, true, cText)
-	cw := (u.w - 28*3) / 2
+	v := accountByID(s, a.acct)
+	if v == nil { // signed out meanwhile
+		u.Pop()
+		return
+	}
+	// which account, and a way to add the next one without leaving
+	r := image.Rect(28, body.Min.Y+24, u.w-28, body.Min.Y+112)
+	c.RoundRect(r, 16, cPanel)
+	title := v.Label
+	if v.State == "ok" {
+		title = "Signed in to " + v.Label
+	}
+	accountIn(c, r, title, *v, r.Max.X-370)
+	u.button(c, image.Rect(r.Max.X-346, r.Min.Y+12, r.Max.X-12, r.Max.Y-12), "+ Add another account", false, func() { u.Push(&providerScreen{}) })
+
+	n, top, bottom := 2, r.Max.Y+82, body.Max.Y-28
+	inCloud := v.Provider != "gdrive"
+	if inCloud {
+		c.Text(28, r.Max.Y+48, "Where are the files now?", 28, true, cText)
+	} else { // one choice: nothing to ask
+		n, top = 1, r.Max.Y+16
+		bottom = top + 260
+	}
+	cw := (u.w - 28*(n+1)) / n
 	card := func(i int, title, text string, icon func(x, y int), do func()) {
-		r := image.Rect(28+i*(cw+28), body.Min.Y+90, 28+i*(cw+28)+cw, body.Max.Y-28)
+		r := image.Rect(28+i*(cw+28), top, 28+i*(cw+28)+cw, bottom)
 		c.RoundRect(r, 18, cPanel)
 		icon(r.Min.X+64, r.Min.Y+72)
 		c.Text(r.Min.X+120, r.Min.Y+84, title, 30, true, cText)
@@ -25,66 +93,37 @@ func (a *addFolderScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sn
 		c.iconChevron(r.Max.X-36, r.Min.Y+72, 28, false, cDim)
 		u.onTap(r, do)
 	}
+	id, label := v.ID, v.Label
 	card(0, "A folder on the MPC",
-		"A folder on an SD card or USB drive, such as Projects or Samples. Next, you choose where it syncs to, OneDrive or Google Drive, and whether it's a Cloud Sync Folder or a Backup Folder.",
+		"A folder on an SD card or USB drive, such as Projects or Samples. Next, you choose the folder, and whether it's a Cloud Sync Folder or a Backup Folder.",
 		func(x, y int) { c.iconMPC(x, y, 60, cAccent, cPanel) },
-		func() { u.Pop(); u.Push(&localBrowseScreen{}) })
+		func() { u.Push(&localBrowseScreen{acct: id}) })
+	if !inCloud {
+		return
+	}
+	needsDrive := s.NeedsStorage
 	card(1, "A folder in the cloud",
 		"A folder that's already in OneDrive, such as a sample library you uploaded from your computer. It appears in the MPC's Browser as a Cloud Sync Folder, and its files download when you open them.",
 		func(x, y int) { c.iconCloud(x, y-4, 60, cAccent) },
-		func() { u.Pop(); u.startAddCloud(u.App.Snapshot()) })
+		func() {
+			if needsDrive { // the drive for cloud files first
+				u.Push(&driveScreen{})
+				return
+			}
+			u.Push(&remoteBrowseScreen{acct: id, label: label, path: "/"})
+		})
 }
 
-// startAdd begins + Add folder; with no account yet, it signs in first.
-func (u *UI) startAdd(s *app.Snapshot) {
-	if len(s.Accounts) == 0 {
-		u.Push(&providerScreen{})
-		return
+func accountByID(s *app.Snapshot, id string) *app.AccountView {
+	for i := range s.Accounts {
+		if s.Accounts[i].ID == id {
+			return &s.Accounts[i]
+		}
 	}
-	u.Push(&addFolderScreen{})
+	return nil
 }
 
-// cloudAccountScreen chooses the account for a folder that's already in the cloud. OneDrive accounts can be chosen;
-// Google Drive accounts are shown grayed out with the reason, so it's clear why they can't.
-type cloudAccountScreen struct{ st listState }
-
-func (p *cloudAccountScreen) Title() string { return "Which account is the folder in?" }
-
-func (p *cloudAccountScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapshot) {
-	n := len(s.Accounts)
-	if !hasOneDrive(s) {
-		n++ // and Add a OneDrive account, the way forward
-	}
-	view := image.Rect(28, body.Min.Y+30, u.w-40, body.Max.Y-24)
-	u.list(c, view, &p.st, n, 100, 14, func(c *Canvas, i int, r image.Rectangle) {
-		if i == len(s.Accounts) {
-			c.RoundRect(r, 14, cPanel)
-			c.iconPlus(r.Min.X+48, r.Min.Y+50, 26, cAccent)
-			c.TextIn(image.Rect(r.Min.X+96, r.Min.Y, r.Max.X-60, r.Max.Y), "Add a OneDrive account", 26, true, cText)
-			u.onTap(r, func() { u.Pop(); u.Push(&signInScreen{provider: "onedrive"}) })
-			return
-		}
-		a := s.Accounts[i]
-		c.RoundRect(r, 14, cPanel)
-		if !c.brand(a.Provider, r.Min.X+48, r.Min.Y+50, 44) {
-			c.iconCloud(r.Min.X+48, r.Min.Y+50, 40, cDim)
-		}
-		if a.Provider == "gdrive" {
-			c.TextIn(image.Rect(r.Min.X+96, r.Min.Y+12, r.Max.X-300, r.Min.Y+50), a.Label, 26, true, cFaint)
-			c.TextIn(image.Rect(r.Min.X+96, r.Min.Y+48, r.Max.X-300, r.Max.Y-10), "Google Drive lets Cloud Sync see only the files it creates.", 20, false, cFaint)
-			c.TextRight(image.Rect(r.Max.X-300, r.Min.Y, r.Max.X-28, r.Max.Y), "Not supported", 22, true, cFaint)
-		} else {
-			c.TextIn(image.Rect(r.Min.X+96, r.Min.Y+12, r.Max.X-300, r.Min.Y+50), a.Label, 26, true, cText)
-			c.TextIn(image.Rect(r.Min.X+96, r.Min.Y+48, r.Max.X-300, r.Max.Y-10), a.Email, 20, false, cDim)
-			c.iconChevron(r.Max.X-30, r.Min.Y+50, 28, false, cDim)
-			u.onTap(r, func() {
-				u.Pop()
-				u.Push(&remoteBrowseScreen{acct: a.ID, label: a.Label, path: "/"})
-			})
-		}
-	})
-}
-
+// hasOneDrive says whether any account can add a folder that's already in the cloud.
 func hasOneDrive(s *app.Snapshot) bool {
 	for _, a := range s.Accounts {
 		if a.Provider != "gdrive" {

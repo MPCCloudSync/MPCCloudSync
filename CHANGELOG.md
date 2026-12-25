@@ -1,6 +1,30 @@
 # Release notes
 
-What changed in each version of MPC Cloud Sync, newest first. To install or update, see the [setup guide](https://mpccloudsync.com/setup.html).
+What changed in each version of MPC Cloud Sync, newest first. To install or update, see the [install page](https://mpccloudsync.com/setup.html).
+
+## 1.4.8
+
+Fewer steps from signing in to adding a folder, and more reliable Backup Folders.
+
+- After you sign in to OneDrive or Google Drive, **Add a folder** opens right away, with the new account already chosen. To sign in to more accounts first, tap **+ Add another account** there. If you sign in again to an account that already has folders, you return to the screen you started from.
+- **+ Add folder** now asks which account to use first, if you have more than one. You can add another account there too. The next screens show only that account.
+- **Add a folder** now shows only what works with the account. **A folder in the cloud** needs OneDrive, so it no longer appears for Google Drive.
+- You can now choose only folders that can be added. Folders that already sync are marked, and the screen says why a folder can't be chosen. A whole SD card or USB drive offers only **Backup Folder**. Before, you got an error at the end. You could also add a OneDrive folder that already synced from the MPC, which put its files on the MPC twice.
+- For Google Drive, **Cloud Sync Folder** now says that files you add to Google Drive from a computer don't come to the MPC.
+- When you choose a folder on the MPC and only one SD card or USB drive is connected, its folders show right away.
+- The back arrow in the folder list now goes back to **Add a folder**, not to the home screen.
+- Fixed: In a Backup Folder, a new file could upload while it was still being written, such as during a long recording or a large copy, and then upload again when it was done. Cloud Sync now waits until the program that's writing a file closes it, and then 10 more seconds, in both folder types.
+- Fixed: In a Backup Folder, a file that kept changing could hold up the uploads of other changed files.
+- Fixed: In a Backup Folder, if a file had a date in the future, for example because the MPC's clock was wrong, later changes to it weren't backed up until that date.
+- After each upload, Cloud Sync now compares the cloud's checksum with the file on the MPC. If they don't match, it uploads the file again. Before, it checked only downloads this way.
+- **Free up after** and **Free up space now** now remove a file from the MPC only if its checksum in the cloud matched, and the file hasn't changed since.
+- Fixed: If you turned the MPC off right after a file downloaded, the file on the MPC could be damaged.
+- **Check-in:** The anonymous install count is now called a check-in, because that's what it is: the MPC sends a random install number, the version and the chip type, and they're counted later. When you uninstall Cloud Sync, it sends a last check-in with `0` as the version, which says that this installation is gone. If **Check for updates** is off in **Settings**, nothing is sent. For details, see the [privacy policy](https://mpccloudsync.com/privacy.html).
+- **Check now** in **Settings** no longer waits for the check-in.
+- The privacy policy now says correctly how often check-ins are sent: after each time Cloud Sync starts, and then once a day. It said at most once a day.
+- When you uninstall Cloud Sync and some changes haven't synced yet, it now lists them and asks whether to finish syncing first. Your files are saved on the MPC either way. Before, it tried to sync them for up to a minute, and didn't always say what was left.
+- The command that restores your files now only moves them back to their folders. It no longer syncs anything first, so your files in the cloud remain as they are.
+- The command that restores your files, for when Cloud Sync was deleted or doesn't open, now shows how many files it will move back, and their size, before it changes anything.
 
 ## 1.4.7
 

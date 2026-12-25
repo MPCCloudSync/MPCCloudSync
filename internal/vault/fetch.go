@@ -115,6 +115,9 @@ func (r *Root) download(ctx context.Context, p string, e *Entry, rid string, siz
 		case <-time.After(time.Duration(attempt+1) * 2 * time.Second):
 		}
 	}
+	if err == nil {
+		err = f.Sync() // on the drive, not only in memory: the MPC can be turned off at any time
+	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
@@ -262,7 +265,8 @@ func (r *Root) SetPin(p string, on bool) {
 }
 
 // FreeUp removes local copies that are safely in the cloud and have not been opened for the root's number of days
-// (or all of them, if now is true). Returns the bytes freed.
+// (or all of them, if now is true). Safely means confirmed: the cloud's checksum was the file's (confirm.go), and the
+// file is still what it was then. Returns the bytes freed.
 func (r *Root) FreeUp(all bool) int64 {
 	if r.Spec.Kind == KindBackup || r.Spec.KeepLocal {
 		return 0
@@ -280,7 +284,7 @@ func (r *Root) FreeUp(all bool) int64 {
 	var freed int64
 	var n int
 	for p, e := range r.ix.Entries {
-		if e.Dir || !e.Local || e.Dirty || e.Moved || e.RID == "" || e.Pin || r.open[e] > 0 || r.fetching[e] != nil {
+		if e.Dir || !e.Local || e.Dirty || e.Moved || e.RID == "" || e.Hash == "" || e.Pin || r.open[e] > 0 || r.fetching[e] != nil {
 			continue
 		}
 		if r.pinnedDirLocked(p) {
@@ -290,6 +294,14 @@ func (r *Root) FreeUp(all bool) int64 {
 			continue
 		}
 		if !all && e.Access.IsZero() && e.LMTime.After(cutoff) {
+			continue
+		}
+		if fi, err := os.Stat(r.local(p)); err == nil && (fi.Size() != e.LSize || !fi.ModTime().Equal(e.LMTime)) {
+			// changed without Cloud Sync knowing: it's compared with the cloud's copy first, as any changed file is
+			e.Dirty = true
+			r.changedLocked(e, fi)
+			r.markDirty()
+			go r.Wake()
 			continue
 		}
 		if err := os.Remove(r.local(p)); err != nil && !os.IsNotExist(err) {
@@ -444,7 +456,9 @@ func (r *Root) WaitingChanges(most int) (out []WaitingChange, n int) {
 				r.held[e].Local().Format("3:04 PM") + "."
 		case parent == nil || parent.RID == "":
 			w.Why = "Waiting for its folder to be created in the cloud."
-		case w.Kind == "upload" && (r.writers[e] > 0 || now.Sub(r.lastWrite[e]) < r.env.QuietPeriod):
+		case w.Kind == "upload" && r.openLocked(p, e):
+			w.Why = "Waiting for the file to be closed. A program is still writing it."
+		case w.Kind == "upload" && r.changingLocked(p, e):
 			w.Why = "Waiting for the file to stop changing."
 		case r.fails[e] > 0:
 			w.Why = "The last try didn't work. Cloud Sync tries again soon."
@@ -492,7 +506,9 @@ func (r *Root) setAside(p string, e *Entry, hash string) error {
 	if err := r.renameLocalLocked(p, q); err != nil {
 		return err
 	}
-	r.ix.put(q, &Entry{Local: true, Dirty: true, Size: fi.Size(), MTime: fi.ModTime(), LSize: fi.Size(), LMTime: fi.ModTime(), Access: r.now()})
+	ne := &Entry{Local: true, Dirty: true, Size: fi.Size(), MTime: fi.ModTime(), LSize: fi.Size(), LMTime: fi.ModTime(), Access: r.now()}
+	r.ix.put(q, ne)
+	r.sawLocked(ne, fi)
 	r.conflictN++
 	r.markDirty()
 	r.emit("conflict", q, "Changed on the MPC and in the cloud. Both versions were kept.", 0)

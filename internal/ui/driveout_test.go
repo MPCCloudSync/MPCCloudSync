@@ -13,7 +13,7 @@ import (
 
 // With the drive out, the screens say so and nothing else: no file counts (they'd all be 0, which reads as if the
 // files were gone), and the account's status isn't shortened to make room for storage numbers that aren't known.
-// To see the pictures: STRESS=/tmp/stress go test -run TestDriveOut ./internal/ui/
+// To see the pictures: the pictures file of the Tests run on GitHub (stress)
 func TestDriveOut(t *testing.T) {
 	a, err := app.New(app.Options{Dir: testdir.New(t), ClientID: "c", NoMount: true})
 	if err != nil {

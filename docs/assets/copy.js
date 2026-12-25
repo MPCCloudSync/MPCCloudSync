@@ -1,5 +1,5 @@
 // A Copy button on every command box.
-document.querySelectorAll('pre').forEach(function (pre) {
+document.querySelectorAll('pre:not(.out)').forEach(function (pre) {
   var b = document.createElement('button');
   b.type = 'button'; b.className = 'copy'; b.textContent = 'Copy';
   b.setAttribute('aria-label', 'Copy this command');

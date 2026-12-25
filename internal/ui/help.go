@@ -96,9 +96,10 @@ const (
 		"change the number, or tap the number to enter any number of days."
 	helpKeepAll = "Downloads every file in this folder and never frees up space, so the whole folder works without " +
 		"internet, for example at a gig. Syncing continues in both directions."
-	helpUpdates = "Once a day, Cloud Sync checks mpccloudsync.com for a newer version and tells you when one is " +
-		"available. The check also adds this MPC to an anonymous install count: a random number, the version and the chip " +
-		"type. Nothing about you, your accounts or your files is sent. Turn this off to stop both."
+	helpUpdates = "After it starts, and then once a day, Cloud Sync checks mpccloudsync.com for a newer version and tells " +
+		"you when one is available. It also sends an anonymous check-in: a random install number, the version and the chip " +
+		"type. When you uninstall Cloud Sync, a last check-in says that it's gone. Nothing about you, your accounts or your " +
+		"files is sent. Turn this off to stop all of it."
 	helpUpdateNow = "Downloads the new version, checks it against its SHA-256 checksum and installs it. " +
 		"Cloud Sync then restarts, and syncing continues. Check now looks for a new version right away."
 	helpDrive = "The drive that keeps files you open from the cloud. A folder named Cloud appears on it in the Browser. " +
@@ -120,7 +121,7 @@ var helpStatuses = []helpTopic{
 func (h *homeScreen) Help() []helpTopic {
 	t := []helpTopic{
 		{"Accounts", "Your OneDrive and Google Drive accounts. Tap an account to see its storage, sign in again or sign out. Add account signs in to another account with a QR code."},
-		{"+ Add folder", "Asks where the files are now. For A folder on the MPC, choose the folder, the account and the folder type. A Cloud Sync Folder syncs both ways, and a Backup Folder copies one way. For A folder in the cloud, choose a folder that's already in OneDrive. It appears in the Browser as a Cloud Sync Folder, and its files download when you open them."},
+		{"+ Add folder", "If you have more than one account, choose the one to use. Then choose where the files are now. For A folder on the MPC, choose the folder and the folder type. A Cloud Sync Folder syncs both ways, and a Backup Folder copies one way. For A folder in the cloud, choose a folder that's already in OneDrive. It appears in the Browser as a Cloud Sync Folder, and its files download when you open them."},
 		{"Synced folders", "The badge on each folder's icon shows its type: arrows both ways for a Cloud Sync Folder, and a green up arrow for a Backup Folder. Each folder shows its cloud and account, its status and a bar. The bar shows how many files are on the MPC. For a Backup Folder, it shows how many are backed up. Tap a status such as 2 changes waiting to see those changes. When there are more accounts or folders than fit, each list scrolls on its own."},
 	}
 	t = append(t, helpStatuses...)
@@ -162,20 +163,20 @@ func (d *driveScreen) Help() []helpTopic {
 
 func (r *remoteBrowseScreen) Help() []helpTopic {
 	return []helpTopic{
-		{"Choosing a folder", "Tap a folder to open it, then tap Add to Browser. Add only the folders you use. Every file is listed on the MPC, but a file downloads only when you open it."},
+		{"Choosing a folder", "Tap a folder to open it, then tap Add to Browser. Add only the folders you use. Every file is listed on the MPC, but a file downloads only when you open it. It's always a Cloud Sync Folder: changes sync both ways, including files you delete. Folders that already sync are marked, and can't be chosen again."},
 	}
 }
 
 func (l *localBrowseScreen) Help() []helpTopic {
 	return []helpTopic{
-		{"Choosing an MPC folder", "Open an SD card or USB drive and choose a folder, such as Projects or Samples. Folders on the MPC's internal drive aren't supported. Folders that already sync are marked."},
+		{"Choosing an MPC folder", "Open an SD card or USB drive and choose a folder, such as Projects or Samples. Then tap Use this folder. Folders on the MPC's internal drive aren't supported. Folders that already sync are marked, and can't be chosen again. A whole drive can only be a Backup Folder."},
 	}
 }
 
 func (w *workModeScreen) Help() []helpTopic {
 	return []helpTopic{
-		{"Sync to", "The account the folder syncs to. Every OneDrive and Google Drive account you've signed in to is listed. When there's more than one, choose the one you want. With more than three, tap the row to see the full list."},
-		{"Cloud Sync Folder", "Syncs both ways, including files you delete. Changes on the MPC go to the cloud, and changes in the cloud come to the MPC. Files you haven't opened for a while are removed from the MPC after they're safely in the cloud. They download when you open them. The folder remains in the same place in the Browser."},
+		{"Sync to", "The account you chose for this folder. To use another one, go back and choose it first."},
+		{"Cloud Sync Folder", "Syncs both ways, including files you delete. Changes on the MPC go to the cloud, and changes in the cloud come to the MPC. With Google Drive, files you add from a computer don't come to the MPC, because of a Google limit. Files you haven't opened for a while are removed from the MPC after they're safely in the cloud. They download when you open them. The folder remains in the same place in the Browser."},
 		{"Backup Folder", "Copies one way. Each change on the MPC is copied to the cloud. Nothing on the MPC is removed, and changes made in the cloud don't come back to it. A file you delete on the MPC remains in the cloud, unless you turn on Delete from the cloud too."},
 		{"Where it's stored", "In the cloud, the folder is in MPCCloudSync › this MPC's name › the folder's name. In OneDrive, that's inside Documents. Each MPC has its own folder, so files from different MPCs never mix."},
 	}
@@ -211,7 +212,16 @@ func (us *uninstallScreen) Help() []helpTopic {
 	return []helpTopic{
 		{"What remains", "Every file on the MPC remains where it is. A Backup Folder remains as it is. A Cloud Sync Folder becomes a plain folder in the same place in the Browser. Cloud-only files remain in the cloud, and a note in the folder lists them. Nothing is deleted from OneDrive or Google Drive."},
 		{"Download", "Downloads a folder's cloud-only files before uninstalling, so every file is on the MPC. It's offered only when the files fit on the drive, with room to spare. Download all turns it on for every folder that fits."},
+		{"Changes that haven't synced", "If changes are waiting to sync, Cloud Sync asks whether to finish syncing first. The files are saved on the MPC and remain there either way."},
 		{"Uninstall", "Downloads what you chose, then removes Cloud Sync from the MPC. If a download fails, nothing is uninstalled. To use Cloud Sync again, install it again and add your folders."},
+	}
+}
+
+func (us *unsyncedScreen) Help() []helpTopic {
+	return []helpTopic{
+		{"The list", "The changes on the MPC that the cloud doesn't have yet, and why each one is waiting. Tap one to see all of it."},
+		{"Finish syncing", "Syncs the changes now, also in folders you paused. This needs internet. When everything has synced, tap Uninstall. Cloud Sync doesn't uninstall on its own."},
+		{"Uninstall now", "Uninstalls without syncing these changes. Changed and new files remain on the MPC, and the cloud keeps the versions it has. Files you deleted on the MPC remain in the cloud."},
 	}
 }
 

@@ -129,7 +129,9 @@ func (a *App) finishSignIn(ctx context.Context, provider string, tok msauth.Toke
 				ac.cancel()
 			}
 			nac := a.addAccount(f)
-			nac.info = info
+			a.mu.Lock()
+			nac.info = info // the screens read it as soon as the account is there
+			a.mu.Unlock()
 			a.runAccount(nac)
 			for _, rt := range a.rootsOf(f.ID) {
 				rt.r.Wake()
@@ -146,7 +148,9 @@ func (a *App) finishSignIn(ctx context.Context, provider string, tok msauth.Toke
 		return "", err
 	}
 	ac := a.addAccount(af)
+	a.mu.Lock()
 	ac.info = info
+	a.mu.Unlock()
 	a.runAccount(ac)
 	a.emit(vault.Event{Time: time.Now(), Kind: "info", Text: "Signed in to " + label + " as " + info.Email})
 	return info.Email, nil
@@ -347,9 +351,8 @@ func (a *App) storeDir(onDrive, id string) string {
 
 // RemoteFolder is a folder in a cloud drive.
 type RemoteFolder struct {
-	Name  string
-	Path  string
-	Files int // files directly inside (where known)
+	Name, Path string
+	Synced     bool // already syncs with this MPC, or is inside a folder that does
 }
 
 // ListRemoteFolders lists the folders in a cloud folder (for "Add a cloud folder").
@@ -370,7 +373,8 @@ func (a *App) ListRemoteFolders(ctx context.Context, acct, p string) ([]RemoteFo
 	files := 0
 	for _, k := range kids {
 		if k.Folder {
-			out = append(out, RemoteFolder{Name: k.Name, Path: strings.TrimRight(p, "/") + "/" + k.Name})
+			full := strings.TrimRight(p, "/") + "/" + k.Name
+			out = append(out, RemoteFolder{Name: k.Name, Path: full, Synced: a.CantAddCloud(acct, full) != ""})
 		} else {
 			files++
 		}
@@ -456,6 +460,55 @@ func (a *App) wakeAccount(id string) {
 	}
 }
 
+// CantAddCloud says why a folder in an account can't be added to the Browser, or "". The screens ask before they offer
+// it. A folder that already syncs, or is inside one, would be on the MPC twice. A folder with a synced folder in it,
+// such as Documents, is fine: each of them gets every change.
+func (a *App) CantAddCloud(acct, remotePath string) string {
+	p := strings.ToLower(strings.TrimRight(remotePath, "/"))
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, s := range a.cfg.Roots {
+		q := strings.ToLower(strings.TrimRight(s.RemotePath, "/"))
+		if s.Account == acct && p == q {
+			return "This folder already syncs with the MPC."
+		}
+		if s.Account == acct && strings.HasPrefix(p, q+"/") {
+			return "This folder is inside a folder that already syncs with the MPC."
+		}
+	}
+	return ""
+}
+
+// CantAdd says why a folder on the MPC can't be added at all (cant), or not as a Cloud Sync Folder (cantSync), or "". The
+// screens ask before they offer it.
+func (a *App) CantAdd(local string) (cant, cantSync string) {
+	local = filepath.Clean(local)
+	if _, err := a.external(local); err != nil {
+		return err.Error(), ""
+	}
+	base, mr := filepath.Base(local), a.mountRoot(local)
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, s := range a.cfg.Roots {
+		for _, p := range []string{s.LocalPath, s.MountPath} {
+			switch {
+			case p == "":
+			case local == p || strings.HasPrefix(local, p+"/"):
+				return "This folder already syncs.", ""
+			case strings.HasPrefix(p, local+"/"):
+				return base + " has a folder in it that already syncs. Choose another folder in it.", ""
+			}
+		}
+	}
+	if dir, _ := a.cloudDir(); dir != "" && (local == dir || strings.HasPrefix(local, dir+"/")) {
+		return "This folder is inside the Cloud folder.", ""
+	}
+	if mr == local || (filepath.Dir(local) == mr && (base == "MPC Documents" || base == "Force Documents")) {
+		return "", base + " can only be a Backup Folder. For a Cloud Sync Folder, choose a folder in it, such as Projects."
+	}
+	return "", ""
+}
+
 // AddCloudFolder shows a cloud folder in the browser.
 func (a *App) AddCloudFolder(acct, remotePath string, keepLocal bool) error {
 	a.mu.Lock()
@@ -466,15 +519,12 @@ func (a *App) AddCloudFolder(acct, remotePath string, keepLocal bool) error {
 	}
 	dir, err := a.cloudDir()
 	drive := a.cfg.StorageDrive
-	for _, s := range a.cfg.Roots {
-		if s.Account == acct && s.Kind == vault.KindCloud && strings.EqualFold(s.RemotePath, remotePath) {
-			a.mu.Unlock()
-			return errors.New("That folder is already in the Browser.")
-		}
-	}
 	a.mu.Unlock()
 	if ac == nil {
 		return errors.New("That account isn't signed in.")
+	}
+	if why := a.CantAddCloud(acct, remotePath); why != "" {
+		return errors.New(why)
 	}
 	if err != nil {
 		return err
@@ -507,34 +557,20 @@ func (a *App) AddWorkingFolder(acct, local string, kind vault.Kind) error {
 	if _, err := a.external(local); err != nil {
 		return err
 	}
-	mr := a.mountRoot(local)
-	if kind == vault.KindCloudBacked {
-		base := filepath.Base(local)
-		if mr == local || (filepath.Dir(local) == mr && (base == "MPC Documents" || base == "Force Documents")) {
-			return errors.New("Choose a folder on the drive, not the whole drive.")
-		}
+	cant, cantSync := a.CantAdd(local)
+	if cant != "" {
+		return errors.New(cant)
 	}
+	if cantSync != "" && kind == vault.KindCloudBacked {
+		return errors.New(cantSync)
+	}
+	mr := a.mountRoot(local)
 	a.mu.Lock()
 	ac := a.accounts[acct]
-	cloudDir, _ := a.cloudDir()
-	for _, s := range a.cfg.Roots {
-		for _, p := range []string{s.LocalPath, s.MountPath} {
-			if p == "" {
-				continue
-			}
-			if local == p || strings.HasPrefix(local, p+"/") || strings.HasPrefix(p, local+"/") {
-				a.mu.Unlock()
-				return errors.New("That folder is inside, or contains, a folder that already syncs.")
-			}
-		}
-	}
 	devName := a.cfg.DeviceName
 	a.mu.Unlock()
 	if ac == nil {
 		return errors.New("That account isn't signed in.")
-	}
-	if cloudDir != "" && (local == cloudDir || strings.HasPrefix(local, cloudDir+"/")) {
-		return errors.New("That folder is inside the Cloud folder.")
 	}
 	name := filepath.Base(local)
 	base := a.cloudBase(acct) + "/MPCCloudSync/" + devName

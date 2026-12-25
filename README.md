@@ -2,22 +2,24 @@
 
 MPC Cloud Sync adds OneDrive and Google Drive to a standalone Akai MPC. Syncing runs in its own system service, which starts at power-on and keeps running while you use MPC. A **Cloud Sync** app in the mode menu installs the service, repairs it, and shows Cloud Sync's screens.
 
-**Website, setup guide and user manual: https://mpccloudsync.com** · [Download](https://github.com/MPCCloudSync/MPCCloudSync/releases/latest) · [Privacy policy](https://mpccloudsync.com/privacy.html)
+**Website and user manual: https://mpccloudsync.com** · [Install](https://mpccloudsync.com/setup.html) · [Privacy policy](https://mpccloudsync.com/privacy.html)
 
 ## Install
 
 As a precaution, it's good practice to back up your SD card first. MPC Cloud Sync comes without a warranty, and you use it at your own risk. For details, see [License and warranty](https://mpccloudsync.com/license.html).
 
-You need MPC 3.11 or later, with **Preferences** > **Enhancements** > **Enable Enhancements** turned on. That shows launchers, such as the Cloud Sync app, in the mode menu.
+You need MPC 3.11 or later, with **Preferences** > **Enhancements** > **Enable Enhancements** turned on and **Launchers** selected. That shows launchers, such as the Cloud Sync app, in the mode menu.
 
-- **From a USB drive or SD card** Unzip the release, and copy the folder in it into a folder named `Launchers` at the root of the drive. Put the drive in the MPC, press **Menu**, and tap **Cloud Sync**.
-- **Over SSH** Sign in as `root` and enter this command. It puts the Cloud Sync app in `MPC Documents/Launchers` on the internal drive and runs it once.
+For the steps with pictures, see [Install MPC Cloud Sync](https://mpccloudsync.com/setup.html). In short:
+
+- **From an SD card or USB drive** [Download the zip](https://mpccloudsync.com/setup.html#sd-card), unzip it, and copy the folder in it into a folder named `Launchers` at the top level of the drive. Put the drive in the MPC, press **Menu**, and tap **Cloud Sync**.
+- **From the internet on the MPC** Turn on **Developer Panel** in **Preferences** > **Enhancements**. Then press **Menu** and tap **Developer**, or connect over SSH as `root`, and enter this command. It puts the Cloud Sync app in `MPC Documents/Launchers` on the internal drive and runs it once. Turn off **Developer Panel** afterward. That's good practice for security, and Cloud Sync doesn't need it after it's installed.
 
   ```
   wget -qO- mpccloudsync.com/i | sh
   ```
 
-If Cloud Sync doesn't open or uninstall, `wget -qO- mpccloudsync.com/u | sh` puts your files back and removes it. For details, see [If something goes wrong](https://mpccloudsync.com/manual.html#rescue).
+If Cloud Sync was deleted without being uninstalled, or doesn't open or uninstall, `wget -qO- mpccloudsync.com/u | sh` moves your files back to their original folders and removes it. For details, see [If something goes wrong](https://mpccloudsync.com/manual.html#rescue).
 
 After a firmware update, press **Menu** and tap **Cloud Sync** once. That brings syncing back, with your sign-ins and folders as they were.
 
@@ -29,7 +31,7 @@ After a firmware update, press **Menu** and tap **Cloud Sync** once. That brings
 - **Conflicts keep both versions** The MPC's version is saved as `name (MPC conflict <date>).ext`, and you choose which one gets the file's name.
 - **Files that can't sync** A file the cloud refuses, such as a name OneDrive doesn't allow, is never renamed. It's listed with the reason, and you can stop syncing it so it remains on the MPC only.
 - **Always running** The service starts at power-on, restarts if it stops, and keeps running when MPC restarts. It stops only when you uninstall Cloud Sync.
-- **Update check and install count** Once a day, Cloud Sync checks the website's `latest.json` for a newer version and tells you on the MPC when one is available. It also sends a random install number, the version and the chip type to a Google Form whose sheet counts installations by version. Nothing else is sent. Both are on by default, and one switch in **Settings** turns both off.
+- **Update check and check-in** After it starts, and then once a day, Cloud Sync checks the website's `latest.json` for a newer version and tells you on the MPC when one is available. It also sends an anonymous check-in to a Google Form, whose sheet is used to count installations by version: a random install number, the version and the chip type. When you uninstall, it sends a last check-in with `0` as the version. Nothing else is sent. All of this is on by default, and one switch in **Settings** turns it off.
 - **SD cards and USB drives only** The MPC's internal drive is never used for your files.
 
 Google Drive supports MPC folders only. When an app signs in to Google with a code on another device, Google allows only the `drive.file` permission, so Cloud Sync sees only the files it creates and can't list folders already in someone's Drive.
@@ -91,19 +93,20 @@ MPCCLOUDSYNC_GOOGLE_CLIENT_ID=<Google client id> MPCCLOUDSYNC_GOOGLE_CLIENT_SECR
 ./build.sh 1.3.1
 ```
 
-This command makes `dist/MPCCloudSync-1.3.1.zip`. Its one folder is the Cloud Sync tile for both builds of MPC: `armv7` for first-generation MPCs and the Force, and `aarch64` for second-generation MPCs, the MPC Live III and the MPC XL. It also writes `docs/get.sh`, the one-line installer with this zip's checksum, a copy at `docs/i`, the short address, and `docs/latest.json`. The build needs only Go. Go dependencies are vendored.
+This command makes `dist/MPCCloudSync-1.3.1.zip`. Its one folder is the Cloud Sync tile for both builds of MPC: `armv7` for first-generation MPCs and the Force, and `aarch64` for second-generation MPCs, the MPC Live III and the MPC XL. It also writes `docs/get.sh`, the one-line installer with this zip's checksum, a copy at `docs/i`, the short address, `docs/latest.json`, and the website's pages, whose download link is this zip. The build needs only Go. Go dependencies are vendored.
 
 ## Tests
 
-```
-go test -race ./...                                          # Linux: includes real FUSE mounts (root, /dev/fuse)
-GOARCH=arm GOARM=7 go test -exec qemu-arm-static ./internal/...   # 32-bit ARM (Gen1, Force)
-GOARCH=arm64 go test -exec qemu-aarch64-static ./internal/...     # Gen2
-./build.sh && sh launcher/test.sh                            # the tile's install, repair and uninstall
-SHOTS=/tmp/shots go test -run TestScreens ./internal/ui/     # every screen as a PNG
-```
+Tests run on GitHub first, and then on an MPC. They don't run on a PC, because a PC has another file system, no FUSE and no inotify. The **Tests** workflow runs on each push that changes code. It runs every test as root, with real FUSE mounts, and saves two files with the run:
 
-All tests run offline. They cover:
+- `pictures` Every screen as a PNG, and the website's pictures.
+- `mpc-tests` The test programs for a first-generation MPC. To run one, copy the folder to the MPC's `/tmp`, go to the program's folder, such as `internal/vault`, and run `./test -test.v`.
+
+The tile's own test, `launcher/test.sh`, needs a finished build and runs on Linux.
+
+`testplan/usage.sh` measures Cloud Sync's processor and memory use on an MPC, and compares it with a limit for each stage. See section H of [TESTPLAN.md](TESTPLAN.md).
+
+All tests use stand-ins for the clouds. They cover:
 
 - **Providers** Sign-in (pending, declined, no app ID), refresh after expiry, throttling retries, paging, uploads
   (small, sessions, If-Match, conflicts), ranged downloads, delta and resets, bad names.
@@ -132,5 +135,5 @@ All tests run offline. They cover:
 - **MPC 3.11 or later, with enhancements on** Launchers are a beta enhancement in MPC 3.11. They appear only while **Enable Enhancements** is on.
 - **SD cards and USB drives only** Cloud files, the Cloud folder and synced folders never use the MPC's own storage: Akai's partitions under `/media`, including `az01-*`, `acvs-*` and internal storage, the second-generation NVMe drive, `/sdcard` and `/data`. That storage isn't offered and can't be chosen. A folder set up there by an earlier version waits, untouched. An SSD you installed in a Live or X counts as an external drive.
 - **Google Drive supports MPC folders only** Google's device sign-in grants access only to files the app creates, so folders already in someone's Drive can't appear in the Browser.
-- **Whole-file downloads** A file downloads completely when opened. Downloads resume after interruptions, and their content is checked.
+- **Whole-file downloads** A file downloads completely when opened. Downloads resume after interruptions, and their content is checked. After each upload, the cloud's checksum is compared with the file on the MPC.
 - **Names OneDrive refuses** Names with `" * : < > ? / \ |` or a trailing period are listed as files that can't sync. Cloud Sync doesn't rename them, because renaming breaks projects.

@@ -63,6 +63,7 @@ func (g *rig) change(r *Root, p, text string) {
 		r.mu.Lock()
 		e := r.ix.get(p)
 		e.Dirty = true
+		r.wroteLocked(e)
 		r.noteLocalStat(p, e)
 		r.mu.Unlock()
 	}

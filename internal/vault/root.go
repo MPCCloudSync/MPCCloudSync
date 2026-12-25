@@ -97,7 +97,9 @@ type Env struct {
 	Emit        func(Event)
 	FreeUpDays  func() int // the global default
 	Now         func() time.Time
-	QuietPeriod time.Duration // a file must be untouched this long before it is uploaded
+	QuietPeriod time.Duration // how long a file must be closed and unchanged before it's uploaded; default: QuietPeriod
+	// OpenForWriting returns the files that other programs have open for writing. Default: ask Linux.
+	OpenForWriting func() map[FileID]bool
 	// HashFile is the provider's content hash (cloud.Item.Hash's form); default OneDrive's QuickXorHash.
 	HashFile func(io.Reader) (string, error)
 	// Connected reports whether the MPC is on a network at all; without it, nothing is downloaded. Default: always.
@@ -122,7 +124,12 @@ type Root struct {
 	files                 string // where local copies live (backup: the folder itself)
 	open                  map[*Entry]int
 	writers               map[*Entry]int
-	lastWrite             map[*Entry]time.Time
+	looks                 map[*Entry]look // when each waiting file last changed (quiet.go)
+	lookN                 uint64          // the last look.n given out
+	writing               map[string]bool // files a program has open for writing, by path (watch.go)
+	check                 map[string]bool // files to look up just before their upload: a program may have them open for writing
+	closes                uint64          // how many times a file was closed after writing (foundOpenLocked)
+	watching              bool            // Linux reports on the whole folder
 	fetching              map[*Entry]*fetchOp
 	transfers             map[string]*Progress
 	claimed               map[string]bool // jobs running now (Push)
@@ -157,7 +164,7 @@ func (r *Root) emit(kind, p, text string, n int64) {
 // Open loads a root's index.
 func Open(spec Spec, env Env) (*Root, error) {
 	if env.QuietPeriod == 0 {
-		env.QuietPeriod = 3 * time.Second
+		env.QuietPeriod = QuietPeriod
 	}
 	ix, recovered, err := openIndex(filepath.Join(spec.StoreDir, "index.json"))
 	if err != nil {
@@ -168,7 +175,8 @@ func Open(spec Spec, env Env) (*Root, error) {
 		files = spec.LocalPath
 	}
 	r := &Root{Spec: spec, env: env, ix: ix, files: files, open: map[*Entry]int{}, writers: map[*Entry]int{},
-		lastWrite: map[*Entry]time.Time{}, fetching: map[*Entry]*fetchOp{}, transfers: map[string]*Progress{},
+		looks: map[*Entry]look{}, writing: map[string]bool{}, check: map[string]bool{},
+		fetching: map[*Entry]*fetchOp{}, transfers: map[string]*Progress{},
 		state: "starting", wake: make(chan struct{}, 1)}
 	if spec.Kind != KindBackup {
 		if err := os.MkdirAll(files, 0o755); err != nil {
@@ -1168,8 +1176,8 @@ func (r *Root) Run(ctx context.Context) {
 		wait := 30 * time.Second
 		if backoff > 0 {
 			wait = backoff
-		} else if r.pendingSoon() {
-			wait = r.env.QuietPeriod + 200*time.Millisecond
+		} else if due, ok := r.nextDue(); ok && due < wait {
+			wait = due + 10*time.Millisecond
 		}
 		t := time.NewTimer(wait)
 		select {
@@ -1184,17 +1192,6 @@ func (r *Root) Run(ctx context.Context) {
 	}
 }
 
-// pendingSoon: some file is waiting for its quiet period to end.
-func (r *Root) pendingSoon() bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	for _, e := range r.ix.Entries {
-		if e.Dirty && e.Err == "" {
-			return true
-		}
-	}
-	return false
-}
 
 type job struct {
 	kind string // "delete", "mkdir", "move", "upload"
@@ -1380,6 +1377,8 @@ func shortErr(err error) string {
 		return "The folder for this file is missing in the cloud."
 	case errors.Is(err, cloud.ErrConflict):
 		return "A file with this name is already in the cloud."
+	case errors.Is(err, errNotConfirmed):
+		return errNotConfirmed.Error()
 	}
 	return "The upload failed 3 times in a row."
 }
@@ -1454,13 +1453,9 @@ func (r *Root) nextJob(parallel bool) (job, bool) {
 		case e.Moved && e.RID != "":
 			consider("move", p, e, 2)
 		case !e.Dir && e.Dirty && e.Local:
-			if r.writers[e] > 0 || now.Sub(r.lastWrite[e]) < r.env.QuietPeriod {
-				continue
+			if r.settledLocked(p, e) {
+				consider("upload", p, e, 3)
 			}
-			if r.Spec.Kind == KindBackup && now.Sub(e.LMTime) < 0 {
-				continue
-			}
-			consider("upload", p, e, 3)
 		}
 	}
 	if found {
@@ -1787,13 +1782,29 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	if err != nil {
 		return err
 	}
+	if r.openElsewhere(rel, e, fi) {
+		return nil // still open: its quiet period starts again
+	}
+	r.mu.Lock()
+	same, change := r.sameLookLocked(e, fi) && !r.openLocked(rel, e), r.looks[e].n
+	r.mu.Unlock()
+	if !same {
+		return nil // still being written: its quiet period starts again
+	}
 	hash, err := r.hashOf(f)
+	if err != nil {
+		return err
+	}
+	after, err := f.Stat() // reading a long file takes a while
 	if err != nil {
 		return err
 	}
 
 	r.mu.Lock()
-	if r.ix.get(rel) != e {
+	if r.ix.get(rel) != e || r.looks[e].n != change || !after.ModTime().Equal(fi.ModTime()) || after.Size() != fi.Size() {
+		if r.ix.get(rel) == e && r.looks[e].n == change {
+			r.sawLocked(e, after)
+		}
 		r.mu.Unlock()
 		return nil
 	}
@@ -1803,8 +1814,9 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 
 	if rid != "" && remoteHash == hash {
 		r.mu.Lock()
-		if r.ix.get(rel) == e && sameStat(r.local(rel), fi) {
-			e.Dirty, e.Size = false, fi.Size()
+		if r.ix.get(rel) == e && r.looks[e].n == change && sameStat(r.local(rel), fi) {
+			r.uploadedLocked(rel, e)
+			e.Size = fi.Size()
 			r.noteLocalStat(rel, e)
 			r.markDirty()
 			r.matched, r.matchedBytes = r.matched+1, r.matchedBytes+e.Size
@@ -1855,7 +1867,7 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 				e.ETag, e.Hash, e.As = "", "", ""
 				r.markDirty()
 				r.mu.Unlock()
-				return r.beside(ctx, p, rel, e, parentRID, f, fi, hash, prog)
+				return r.beside(ctx, p, rel, e, parentRID, f, fi, hash, change, prog)
 			} else {
 				r.splitConflictLocked(rel, e)
 				if ne := r.ix.get(rel); ne != nil {
@@ -1890,12 +1902,16 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 				// the cloud's file took its new name here first; ours is tried again
 			} else if existing.Hash == hash {
 				r.ix.setRID(rel, existing.ID)
-				e.ETag, e.Hash, e.Dirty, e.MTime, e.Size = existing.ETag, existing.Hash, false, existing.ModTime, existing.Size
-				r.noteLocalStat(rel, e)
-				r.matched, r.matchedBytes = r.matched+1, r.matchedBytes+e.Size
+				e.ETag, e.Hash = existing.ETag, existing.Hash
+				if r.looks[e].n == change && sameStat(r.local(rel), fi) {
+					r.uploadedLocked(rel, e)
+					e.MTime, e.Size = existing.ModTime, existing.Size
+					r.noteLocalStat(rel, e)
+					r.matched, r.matchedBytes = r.matched+1, r.matchedBytes+e.Size
+				}
 			} else if r.Spec.Kind == KindBackup {
 				r.mu.Unlock()
-				return r.beside(ctx, p, rel, e, parentRID, f, fi, hash, prog)
+				return r.beside(ctx, p, rel, e, parentRID, f, fi, hash, change, prog)
 			} else {
 				r.splitConflictLocked(rel, e)
 				r.ix.put(rel, r.entryFor(existing))
@@ -1908,6 +1924,7 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	case err != nil:
 		return err
 	}
+	same, bad := r.confirm(ctx, p, &it, f, hash)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	cur := r.ix.get(rel)
@@ -1941,12 +1958,14 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	}
 	r.ix.setRID(rel, it.ID)
 	cur.ETag, cur.Hash, cur.MTime = it.ETag, it.Hash, it.ModTime
-	if sameStat(r.local(rel), fi) {
-		cur.Dirty = false
+	r.sentLocked(rel, cur, fi, change, same, bad)
+	if !cur.Dirty {
 		cur.Size = fi.Size()
-		r.noteLocalStat(rel, cur)
 	}
 	r.markDirty()
+	if bad != nil {
+		return bad
+	}
 	r.emit("upload", rel, "Uploaded", fi.Size())
 	return nil
 }
@@ -1954,7 +1973,7 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 // beside uploads the MPC's version of a Backup Folder's file next to the cloud's, which someone changed or which was
 // there already, as a conflict copy. From then on that copy is the file's place in the cloud (Entry.As), so later saves
 // replace it: the cloud's version is never touched, and there's one copy, not one for each save.
-func (r *Root) beside(ctx context.Context, p cloud.Provider, rel string, e *Entry, parentRID string, f *os.File, fi os.FileInfo, hash string, prog func(int64)) error {
+func (r *Root) beside(ctx context.Context, p cloud.Provider, rel string, e *Entry, parentRID string, f *os.File, fi os.FileInfo, hash string, change uint64, prog func(int64)) error {
 	kids, err := p.Children(ctx, parentRID)
 	if err != nil {
 		return err
@@ -1975,10 +1994,12 @@ func (r *Root) beside(ctx context.Context, p cloud.Provider, rel string, e *Entr
 		q = r.altName(rel, "MPC conflict", t)
 	}
 	r.mu.Unlock()
+	same, bad := true, error(nil) // one that was there already has the right checksum
 	if it.ID == "" {
 		if it, err = p.Upload(ctx, parentRID, baseOf(q), f, fi.Size(), fi.ModTime(), "", "", prog); err != nil {
 			return err
 		}
+		same, bad = r.confirm(ctx, p, &it, f, hash)
 		it.Name = baseOf(q)
 		r.emit("conflict", q, "The cloud has a different version of this file. It was kept, and the MPC's version was uploaded beside it as a conflict copy.", fi.Size())
 	}
@@ -1989,12 +2010,9 @@ func (r *Root) beside(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	}
 	r.ix.setRID(rel, it.ID)
 	e.As, e.ETag, e.Hash = it.Name, it.ETag, it.Hash
-	if sameStat(r.local(rel), fi) {
-		e.Dirty = false
-		r.noteLocalStat(rel, e)
-	}
+	r.sentLocked(rel, e, fi, change, same, bad)
 	r.markDirty()
-	return nil
+	return bad
 }
 
 func sameStat(file string, before os.FileInfo) bool {

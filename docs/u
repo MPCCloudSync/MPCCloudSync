@@ -1,9 +1,10 @@
 #!/bin/sh
-# MPC Cloud Sync rescue: for when Cloud Sync can't be opened or uninstalled. Run as root on the MPC, over SSH or typed
-# in Developer Mode:
+# MPC Cloud Sync's restore command: for when Cloud Sync was deleted without being uninstalled, or can't be opened or
+# uninstalled. Run as root on the MPC, over SSH or typed in Developer Mode:
 #   wget -qO- mpccloudsync.com/u | sh
-# It stops Cloud Sync, puts the files of every Cloud Sync Folder back where the folder is, and removes Cloud Sync. It
-# needs neither a working Cloud Sync nor its settings: each folder's place is on the drive with its files.
+# It says how many files it will put back, stops Cloud Sync, puts the files of every Cloud Sync Folder back where the
+# folder is, and removes Cloud Sync. It needs neither a working Cloud Sync nor its settings: each folder's place is on
+# the drive with its files.
 # It never overwrites a file and deletes nothing from the cloud, and Cloud Sync is removed only after every file is back.
 #   ... | sh -s lost    also when a drive with synced files is gone for good
 # Everything is in main(), so sh has read the whole script before anything runs (it comes through a pipe).
@@ -48,6 +49,46 @@ if [ -n "$MISSING" ] && [ "${1:-}" != lost ]; then
     echo "Nothing was changed. Connect the drive, and enter the command again." >&2
     echo "If you don't have the drive any more, enter: wget -qO- mpccloudsync.com/u | sh -s lost" >&2
     exit 1
+fi
+
+# where the files in STORE (.mpccloudsync/roots/<id> on a drive) belong
+place_of() {
+    drive=${1%/.mpccloudsync/roots/*}
+    id=$(basename "$1")
+    # the folder's place: on the drive with the files, or else in the settings
+    place=
+    if [ -f "$1/folder.txt" ]; then place=$drive/$(head -n 1 "$1/folder.txt" | tr -d '\r'); fi
+    [ -n "$place" ] || place=$(folders | awk -F '\t' -v id="$id" '$1 == id { print $3 }')
+    case "$place" in
+    *"/../"* | *"/.." | "$drive/" | "$drive/.mpccloudsync"*) place="$drive/$OTHER/$id" ;;
+    "$drive/"?*) ;;
+    *) place="$drive/$OTHER/$id" ;;
+    esac
+    printf '%s\n' "$place"
+}
+
+# what will be put back, before anything changes. Sizes are written as on Cloud Sync's screens (1 GB = 1,000,000,000).
+amount() { # FILES BYTES
+    awk -v n="$1" -v b="$2" 'BEGIN {
+        if (b < 1e3) s = b " bytes"; else if (b < 1e6) s = sprintf("%.0f KB", b / 1e3)
+        else if (b < 1e9) s = sprintf("%.1f MB", b / 1e6); else if (b < 1e12) s = sprintf("%.1f GB", b / 1e9)
+        else s = sprintf("%.1f TB", b / 1e12)
+        print n (n == 1 ? " file, " : " files, ") s }'
+}
+FOLDERS=0 FILES=0 BYTES=0
+for s in "$R"/media/*/.mpccloudsync/roots/*; do
+    [ -d "$s/files" ] || continue
+    [ $FOLDERS -gt 0 ] || echo "These files are on the MPC and go back to their folders:"
+    c=$(ls -lnAR "$s/files" | awk '/^-/ { n++; b += $5 } END { printf "%.0f %.0f\n", n, b }')
+    place=$(place_of "$s")
+    echo "  ${place#"$R/media/"}: $(amount "${c% *}" "${c#* }")"
+    FOLDERS=$((FOLDERS + 1)) FILES=$((FILES + ${c% *})) BYTES=$((BYTES + ${c#* }))
+done
+if [ $FOLDERS = 0 ]; then
+    echo "No files to put back were found on the connected drives."
+else
+    [ $FOLDERS = 1 ] || echo "  In total: $(amount $FILES $BYTES)"
+    echo "They're moved on the same drive. Files that are in the cloud only aren't downloaded."
 fi
 
 halt() { # stop Cloud Sync in every way it may be running, and take away its view of the folders
@@ -106,17 +147,7 @@ put_back() {
 echo "Looking for files to put back..."
 for s in "$R"/media/*/.mpccloudsync/roots/*; do
     [ -d "$s/files" ] || continue
-    drive=${s%/.mpccloudsync/roots/*}
-    id=$(basename "$s")
-    # the folder's place: on the drive with the files, or else in the settings
-    place=
-    if [ -f "$s/folder.txt" ]; then place=$drive/$(head -n 1 "$s/folder.txt" | tr -d '\r'); fi
-    [ -n "$place" ] || place=$(folders | awk -F '\t' -v id="$id" '$1 == id { print $3 }')
-    case "$place" in
-    *"/../"* | *"/.." | "$drive/" | "$drive/.mpccloudsync"*) place="$drive/$OTHER/$id" ;;
-    "$drive/"?*) ;;
-    *) place="$drive/$OTHER/$id" ;;
-    esac
+    place=$(place_of "$s")
     if put_back "$s" "$place"; then
         echo "  ${place#"$R/media/"}: its files are back."
         # only Cloud Sync's lists and unfinished downloads are left
