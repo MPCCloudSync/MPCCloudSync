@@ -1,9 +1,9 @@
 {
-  "version": "1.4.7",
-  "message": "Closing Cloud Sync at the wrong moment could leave it drawing its screens in the background, which used some of the MPC's processor. It now stops after 10 seconds.",
+  "version": "1.4.8",
+  "message": "Files now upload only when they're complete, and each upload is checked. After you sign in to an account, Add a folder opens right away.",
   "notices": [],
   "downloads": {
-    "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.7/MPCCloudSync-1.4.7.zip", "sha256": "7b0261a76cf8a1803110c2cf3a4203ae53ff7ece717f287591ea0dafa032bdc5"},
-    "aarch64": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.7/MPCCloudSync-1.4.7.zip", "sha256": "7b0261a76cf8a1803110c2cf3a4203ae53ff7ece717f287591ea0dafa032bdc5"}
+    "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.8/MPCCloudSync-1.4.8.zip", "sha256": "542fb29b9d82a4078344096a9337615cea9448c9034268d084816b8c563614dc"},
+    "aarch64": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.8/MPCCloudSync-1.4.8.zip", "sha256": "542fb29b9d82a4078344096a9337615cea9448c9034268d084816b8c563614dc"}
   }
 }
