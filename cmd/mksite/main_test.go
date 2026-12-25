@@ -65,7 +65,7 @@ func TestOldInstallPage(t *testing.T) {
 func TestManualIsInOrder(t *testing.T) {
 	s, at := pagesOf(t)["manual.html"], 0
 	for _, id := range []string{"install", "install-steps", "sd-card", "internet", "open", "connect", "onedrive", "google-drive",
-		"folder-types", "home", "folder", "settings", "update", "remove", "trouble", "rescue", "restore"} {
+		"folder-types", "compare-folder-types", "home", "folder", "settings", "update", "remove", "trouble", "rescue", "restore"} {
 		i := strings.Index(s, ` id="`+id+`"`)
 		if i < at {
 			t.Errorf("%s isn't in its place", id)

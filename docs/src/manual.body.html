@@ -138,13 +138,20 @@ description: Install MPC Cloud Sync on your Akai MPC, connect OneDrive or Google
 </details>
 
 <h2 id="folder-types">Folder types</h2>
-<p>There are two folder types:</p>
-<ul>
-  <li><b>Cloud Sync Folder</b> Syncs both ways. Changes on the MPC go to the cloud, and changes in the cloud come to the MPC. That includes deleting. A file you delete on the MPC is deleted in the cloud too, and a file deleted in the cloud is deleted on the MPC. With Google Drive, files you add from a computer don't come to the MPC. Files you haven't opened for a while are removed from the MPC after they're safely in the cloud. They remain in the Browser and download when you open them.</li>
-  <li><b>Backup Folder</b> Copies one way. Each change on the MPC is copied to the cloud. Nothing on the MPC is removed, and changes made in the cloud don't come back to it. If a file was changed in the cloud, that version is kept, and the MPC's version is saved beside it in the cloud with "MPC conflict" in its name. If you delete a file on the MPC, its copy remains in the cloud, unless you turn on <b>Delete from the cloud too</b>.</li>
-</ul>
+<p>A <b>Cloud Sync Folder</b> keeps the MPC and the cloud the same. A <b>Backup Folder</b> copies what's on the MPC to the cloud.</p>
+<table id="compare-folder-types">
+  <tr><th></th><th>Cloud Sync Folder</th><th>Backup Folder</th></tr>
+  <tr><td>Direction</td><td>Both ways*</td><td>From the MPC to the cloud only</td></tr>
+  <tr><td>You change a file in the cloud</td><td>The change comes to the MPC.</td><td>The file on the MPC doesn't change. If you change it later, both versions are kept in the cloud.</td></tr>
+  <tr><td>You delete a file on the MPC</td><td>It's deleted in the cloud too.</td><td>Its copy remains in the cloud, unless you turn on <b>Delete from the cloud too</b>.</td></tr>
+  <tr><td>You delete a file in the cloud</td><td>It's deleted on the MPC too.</td><td>It remains on the MPC, and is copied to the cloud again.</td></tr>
+  <tr><td>Frees up space on the MPC</td><td>Yes. Files you haven't opened for a while remain in the cloud and in the Browser, and download when you open them.</td><td>No. Every file remains on the MPC.</td></tr>
+  <tr><td>Whole SD card or USB drive</td><td>No, only folders on it</td><td>Yes</td></tr>
+</table>
+<p>* With Google Drive, files you add from a computer don't come to the MPC.</p>
 <div class="note"><b>For a safety copy, choose a Backup Folder.</b> In a Cloud Sync Folder, a file you delete by mistake is deleted in both places. If that happens, look in OneDrive's recycle bin or Google Drive's trash, which keep deleted files for a while.</div>
-<p>A folder that's already in OneDrive is always a Cloud Sync Folder, and a whole SD card or USB drive can only be a Backup Folder.</p>
+<p>A folder that's already in OneDrive is always a Cloud Sync Folder.</p>
+<p>Neither type is a snapshot of one moment. Files sync one by one, and Cloud Sync keeps the latest copy of each file, not a history of older ones.</p>
 
 <h2 id="add-more">Add more folders or accounts</h2>
 <p>On Cloud Sync's home screen, tap <b>+ Add folder</b>. If you have more than one account, choose the one to use, or tap <b>Add another account</b>. The rest is the same as the first time.</p>
