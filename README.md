@@ -2,7 +2,7 @@
 
 MPC Cloud Sync adds OneDrive and Google Drive to a standalone Akai MPC. Syncing runs in its own system service, which starts at power-on and keeps running while you use MPC. A **Cloud Sync** app in the mode menu installs the service, repairs it, and shows Cloud Sync's screens.
 
-**Website and user manual: https://mpccloudsync.com** · [Install](https://mpccloudsync.com/setup.html) · [Privacy policy](https://mpccloudsync.com/privacy.html)
+**Website and user manual: https://mpccloudsync.com** · [Install](https://mpccloudsync.com/manual.html#install) · [Privacy policy](https://mpccloudsync.com/privacy.html)
 
 ## Install
 
@@ -10,9 +10,9 @@ As a precaution, it's good practice to back up your SD card first. MPC Cloud Syn
 
 You need MPC 3.11 or later, with **Preferences** > **Enhancements** > **Enable Enhancements** turned on and **Launchers** selected. That shows launchers, such as the Cloud Sync app, in the mode menu.
 
-For the steps with pictures, see [Install MPC Cloud Sync](https://mpccloudsync.com/setup.html). In short:
+For the steps with pictures, see [Install MPC Cloud Sync](https://mpccloudsync.com/manual.html#install). In short:
 
-- **From an SD card or USB drive** [Download the zip](https://mpccloudsync.com/setup.html#sd-card), unzip it, and copy the folder in it into a folder named `Launchers` at the top level of the drive. Put the drive in the MPC, press **Menu**, and tap **Cloud Sync**.
+- **From an SD card or USB drive** [Download the zip](https://mpccloudsync.com/manual.html#sd-card), unzip it, and copy the folder in it into a folder named `Launchers` at the top level of the drive. Put the drive in the MPC, press **Menu**, and tap **Cloud Sync**.
 - **From the internet on the MPC** Turn on **Developer Panel** in **Preferences** > **Enhancements**. Then press **Menu** and tap **Developer**, or connect over SSH as `root`, and enter this command. It puts the Cloud Sync app in `MPC Documents/Launchers` on the internal drive and runs it once. Turn off **Developer Panel** afterward. That's good practice for security, and Cloud Sync doesn't need it after it's installed.
 
   ```

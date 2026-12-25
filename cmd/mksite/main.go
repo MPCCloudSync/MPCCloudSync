@@ -19,10 +19,30 @@ const (
 	donate = "https://paypal.me/AndrewJoncas"
 )
 
-// pages are the ones in the menu at the top. The install page keeps the address it had as the setup guide, because
-// installed versions show it. The license and privacy pages are linked from the bottom of each page: Google
-// needs the home page to link to the privacy policy, and its address is registered with Google and Microsoft.
-var pages = [][2]string{{"index.html", "Home"}, {"setup.html", "Install"}, {"manual.html", "User manual"}}
+// pages are the ones in the menu at the top. Install is the start of the manual. The license and privacy pages are
+// linked from the bottom of each page: Google needs the home page to link to the privacy policy, and its address is
+// registered with Google and Microsoft.
+var pages = [][2]string{{"index.html", "Home"}, {"manual.html#install", "Install"}, {"manual.html", "User manual"}}
+
+// oldPlaces are the places the install page (setup.html) had, and where each one is in the manual now. Installed
+// versions, release notes and other websites still link to them.
+var oldPlaces = map[string]string{
+	"backup": "backup", "sd-card": "sd-card", "internet": "internet", "developer-mode": "developer-mode",
+	"command": "command", "open": "open", "onedrive": "onedrive", "google-drive": "google-drive",
+	"folder-type": "folder-types", "add-more": "add-more", "update": "update", "firmware": "firmware",
+	"remove": "remove", "cloud-only-list": "cloud-only-list", "rescue": "restore",
+}
+
+// forward is what's at setup.html, the address the install page had: it goes to the same place in the manual.
+func forward() string {
+	places, _ := json.Marshal(oldPlaces)
+	return `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Install MPC Cloud Sync</title><link rel="canonical" href="` + site + `manual.html">
+<script>location.replace("manual.html#" + (` + string(places) + `[location.hash.slice(1)] || "install"))</script>
+<meta http-equiv="refresh" content="0; url=manual.html#install"></head>
+<body><p>The install steps are in the <a href="manual.html#install">user manual</a>.</p></body></html>
+`
+}
 
 // page is one page. root is what links and pictures start with: "" beside them, and "/" on the missing-page page,
 // which GitHub Pages shows at any address.
@@ -48,7 +68,7 @@ func page(name, title, desc, body, root string) string {
 	}
 	// every screenshot is 1280x800: saying so keeps the page from jumping as they load
 	body = strings.ReplaceAll(body, `<img class="shot`, `<img width="1280" height="800" class="shot`)
-	if name == "manual.html" || name == "setup.html" {
+	if name == "manual.html" {
 		body = strings.ReplaceAll(body, `<img width=`, `<img loading="lazy" width=`)
 	}
 	return `<!DOCTYPE html>
@@ -110,7 +130,16 @@ func build(docs string) (map[string]string, error) {
 	if len(bodies) == 0 {
 		return nil, fmt.Errorf("no pages in %s/src: run this from the repository's top folder", docs)
 	}
-	out := map[string]string{}
+	// parts that more than one page has
+	parts := map[string]string{"{REQUIREMENTS}": "requirements", "{CLOUDS}": "clouds"}
+	for k, name := range parts {
+		b, err := os.ReadFile(filepath.Join(docs, "src", name+".part.html"))
+		if err != nil {
+			return nil, err
+		}
+		parts[k] = strings.TrimSpace(strings.ReplaceAll(string(b), "\r\n", "\n"))
+	}
+	out := map[string]string{"setup.html": forward()}
 	for _, f := range bodies {
 		b, err := os.ReadFile(f)
 		if err != nil {
@@ -129,13 +158,16 @@ func build(docs string) (map[string]string, error) {
 		if name == "404.html" {
 			root = "/"
 		}
+		for k, s := range parts {
+			body = strings.ReplaceAll(body, k, s)
+		}
 		fill := strings.NewReplacer("{REPO}", repo, "{DONATE}", donate, "{ZIP}", zip, "{VERSION}", version)
 		out[name] = page(name, meta["title"], meta["description"], fill.Replace(body), root)
 	}
 	var m strings.Builder
 	m.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n")
-	for _, p := range append(pages, [2]string{"license.html"}, [2]string{"privacy.html"}) {
-		m.WriteString("  <url><loc>" + site + strings.TrimSuffix(p[0], "index.html") + "</loc></url>\n")
+	for _, p := range []string{"", "manual.html", "license.html", "privacy.html"} {
+		m.WriteString("  <url><loc>" + site + p + "</loc></url>\n")
 	}
 	out["sitemap.xml"] = m.String() + "</urlset>\n"
 	out["robots.txt"] = "User-agent: *\nAllow: /\nSitemap: " + site + "sitemap.xml\n"

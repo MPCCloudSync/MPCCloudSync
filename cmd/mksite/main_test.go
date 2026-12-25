@@ -38,13 +38,52 @@ func TestDownloadIsTheZip(t *testing.T) {
 		t.Fatal(err)
 	}
 	files := pagesOf(t)
-	if !strings.Contains(files["setup.html"], `href="`+zip+`"`) || !strings.Contains(zip, version) {
-		t.Errorf("the install page doesn't link to %s", zip)
+	if !strings.Contains(files["manual.html"], `href="`+zip+`"`) || !strings.Contains(zip, version) {
+		t.Errorf("the manual doesn't link to %s", zip)
 	}
 	for name, s := range files {
 		if strings.Contains(s, "/releases/latest") {
 			t.Errorf("%s links to GitHub's release page", name)
 		}
+	}
+}
+
+// The install page's address, and every place on it, still lead somewhere: installed versions show setup.html.
+func TestOldInstallPage(t *testing.T) {
+	files := pagesOf(t)
+	for old, now := range oldPlaces {
+		if !strings.Contains(files["manual.html"], ` id="`+now+`"`) {
+			t.Errorf("setup.html#%s goes to manual.html#%s, which isn't there", old, now)
+		}
+	}
+	if s := files["setup.html"]; !strings.Contains(s, "url=manual.html#install") || !strings.Contains(s, `"rescue":"restore"`) {
+		t.Error("setup.html doesn't go to the manual")
+	}
+}
+
+// The manual is read from top to bottom: install, connect a cloud, use, update or uninstall, and get help.
+func TestManualIsInOrder(t *testing.T) {
+	s, at := pagesOf(t)["manual.html"], 0
+	for _, id := range []string{"install", "install-steps", "sd-card", "internet", "open", "connect", "onedrive", "google-drive",
+		"folder-types", "compare-folder-types", "home", "folder", "settings", "update", "remove", "trouble", "rescue", "restore"} {
+		i := strings.Index(s, ` id="`+id+`"`)
+		if i < at {
+			t.Errorf("%s isn't in its place", id)
+		}
+		at = max(at, i)
+	}
+}
+
+// The home page only gets people started. Setting up, uninstalling and restoring files are in the manual.
+func TestHomePageIsShort(t *testing.T) {
+	s := pagesOf(t)["index.html"]
+	for _, no := range []string{"#remove", "#rescue", "#restore", "ninstall", "Set up OneDrive"} {
+		if strings.Contains(s, no) {
+			t.Errorf("the home page has %q", no)
+		}
+	}
+	if r, i := strings.Index(s, `id="requirements"`), strings.Index(s, `id="install"`); r < 0 || i < r {
+		t.Error("the requirements aren't before the installation")
 	}
 }
 

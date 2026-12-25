@@ -7,7 +7,7 @@
 <meta property="og:image" content="https://mpccloudsync.com/assets/share.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="MPC Cloud Sync: OneDrive and Google Drive on your Akai MPC"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/favicon.png"><link rel="stylesheet" href="assets/site.css"></head>
-<body><header><div class="bar"><a href="index.html" aria-label="MPC Cloud Sync home page"><img src="assets/logo.png" alt=""></a><a class="name" href="index.html">MPC Cloud Sync</a><nav><a href="index.html" class="on" aria-current="page">Home</a><a href="setup.html">Install</a><a href="manual.html">User manual</a><a href="https://github.com/MPCCloudSync/MPCCloudSync">GitHub</a></nav></div></header>
+<body><header><div class="bar"><a href="index.html" aria-label="MPC Cloud Sync home page"><img src="assets/logo.png" alt=""></a><a class="name" href="index.html">MPC Cloud Sync</a><nav><a href="index.html" class="on" aria-current="page">Home</a><a href="manual.html#install">Install</a><a href="manual.html">User manual</a><a href="https://github.com/MPCCloudSync/MPCCloudSync">GitHub</a></nav></div></header>
 <main>
 <div class="hero">
   <img src="assets/logo.png" alt="MPC Cloud Sync logo">
@@ -29,37 +29,30 @@
   <div class="card"><h3>Free and open source</h3><p>MPC Cloud Sync uses the MIT license, and comes <a href="license.html">without a warranty</a>. The source code is on <a href="https://github.com/MPCCloudSync/MPCCloudSync">GitHub</a>.</p></div>
 </div>
 
+<h2 id="requirements">Requirements</h2>
+<ul>
+  <li>An Akai MPC standalone with MPC 3.11 or later. MPC Cloud Sync is tested on a first-generation MPC One. It's also built for second-generation MPCs and Force, but hasn't been tested on them yet.</li>
+  <li>An SD card or USB drive in the MPC. MPC Cloud Sync doesn't use the internal drive for your files.</li>
+  <li>An internet connection on the MPC.</li>
+  <li>A personal, work or school Microsoft account for OneDrive, or a Google account for Google Drive.</li>
+</ul>
+
 <h2 id="install">Install MPC Cloud Sync</h2>
-<h3>1. Do you want to install from an SD card or the internet?</h3>
+<p>Choose how to install it. The manual then takes you from installation to your first synced folder.</p>
 <div class="choices">
-  <a class="choice" href="setup.html#sd-card"><b>From an SD card or USB drive</b><span>Download a zip on your computer, copy it to the card, and tap <b>Cloud Sync</b> on the MPC. The easiest way.</span></a>
-  <a class="choice" href="setup.html#internet"><b>From the internet on the MPC</b><span>Enter one command. You don't need a computer, but you turn on Developer Panel first and turn it off afterward.</span></a>
+  <a class="choice" href="manual.html#start-sd-card"><b>From an SD card or USB drive</b><span>Copy a folder to the card with your computer. The easiest way.</span></a>
+  <a class="choice" href="manual.html#start-internet"><b>From the internet on the MPC</b><span>Enter one command on the MPC. You don't need a computer.</span></a>
 </div>
-<h3 id="drives">2. Do you want to use OneDrive or Google Drive?</h3>
-<p>Choose either one, or use both at the same time.</p>
-<div class="choices">
-  <a class="choice" href="setup.html#onedrive"><b><img class="brand" src="assets/onedrive.png" alt="">OneDrive</b><span>Sync or back up folders from the MPC, and sync folders that are already in OneDrive.</span></a>
-  <a class="choice" href="setup.html#google-drive"><b><img class="brand" src="assets/gdrive.png" alt="">Google Drive</b><span>Sync or back up folders from the MPC. Folders that are already in Google Drive can't sync to the MPC.</span></a>
-</div>
+
+<h2 id="drives">OneDrive or Google Drive</h2>
+<p>Use either one, or both at the same time.</p>
 <table>
-  <tr><th>Feature</th><th><img class="brand" src="assets/onedrive.png" alt="">OneDrive</th><th><img class="brand" src="assets/gdrive.png" alt="">Google Drive</th></tr>
+  <tr><th>What you can do</th><th><img class="brand" src="assets/onedrive.png" alt="">OneDrive</th><th><img class="brand" src="assets/gdrive.png" alt="">Google Drive</th></tr>
   <tr><td>Sync folders from the MPC to the cloud</td><td>Yes</td><td>Yes</td></tr>
   <tr><td>Sync folders already in the cloud to the MPC</td><td>Yes</td><td>No*</td></tr>
   <tr><td>Back up folders from the MPC to the cloud</td><td>Yes</td><td>Yes</td></tr>
 </table>
-<p id="google">* Google currently lets Cloud Sync see only the files that Cloud Sync creates, which are the ones it syncs or backs up from the MPC. Files you add to Google Drive from a computer don't come to the MPC. For details, see <a href="setup.html#google-drive">Set up Google Drive</a>.</p>
-
-<h3>If you want to remove it</h3>
-<p>To uninstall Cloud Sync, go to its <b>Settings</b>. Your files go back to their folders, and nothing is deleted from the cloud. For steps, see <a href="setup.html#remove">Uninstall</a>.</p>
-<p>If Cloud Sync is ever deleted without being uninstalled first, your files aren't lost. The ones on the MPC are still on your SD card or USB drive, in Cloud Sync's own folder instead of the one you see in the Browser. One command moves them back. See <a href="setup.html#rescue">Restore your files to their original folders</a>.</p>
-
-<h2>What you need</h2>
-<ul>
-  <li>An Akai MPC standalone with MPC 3.11 or later. MPC Cloud Sync has been tested on a first-generation MPC One. It's also built for second-generation MPCs and Force, but it hasn't been tested on them.</li>
-  <li><b>Enable Enhancements</b> turned on in the MPC's <b>Preferences</b>. Akai describes enhancements as beta features. The <a href="setup.html">install steps</a> show you how.</li>
-  <li>An SD card or USB drive in the MPC. MPC Cloud Sync doesn't use the MPC's internal drive for your files.</li>
-  <li>A personal, work or school Microsoft account for OneDrive, or a Google account for Google Drive.</li>
-</ul>
+<p id="google">* Google currently lets Cloud Sync see only the files that Cloud Sync creates, which are the ones it syncs or backs up from the MPC. Files you add to Google Drive from a computer don't come to the MPC.</p>
 
 <h2 id="donate">Thank you!</h2>
 <p>MPC Cloud Sync is free. If it helps you make music and keeps your files in sync, I'm ecstatic. If you're ecstatic too, there's a button for that!</p>

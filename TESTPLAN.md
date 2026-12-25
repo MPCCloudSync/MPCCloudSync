@@ -155,7 +155,7 @@ Afterward, install Cloud Sync again if the MPC is one you use.
 
 - CHANGELOG.md has the version, and says what changed for the person using it.
 - The message in `packaging/latest.json.in` describes this version. **Update now** shows it on every MPC.
-- The manual and the install page match the screens.
+- The manual matches the screens, and what it says about tests under Before you install is true.
 - The draft's zip has the same SHA-256 checksum as the one you tested.
 
 ## G. After you publish

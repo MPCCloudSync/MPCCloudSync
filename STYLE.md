@@ -7,7 +7,7 @@ All MPC Cloud Sync text follows the [Microsoft Writing Style Guide](https://lear
 This sheet covers:
 
 - Everything shown on the MPC: screen titles, buttons, status, messages, toasts and the help (?) panels.
-- The website: home, install, manual and privacy pages.
+- The website: home, manual, license and privacy pages.
 - GitHub: README, SETUP.md, release notes and commit-visible docs.
 - Messages printed by the installer and the command line.
 
@@ -34,8 +34,8 @@ Use one name for each thing, everywhere. The left column is the name to use.
 | Use | Meaning | Don't use |
 | --- | --- | --- |
 | MPC Cloud Sync | The product, on the website, GitHub and first mention in a document | MPCCloudSync (except in folder names and URLs), the add-on, the add-in |
-| app | What MPC Cloud Sync is: "a free app for Akai MPC standalone hardware", "the Cloud Sync app". Akai's word is *launcher*. Use it once on the install page, where people turn launchers on. | add-in, tile, launcher (elsewhere) |
-| install page | The website's page with the steps to install Cloud Sync, connect a cloud, uninstall and restore your files, at `setup.html`. | setup guide (on the website) |
+| app | What MPC Cloud Sync is: "a free app for Akai MPC standalone hardware", "the Cloud Sync app". Akai's word is *launcher*. Use it once in the manual, under Before you install, and on the license page. | add-in, tile, launcher (elsewhere) |
+| user manual; install steps | The website's one page of instructions, `manual.html`. It starts with the install steps, at `manual.html#install`, and ends with restoring files. | setup guide, install page |
 | From an SD card or USB drive; From the internet on the MPC | The two ways to install. | manual install, one-line install |
 | the cloud | OneDrive and Google Drive together. Name the service when it matters which one, and say so when something works with only one. | the Cloud; OneDrive or Google Drive (when both are meant) |
 | the MPC | The hardware and its software: "The MPC pauses while Cloud Sync is open". Write *the MPC software* only when the difference matters. | MPC (without *the*, except in names such as MPC 3.11) |
@@ -51,7 +51,7 @@ Use one name for each thing, everywhere. The left column is the name to use.
 | Finish syncing; Uninstall now | The two choices when someone uninstalls and changes haven't synced yet. Say that the files are saved on the MPC either way. | sync and uninstall, skip, no |
 | check-in | The random install number, version and chip type that Cloud Sync sends after it starts and then once a day, and the last one at an uninstall. This project counts installs from them. | install count, ping, telemetry, the count |
 | restore your files; the restore command | Move the files on the MPC back to their original folders when Cloud Sync was deleted, or doesn't open or uninstall. Say that nothing is downloaded. | rescue, recover, repair |
-| In the cloud only - MPC Cloud Sync.txt | The list left in a Cloud Sync Folder that stops syncing or is uninstalled, if it has cloud-only files. Where you name it, say that it's in that folder, or link to the install page's section about it. | readme, manifest, index |
+| In the cloud only - MPC Cloud Sync.txt | The list left in a Cloud Sync Folder that stops syncing or is uninstalled, if it has cloud-only files. Where you name it, say that it's in that folder, or link to the manual's section about it. | readme, manifest, index |
 | Backup Folder | An MPC folder copied one way to the cloud. Every file remains on the MPC, and changes made in the cloud don't come back to it. | backup folder, Keep backed up, Backed up (as a type) |
 | Cloud Sync Folder | A folder that syncs both ways between the MPC and the cloud. It starts from a folder on the MPC or from a folder that's already in OneDrive. Files you haven't opened for a while remain in the cloud only and download when you open them. | Cloud Folder (as a separate type), cloud-backed, frees space, working folder, converted folder, two-way folder |
 | MPC folder | Any folder on the MPC's SD card or drive (before or after it syncs) | local folder, working folder |
