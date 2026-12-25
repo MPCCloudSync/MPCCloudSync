@@ -178,6 +178,68 @@ Afterward, install Cloud Sync again if the MPC is one you use.
 Add a table for each release, newest first. For each test, enter **Passed**, **Failed** or **Not run**. If a test ran on an
 earlier draft, say so. Don't include addresses, account names, serial numbers or passwords.
 
+### 1.4.9, December 25, 2026
+
+First-generation MPC One, MPC 3.11.0. All of sections B and C ran on the first draft, where B12 failed. The fix for it is
+in the second draft. Tests marked "both drafts" ran again on that one. The automated tests for syncing passed on the same
+MPC before each draft was installed.
+
+| Test | OneDrive | Google Drive |
+| --- | --- | --- |
+| B1. First sync | Passed | Passed |
+| B2. Quick saves | Passed | Passed |
+| B3. Delete right after an upload | Passed | Passed |
+| B4. Change in the cloud | Passed, both drafts | Passed. The second draft ran only with files that were renamed, moved out and deleted in the cloud. |
+| B5. Conflict | Passed, with six conflicts | Passed, with six conflicts |
+| B6. Use the MPC's version | Passed | Passed |
+| B7. Use the cloud's version | Passed | Passed |
+| B8. Resolve all | Passed | Passed |
+| B9. Renamed in the cloud | Passed | Passed |
+| B10. Free up and download | Passed | Passed |
+| B11. Offline | Passed, both drafts | Passed, both drafts |
+| B12. Moved while offline | **Failed** on the first draft. Passed on the second. | **Failed** on the first draft. Passed on the second. |
+| B13. Add again | Passed, second draft only | Passed, second draft only |
+| B14. A file that's still being written | Passed | Passed |
+| B15. Deleted while it uploads | Passed | Passed |
+| B16. Moved right after an upload | Passed on the second draft: five times online and once offline | Passed, in the same way |
+| C1. First backup | Passed | Passed |
+| C2. Delete on the MPC | Passed | Passed |
+| C3. Add again, no changes | Passed | Passed |
+| C4. Add again, one change | Passed | Passed |
+| C5. Changed in the cloud, then saved | Passed | Passed |
+| C6. A file that's still being written | Passed, without recording in MPC | Passed, in the same way |
+| C7. Paused while writing | Passed, both drafts, with a file from a script | Passed, in the same way |
+| C8. Deleted while it uploads | Passed, with the switch off and on | Passed, with the switch off and on |
+
+In B12, two files had been moved into a new folder shortly before the internet connection was lost. When it came back,
+the files disappeared from the MPC and from both clouds, together with that folder. They were in the trash. Earlier
+versions, including 1.4.8, have the same fault. B16 is a new test for it. On the first draft, it lost three of four files.
+
+B11 and B12 ran with the network port off, and with the network on but no internet. On the second draft, both files that
+B12 moves were on the MPC. The plan asks for one that's only in the cloud.
+
+| Test | Result |
+| --- | --- |
+| A1. Update with the draft | Passed, both drafts. The draft was copied to the MPC over the network, not from an SD card. The second one was installed while four folders were synced, and they didn't change. |
+| A2. Ask before opening | Passed, both drafts. Cloud Sync was opened by a script that does what the tile does. The question closed by itself after 33 seconds. |
+| A3. Open and return | Passed, both drafts, in the same way. The screens were open for a minute, and MPC carried on afterward. |
+| A4. Restart | Not run |
+| A5. Processor use when closed | Passed: 0.2% |
+| D0 to D2 | Not run. Nothing they cover changed. |
+| E1 to E3 | Not run. They remove Cloud Sync from an MPC that's in use. |
+
+| Processor and memory use | OneDrive | Google Drive |
+| --- | --- | --- |
+| H1. Nothing to do | 0.2%, 21 MB, with both accounts | The same measurement |
+| H2. Screens open | 8%, 76 MB, with both accounts | The same measurement |
+| H3. Writing | 9%, 24 MB, with both folders at once | The same measurement |
+| H4. Checksum | 14%, 21 MB, with both folders at once | The same measurement |
+| H5. Uploading | 47% at 2.9 MB/s, 21 MB, with both folders at once | The same measurement |
+| H6. Downloading | 52% at 2.9 MB/s, 21 MB | Not measured. The file downloaded and its checksum was right. |
+| H7. Adding a folder | Not run | Not run |
+
+H1 and H2 ran on the second draft, and the others on the first.
+
 ### 1.4.8, December 25, 2026
 
 First-generation MPC One, MPC 3.11.0. Everything here ran on the draft release. The automated tests ran on the same MPC
