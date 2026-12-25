@@ -16,3 +16,19 @@ document.querySelectorAll('pre:not(.out)').forEach(function (pre) {
   });
   pre.appendChild(b);
 });
+// The manual's choices, such as an SD card or the internet, are closed until someone selects one. A link to a place in
+// one opens it. A link to start-x goes to Before you install, and opens x.
+function openPlace() {
+  var id = decodeURIComponent(location.hash.slice(1)), at = id && document.getElementById(id), opened = false;
+  if (!at) return;
+  for (var e = id.indexOf('start-') ? at : document.getElementById(id.slice(6)); e; e = e.parentElement) {
+    if (e.tagName === 'DETAILS' && !e.open) { e.open = true; opened = true; }
+  }
+  if (opened) at.scrollIntoView();
+}
+openPlace();
+addEventListener('hashchange', openPlace);
+document.addEventListener('click', function (ev) { // the same link again, after someone closed it
+  var a = ev.target.closest && ev.target.closest('a[href*="#"]');
+  if (a && a.href === location.href) openPlace();
+});

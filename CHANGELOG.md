@@ -1,6 +1,6 @@
 # Release notes
 
-What changed in each version of MPC Cloud Sync, newest first. To install or update, see the [install page](https://mpccloudsync.com/setup.html).
+What changed in each version of MPC Cloud Sync, newest first. To install or update, see the [user manual](https://mpccloudsync.com/manual.html#install).
 
 ## 1.4.9
 

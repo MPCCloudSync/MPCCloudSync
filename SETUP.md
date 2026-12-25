@@ -1,6 +1,6 @@
 # Build MPC Cloud Sync from source
 
-To install and use MPC Cloud Sync, follow the setup guide at **https://mpccloudsync.com/setup.html**. This page explains how to build MPC Cloud Sync from source, optionally with your own Microsoft and Google app registrations.
+To install and use MPC Cloud Sync, follow the user manual at **https://mpccloudsync.com/manual.html**. This page explains how to build MPC Cloud Sync from source, optionally with your own Microsoft and Google app registrations.
 
 Release builds include both registrations:
 

@@ -179,8 +179,8 @@ remains readable. Open questions go at the end until they're settled.
 - **Uninstalling needs every drive that has Cloud Sync Folders.** Without the drive, its files would remain in
   `.mpccloudsync` with nothing to show them. For a drive that's gone for good, the restore command takes `lost`.
   (Dec 2026)
-- **An app, not a tile or an add-in.** That's the word people know. Akai's word, launcher, is used once in the setup
-  guide. The website has a License and warranty page. (Dec 2026)
+- **An app, not a tile or an add-in.** That's the word people know. Akai's word, launcher, is used once in the
+  manual, before the installation, and on the license page. The website has a License and warranty page. (Dec 2026)
 - **Backing up the SD card is good practice, not a required step.** The website, README, installer and release notes
   recommend it as a precaution. (Dec 2026)
 - **Pause is for a folder, not for all of Cloud Sync.** Each folder's screen has **Pause**, and the folder remains paused after a
@@ -193,22 +193,29 @@ remains readable. Open questions go at the end until they're settled.
   publishes releases and the donation link. Commits use the project's name and address. (Dec 2026)
 - **Donations go to the author's PayPal.Me link,** on the home page and at the bottom of each page. It's the one place on
   the website with a personal name. A donation doesn't buy support, features or a warranty. (Dec 2026)
-- **The website asks, then walks through.** The home page asks two questions: SD card or internet, and OneDrive or Google
-  Drive. The questions have no pictures. Each answer goes to its own steps with pictures on the install page, which ends with uninstalling and restoring files.
-  Google Drive's limits are said before its steps. Each set of steps is complete, so each starts with the enhancements it
+- **The home page gets people started, and nothing more.** It says what Cloud Sync does, then the requirements, and then
+  asks one question: SD card or internet. A table shows what works with OneDrive and Google Drive. Setting up a cloud,
+  uninstalling and restoring files aren't on it. `TestHomePageIsShort` checks that. (Dec 2026)
+- **The manual is one page that reads in order:** before you install, install, open, connect a cloud, use, update or
+  uninstall, and last, troubleshooting and restoring files. There's no separate install page. When there was, people who
+  followed its links left the steps they were in. A choice, such as an SD card or the internet, opens its steps in place
+  (`details.pick`). Requirements and the table of what works are written once, in `docs/src/*.part.html`. (Dec 2026)
+- **Reassure, don't scare.** Before you install says how Cloud Sync is tested, and then has one sentence about backing up
+  and the warranty, and one about launchers, all in one box. The license page has the rest. What it says about tests has to
+  be true for every release. (Dec 2026)
+- **Each set of steps is complete.** Google Drive's limits are said before its steps. Each starts with the enhancements it
   needs: **Launchers** for an SD card, **Launchers** and **Developer Panel** for the internet, and **Developer Panel** for
   the restore command. The last two turn off **Developer Panel** at the end, as good practice for security. (Dec 2026)
-- **The install page and the manual don't repeat each other.** Installing, updating, uninstalling and restoring files are
-  only on the install page. The manual is about using Cloud Sync, and links there. They stay two pages, because installed
-  versions link to `setup.html`, and the way to install shouldn't be the start of a long manual. (Dec 2026)
+- **`setup.html` goes to the manual.** It was the install page, and installed versions, the installer and old release notes
+  show its address. `mksite` makes it, and `oldPlaces` says where each place on it is now. (Dec 2026)
 - **The download is the zip itself.** It's a step for the SD card, not a button at the top of the site, and it never leads to
   a page on GitHub. `mksite` takes the address from `latest.json`, so each release updates it, and a test checks it.
   (Dec 2026)
 - **Pictures of the MPC's own screens** (`mpc-*.png`) are taken on an MPC. They must show no addresses, serial numbers,
   accounts or project names. A setting is shown as just its name and check box, so it's clear which one is meant. The restore command's messages are text on the page, not a picture, because running it
   removes Cloud Sync, and text is easy to keep the same as the script. (Dec 2026)
-- **The top menu is Home, Install, User manual and GitHub.** The install page's address is still `setup.html`, because
-  installed versions show it. Privacy and License and warranty are linked at the bottom of every
+- **The top menu is Home, Install, User manual and GitHub.** Install goes to the start of the manual. Privacy and License and
+  warranty are linked at the bottom of every
   page. `privacy.html` keeps its address, because the Google and Microsoft sign-in pages link to it. (Dec 2026)
 - **Home: mpccloudsync.com and the MPCCloudSync GitHub org.** The website is GitHub Pages from `main` `/docs`. DNS is
   at Squarespace. (Dec 2026)

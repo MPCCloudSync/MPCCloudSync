@@ -67,3 +67,19 @@ h3 img.brand { height: 1.1em; }
 .note p { margin: .4em 0; }
 .note ul { margin: .4em 0; }
 pre.out { padding-right: 14px; padding-top: 12px; font-size: .85em; }
+/* A choice in the manual: its steps open below it, so nobody leaves the page's order. */
+details.pick { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; margin: 14px 0; padding: 0 18px; }
+details.pick[open] { background: none; padding-bottom: 6px; }
+details.pick > summary { color: #d6d8de; list-style: none; margin: 0 -18px; padding: 14px 52px 14px 18px; position: relative; border-radius: 14px; }
+details.pick > summary::-webkit-details-marker { display: none; }
+details.pick > summary > b { display: block; color: var(--text); font-size: 19px; }
+details.pick > summary > span { display: block; }
+details.pick > summary::after { content: ""; position: absolute; right: 24px; top: 24px; width: 9px; height: 9px;
+  border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+details.pick[open] > summary { background: var(--panel); border-bottom: 1px solid var(--line); border-radius: 14px 14px 0 0; margin-bottom: 14px; }
+details.pick[open] > summary::after { transform: rotate(-135deg); top: 29px; }
+details.pick > summary:hover, details.pick > summary:focus-visible { box-shadow: 0 0 0 1px var(--accent); }
+.toc { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 18px; margin: 18px 0; }
+.toc p { margin: .4em 0; padding-left: 10em; text-indent: -10em; }
+.toc b { display: inline-block; width: 10em; text-indent: 0; }
+@media (max-width: 640px) { .toc p { padding-left: 0; text-indent: 0; } .toc b { display: block; } }
