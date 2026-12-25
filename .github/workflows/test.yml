@@ -6,7 +6,7 @@ name: Tests
 on:
   push:
     branches: ["**"]
-    paths: ["**.go", "go.mod", "go.sum", "vendor/**", "packaging/**", "launcher/**", "docs/**", ".github/workflows/test.yml"]
+    paths: ["**.go", "go.mod", "go.sum", "vendor/**", "packaging/**", "launcher/**", "testplan/**", "docs/**", ".github/workflows/test.yml"]
   workflow_dispatch:
   workflow_call:
 
@@ -74,11 +74,13 @@ jobs:
       - name: Test them again with BusyBox's tools, as on the MPC (see release.yml)
         run: |
           command -v busybox > /dev/null || sudo apt-get install -y -qq busybox-static > /dev/null
-          for f in launcher/*.sh docs/i docs/u; do busybox sh -n "$f"; done
+          for f in launcher/*.sh testplan/*.sh docs/i docs/u; do busybox sh -n "$f"; done
           bb="$RUNNER_TEMP/bb"
           mkdir "$bb" && busybox --install -s "$bb"
           rm -f "$bb/sh" "$bb/ash"
           PATH="$bb:$PATH" sh launcher/test.sh
+          sh testplan/usage_test.sh
+          PATH="$bb:$PATH" busybox sh testplan/usage_test.sh
 
   # Not netclient (it changes the firewall), device (it mounts folders inside MPC) or the screens' program (it pauses
   # MPC): those tests run only here.
@@ -101,6 +103,7 @@ jobs:
             CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go test -c -trimpath -ldflags "-s -w" -o "mpc-tests/internal/$p/test" "./internal/$p"
           done
           cp packaging/latest.json.in mpc-tests/packaging/
+          cp testplan/usage.sh mpc-tests/
           tar -czf mpc-tests.tar.gz mpc-tests
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
