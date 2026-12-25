@@ -167,7 +167,11 @@ remains readable. Open questions go at the end until they're settled.
   delete removed it too. If the item changed in the cloud, the delete finds out and the cloud's version comes back. A
   delete is also dropped if something on the MPC is that very item. (Dec 2026)
 - **A folder is deleted in the cloud only after everything that was moved out of it has been moved there too**
-  (`nextTombLocked`). Deleting it first deleted those files. (Dec 2026)
+  (`nextTombLocked`). Deleting it first deleted those files. The cloud's list of changes can still have those files in
+  the deleted folder, for example because they were uploaded to it a moment before. That says where they were, and isn't
+  someone moving them out of the synced folder (`applyLocked`). Up to 1.4.8, Cloud Sync took it for that, removed the
+  files from the MPC, and forgot to move them in the cloud, so the folder's delete took them along. In the same way, a
+  file that was moved on the MPC into a folder that someone deletes in the cloud stays. (Dec 2026)
 - **Offline is shown from what's known, not from what failed.** A request is tried again for up to several minutes, which is
   right for syncing in the background, but too long for a status or for someone who opens a file. The status is
   Offline as soon as the MPC has no network address, or when an account's cloud hasn't answered for 10 seconds

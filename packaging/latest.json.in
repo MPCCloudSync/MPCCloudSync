@@ -1,6 +1,6 @@
 {
   "version": "@VERSION@",
-  "message": "A file you delete from a Backup Folder while it uploads now remains in the cloud, unless Delete from the cloud too is on.",
+  "message": "Fixes files that could be lost if you moved or deleted them on the MPC while they were syncing.",
   "notices": [],
   "downloads": {
     "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v@VERSION@/MPCCloudSync-@VERSION@.zip", "sha256": "@SHA@"},

@@ -702,6 +702,19 @@ func (r *Root) applyLocked(it cloud.Item, listing bool) {
 		return
 	}
 	parentPath, parentKnown := r.ix.pathOfRID(it.ParentID)
+	if known && !parentKnown && !it.Deleted && r.Spec.Kind != KindBackup {
+		// In a folder that was deleted on the MPC. Its files were moved out of it first, so this isn't someone moving the
+		// item out of this root. It must keep its place on the MPC, and get out of that folder before the delete is sent.
+		if _, done := r.deleted[it.ParentID]; done {
+			return // the folder is gone from the cloud too, so this is from before the item was moved
+		}
+		if r.buriedLocked(it.ParentID) {
+			e := r.ix.get(oldPath)
+			e.Moved, e.From = true, it.ParentID
+			r.takeLocked(it, e)
+			return
+		}
+	}
 	if it.Deleted || (known && !parentKnown && it.ParentID != "") {
 		// deleted, or moved out of this root
 		if known {
@@ -748,6 +761,11 @@ func (r *Root) applyLocked(it cloud.Item, listing bool) {
 		r.ix.move(oldPath, newPath)
 		e = r.ix.get(newPath)
 	}
+	r.takeLocked(it, e)
+}
+
+// takeLocked takes the cloud's version of an item that the index has as e. Its place is right already.
+func (r *Root) takeLocked(it cloud.Item, e *Entry) {
 	if e.Dir {
 		e.ETag = it.ETag
 		return
@@ -856,7 +874,13 @@ func (r *Root) remoteGoneLocked(p string) {
 	}
 	if e.Dir {
 		for _, name := range r.ix.children(p) {
-			r.remoteGoneLocked(join(p, name))
+			q := join(p, name)
+			if c := r.ix.get(q); c.Moved {
+				if from, ok := r.ix.pathOfRID(c.From); !ok || from != p && !strings.HasPrefix(from, p+"/") {
+					continue // moved here on the MPC only: in the cloud, it's still in another folder
+				}
+			}
+			r.remoteGoneLocked(q)
 		}
 		if len(r.ix.children(p)) == 0 {
 			os.Remove(r.local(p))
