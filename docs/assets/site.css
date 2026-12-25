@@ -59,7 +59,6 @@ pre code { white-space: inherit; }
 .pics { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; }
 .pics figure { margin: 0; }
 .pics figcaption { color: #d6d8de; font-size: 15px; }
-li .pics figcaption b:first-child { display: block; }
 .tree { font: 15px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow-x: auto;
   background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin: 10px 0; }
 h3 img.brand { height: 1.1em; }
