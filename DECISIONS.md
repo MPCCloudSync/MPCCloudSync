@@ -320,6 +320,13 @@ remains readable. Open questions go at the end until they're settled.
   can't disturb an MPC. It runs every test on each push that changes code (`.github/workflows/test.yml`), and saves the
   test programs for an MPC, so nothing has to be compiled on a PC either. Tests that change the firewall, mount folders
   inside MPC, or pause it run only on GitHub, and aren't in those programs. (Dec 2026)
+- **Processor and memory use have limits, and every release is measured on an MPC.** Cloud Sync runs while someone plays,
+  and 1.4.6 once used 18% of a core with nothing to do, which no other test noticed. `testplan/usage.sh` measures each
+  stage in TESTPLAN.md's section H and fails above its limit. The limits are about twice what 1.4.8 used, so they catch a
+  change for the worse without failing on chance. GitHub tests only the script, because its computers say nothing about
+  an MPC's processor and SD card. Uploads and downloads are limited for each MB/s, because they use more of the
+  processor on a faster connection. The first-generation MPC keeps two of its four cores for sound and MIDI, and Cloud
+  Sync can't run on those. (Dec 2026)
 
 ## Open questions
 

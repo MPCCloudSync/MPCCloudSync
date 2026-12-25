@@ -104,6 +104,8 @@ Tests run on GitHub first, and then on an MPC. They don't run on a PC, because a
 
 The tile's own test, `launcher/test.sh`, needs a finished build and runs on Linux.
 
+`testplan/usage.sh` measures Cloud Sync's processor and memory use on an MPC, and compares it with a limit for each stage. See section H of [TESTPLAN.md](TESTPLAN.md).
+
 All tests use stand-ins for the clouds. They cover:
 
 - **Providers** Sign-in (pending, declined, no app ID), refresh after expiry, throttling retries, paging, uploads
