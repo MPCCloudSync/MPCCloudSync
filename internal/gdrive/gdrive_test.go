@@ -271,4 +271,17 @@ func TestCutOffUploadsCarryOn(t *testing.T) {
 	if b, _ := fg.Get("/MPCCloudSync/two.wav"); !bytes.Equal(b, newer) || fg.Sessions() != 0 {
 		t.Fatalf("newer version not uploaded cleanly (%d uploads left open)", fg.Sessions())
 	}
+
+	// the file was deleted while it uploaded: nothing is kept
+	sent = fg.Received()
+	cctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	if _, err := c.Upload(cctx, dir.ID, "three.wav", bytes.NewReader(data), int64(len(data)), mt, "", "", func(int64) {
+		cancel(cloud.ErrUnwanted)
+	}); err == nil {
+		t.Fatal("the upload wasn't stopped")
+	}
+	if n := fg.Received() - sent; fg.Sessions() != 0 || c.Uploads.Len() != 0 || n != 256<<10 {
+		t.Fatalf("after a delete: %d uploads open, %d kept, %d bytes sent", fg.Sessions(), c.Uploads.Len(), n)
+	}
 }

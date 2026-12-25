@@ -85,6 +85,8 @@ Add `Cloud Sync test` as a Cloud Sync Folder. Run every test with OneDrive, and 
 | B12. Moved while offline | Disconnect the MPC. Move two files out of a folder to another one, one of them a file that's only in the cloud. Delete the folder they were in. Connect again. | Both files are in their new folder, on the MPC and in the cloud. The old folder is gone from both. |
 | B13. Add again | Tap **Stop syncing**. Change one file on the MPC. Add the folder again, to the same account. | The file you changed is a conflict, with both versions kept. The other files don't upload again and have no extra copies. |
 | B14. A file that's still being written | Copy a file of at least 500 MB into the folder. While it copies, save a project in the folder. | The project uploads while the large file is still copying. The large file uploads once, about 10 seconds after it's complete. |
+| B15. Deleted while it uploads | Copy a file of at least 100 MB into the folder. When it's partly uploaded, delete it on the MPC. Then save a small file with the same name. | The upload stops within about 15 seconds, and the large file isn't in the cloud. The small file uploads once. |
+| B16. Moved right after an upload | Make a folder in the test folder, and save two files in it. As soon as the status is **Up to date**, move both files to another folder, and delete the folder they were in. Do it online, and again with the MPC disconnected before you move them. Connect again. | Both files are in their new folder, on the MPC and in the cloud. The old folder is gone from both. |
 
 ## C. Backup Folder
 
@@ -99,6 +101,7 @@ Add `Cloud Sync test` as a Backup Folder. Run every test with OneDrive, and then
 | C5. Changed in the cloud, then saved | Change a file in the cloud. Save the same file on the MPC three times, and let each save upload. | The cloud's version is never replaced. There's one conflict copy, with the last save. The MPC's file is unchanged by Cloud Sync. |
 | C6. A file that's still being written | Copy a file of at least 500 MB into the folder. While it copies, save a project in the folder. Then record a sample for a few minutes and save it there. Watch **Recent activity**. | The project uploads while the large file is still copying. Each file uploads once, about 10 seconds after it's complete. |
 | C7. Paused while writing | Start recording a sample to the folder, or start copying a large file to it with MPC's Browser. While it's being written, tap **Cloud Sync** and **Continue**. Leave Cloud Sync open for a minute, and then go back to MPC and let it finish. | While Cloud Sync is open, the file doesn't upload. It uploads once, after it's complete. |
+| C8. Deleted while it uploads | Back up a file. Replace it with one of at least 100 MB, and delete it on the MPC when the new one is partly uploaded. Do it with **Delete from the cloud too** off, and then on. | The upload stops within about 15 seconds. With the setting off, the first version is still in the cloud. With it on, the file is gone. |
 
 ## D. A folder in the cloud and files that can't sync
 
@@ -175,6 +178,68 @@ Afterward, install Cloud Sync again if the MPC is one you use.
 Add a table for each release, newest first. For each test, enter **Passed**, **Failed** or **Not run**. If a test ran on an
 earlier draft, say so. Don't include addresses, account names, serial numbers or passwords.
 
+### 1.4.9, December 25, 2026
+
+First-generation MPC One, MPC 3.11.0. All of sections B and C ran on the first draft, where B12 failed. The fix for it is
+in the second draft. Tests marked "both drafts" ran again on that one. The automated tests for syncing passed on the same
+MPC before each draft was installed.
+
+| Test | OneDrive | Google Drive |
+| --- | --- | --- |
+| B1. First sync | Passed | Passed |
+| B2. Quick saves | Passed | Passed |
+| B3. Delete right after an upload | Passed | Passed |
+| B4. Change in the cloud | Passed, both drafts | Passed. The second draft ran only with files that were renamed, moved out and deleted in the cloud. |
+| B5. Conflict | Passed, with six conflicts | Passed, with six conflicts |
+| B6. Use the MPC's version | Passed | Passed |
+| B7. Use the cloud's version | Passed | Passed |
+| B8. Resolve all | Passed | Passed |
+| B9. Renamed in the cloud | Passed | Passed |
+| B10. Free up and download | Passed | Passed |
+| B11. Offline | Passed, both drafts | Passed, both drafts |
+| B12. Moved while offline | **Failed** on the first draft. Passed on the second. | **Failed** on the first draft. Passed on the second. |
+| B13. Add again | Passed, second draft only | Passed, second draft only |
+| B14. A file that's still being written | Passed | Passed |
+| B15. Deleted while it uploads | Passed | Passed |
+| B16. Moved right after an upload | Passed on the second draft: five times online and once offline | Passed, in the same way |
+| C1. First backup | Passed | Passed |
+| C2. Delete on the MPC | Passed | Passed |
+| C3. Add again, no changes | Passed | Passed |
+| C4. Add again, one change | Passed | Passed |
+| C5. Changed in the cloud, then saved | Passed | Passed |
+| C6. A file that's still being written | Passed, without recording in MPC | Passed, in the same way |
+| C7. Paused while writing | Passed, both drafts, with a file from a script | Passed, in the same way |
+| C8. Deleted while it uploads | Passed, with the switch off and on | Passed, with the switch off and on |
+
+In B12, two files had been moved into a new folder shortly before the internet connection was lost. When it came back,
+the files disappeared from the MPC and from both clouds, together with that folder. They were in the trash. Earlier
+versions, including 1.4.8, have the same fault. B16 is a new test for it. On the first draft, it lost three of four files.
+
+B11 and B12 ran with the network port off, and with the network on but no internet. On the second draft, both files that
+B12 moves were on the MPC. The plan asks for one that's only in the cloud.
+
+| Test | Result |
+| --- | --- |
+| A1. Update with the draft | Passed, both drafts. The draft was copied to the MPC over the network, not from an SD card. The second one was installed while four folders were synced, and they didn't change. |
+| A2. Ask before opening | Passed, both drafts. Cloud Sync was opened by a script that does what the tile does. The question closed by itself after 33 seconds. |
+| A3. Open and return | Passed, both drafts, in the same way. The screens were open for a minute, and MPC carried on afterward. |
+| A4. Restart | Not run |
+| A5. Processor use when closed | Passed: 0.2% |
+| D0 to D2 | Not run. Nothing they cover changed. |
+| E1 to E3 | Not run. They remove Cloud Sync from an MPC that's in use. |
+
+| Processor and memory use | OneDrive | Google Drive |
+| --- | --- | --- |
+| H1. Nothing to do | 0.2%, 21 MB, with both accounts | The same measurement |
+| H2. Screens open | 8%, 76 MB, with both accounts | The same measurement |
+| H3. Writing | 9%, 24 MB, with both folders at once | The same measurement |
+| H4. Checksum | 14%, 21 MB, with both folders at once | The same measurement |
+| H5. Uploading | 47% at 2.9 MB/s, 21 MB, with both folders at once | The same measurement |
+| H6. Downloading | 52% at 2.9 MB/s, 21 MB | Not measured. The file downloaded and its checksum was right. |
+| H7. Adding a folder | Not run | Not run |
+
+H1 and H2 ran on the second draft, and the others on the first.
+
 ### 1.4.8, December 25, 2026
 
 First-generation MPC One, MPC 3.11.0. Everything here ran on the draft release. The automated tests ran on the same MPC
@@ -238,10 +303,12 @@ no matter what Cloud Sync did.
 
 Found, and not fixed:
 
-- If you delete a file while it uploads, Cloud Sync uploads the rest of it, and then deletes it from the cloud. Nothing
-  is lost, but a large file uses the connection for nothing. Until it's done, the folder shows **Uploading** with no
-  changes waiting. **Pause** waits for the same upload.
-- If one file is only in the cloud, **Stop syncing** says that "the 1 file only in the cloud remain there".
+- If you delete a file while it uploads, Cloud Sync uploads the rest of it, and then deletes it from the cloud. A large
+  file uses the connection for nothing. Until it's done, the folder shows **Uploading** with no changes waiting.
+  **Pause** waits for the same upload. In a Backup Folder, the file is deleted from the cloud even if **Delete from the
+  cloud too** is off. That was found in the code after the release. Fixed in 1.4.9.
+- If one file is only in the cloud, **Stop syncing** says that "the 1 file only in the cloud remain there". Fixed in
+  1.4.9.
 
 ### 1.4.7, December 22, 2026
 

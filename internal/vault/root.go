@@ -702,6 +702,19 @@ func (r *Root) applyLocked(it cloud.Item, listing bool) {
 		return
 	}
 	parentPath, parentKnown := r.ix.pathOfRID(it.ParentID)
+	if known && !parentKnown && !it.Deleted && r.Spec.Kind != KindBackup {
+		// In a folder that was deleted on the MPC. Its files were moved out of it first, so this isn't someone moving the
+		// item out of this root. It must keep its place on the MPC, and get out of that folder before the delete is sent.
+		if _, done := r.deleted[it.ParentID]; done {
+			return // the folder is gone from the cloud too, so this is from before the item was moved
+		}
+		if r.buriedLocked(it.ParentID) {
+			e := r.ix.get(oldPath)
+			e.Moved, e.From = true, it.ParentID
+			r.takeLocked(it, e)
+			return
+		}
+	}
 	if it.Deleted || (known && !parentKnown && it.ParentID != "") {
 		// deleted, or moved out of this root
 		if known {
@@ -748,6 +761,11 @@ func (r *Root) applyLocked(it cloud.Item, listing bool) {
 		r.ix.move(oldPath, newPath)
 		e = r.ix.get(newPath)
 	}
+	r.takeLocked(it, e)
+}
+
+// takeLocked takes the cloud's version of an item that the index has as e. Its place is right already.
+func (r *Root) takeLocked(it cloud.Item, e *Entry) {
 	if e.Dir {
 		e.ETag = it.ETag
 		return
@@ -856,7 +874,13 @@ func (r *Root) remoteGoneLocked(p string) {
 	}
 	if e.Dir {
 		for _, name := range r.ix.children(p) {
-			r.remoteGoneLocked(join(p, name))
+			q := join(p, name)
+			if c := r.ix.get(q); c.Moved {
+				if from, ok := r.ix.pathOfRID(c.From); !ok || from != p && !strings.HasPrefix(from, p+"/") {
+					continue // moved here on the MPC only: in the cloud, it's still in another folder
+				}
+			}
+			r.remoteGoneLocked(q)
 		}
 		if len(r.ix.children(p)) == 0 {
 			os.Remove(r.local(p))
@@ -1754,6 +1778,21 @@ func (r *Root) setTransfer(p string, done, total int64, up bool) {
 	r.mu.Unlock()
 }
 
+// has says whether the file e, which was at rel, is still in the folder: there, or under another name.
+func (r *Root) has(rel string, e *Entry) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.ix.get(rel) == e {
+		return true
+	}
+	for _, v := range r.ix.Entries {
+		if v == e {
+			return true
+		}
+	}
+	return false
+}
+
 func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entry) error {
 	if p.BadName(baseOf(rel)) {
 		r.mu.Lock()
@@ -1828,8 +1867,17 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	name := baseOf(rel)
 	r.setTransfer(rel, 0, fi.Size(), true)
 	defer r.setTransfer(rel, 0, -1, true)
-	prog := func(n int64) { r.setTransfer(rel, n, fi.Size(), true) }
-	it, err := p.Upload(ctx, parentRID, name, f, fi.Size(), fi.ModTime(), rid, etag, prog)
+	// A file that's deleted while it uploads isn't sent to the end. The upload stops between two parts, when the cloud
+	// can't have all of it yet, so nothing is left there.
+	sending, stop := context.WithCancelCause(ctx)
+	defer stop(nil)
+	prog := func(n int64) {
+		r.setTransfer(rel, n, fi.Size(), true)
+		if n < fi.Size() && !r.has(rel, e) {
+			stop(cloud.ErrUnwanted)
+		}
+	}
+	it, err := p.Upload(sending, parentRID, name, f, fi.Size(), fi.ModTime(), rid, etag, prog)
 	var theirs *cloud.Item // the cloud's file, when it isn't the one we knew
 	if errors.Is(err, cloud.ErrPrecondition) && rid != "" {
 		if now, ierr := p.Item(ctx, rid); ierr == nil {
@@ -1837,11 +1885,13 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 			// a cloud can give a file a new version without a new content, for example when it's shared or renamed there:
 			// that isn't a change by someone else
 			if remoteHash != "" && now.Hash == remoteHash && now.ETag != etag {
-				it, err = p.Upload(ctx, parentRID, name, f, fi.Size(), fi.ModTime(), rid, now.ETag, prog)
+				it, err = p.Upload(sending, parentRID, name, f, fi.Size(), fi.ModTime(), rid, now.ETag, prog)
 			}
 		}
 	}
 	switch {
+	case err != nil && context.Cause(sending) == cloud.ErrUnwanted:
+		return nil // as if it was deleted before its upload started
 	case errors.Is(err, cloud.ErrNotFound) && rid == "":
 		// new file, "not found": either its folder is gone from the cloud (make it again), or the upload's session
 		// went away part way (try again later)
@@ -1867,7 +1917,7 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 				e.ETag, e.Hash, e.As = "", "", ""
 				r.markDirty()
 				r.mu.Unlock()
-				return r.beside(ctx, p, rel, e, parentRID, f, fi, hash, change, prog)
+				return r.beside(sending, p, rel, e, parentRID, f, fi, hash, change, prog)
 			} else {
 				r.splitConflictLocked(rel, e)
 				if ne := r.ix.get(rel); ne != nil {
@@ -1911,7 +1961,7 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 				}
 			} else if r.Spec.Kind == KindBackup {
 				r.mu.Unlock()
-				return r.beside(ctx, p, rel, e, parentRID, f, fi, hash, change, prog)
+				return r.beside(sending, p, rel, e, parentRID, f, fi, hash, change, prog)
 			} else {
 				r.splitConflictLocked(rel, e)
 				r.ix.put(rel, r.entryFor(existing))
@@ -1937,6 +1987,9 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 			}
 		}
 		if cur == nil {
+			if r.Spec.Kind == KindBackup && !r.Spec.MirrorDeletes {
+				return nil // deleted meanwhile; a backup keeps what's in the cloud
+			}
 			if q, ok := r.ix.pathOfRID(it.ID); ok {
 				// a file saved over it has its place in the cloud now (Rename), so that one replaces what was just uploaded
 				o := r.ix.get(q)
@@ -1997,6 +2050,9 @@ func (r *Root) beside(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	same, bad := true, error(nil) // one that was there already has the right checksum
 	if it.ID == "" {
 		if it, err = p.Upload(ctx, parentRID, baseOf(q), f, fi.Size(), fi.ModTime(), "", "", prog); err != nil {
+			if context.Cause(ctx) == cloud.ErrUnwanted {
+				return nil // deleted meanwhile
+			}
 			return err
 		}
 		same, bad = r.confirm(ctx, p, &it, f, hash)

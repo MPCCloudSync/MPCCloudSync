@@ -1,6 +1,6 @@
 {
   "version": "@VERSION@",
-  "message": "Files now upload only when they're complete, and each upload is checked. After you sign in to an account, Add a folder opens right away.",
+  "message": "Fixes files that could be lost if you moved or deleted them on the MPC while they were syncing.",
   "notices": [],
   "downloads": {
     "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v@VERSION@/MPCCloudSync-@VERSION@.zip", "sha256": "@SHA@"},
