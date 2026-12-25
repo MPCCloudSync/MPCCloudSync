@@ -1,9 +1,9 @@
 {
-  "version": "1.4.8",
-  "message": "Files now upload only when they're complete, and each upload is checked. After you sign in to an account, Add a folder opens right away.",
+  "version": "1.4.9",
+  "message": "Fixes files that could be lost if you moved or deleted them on the MPC while they were syncing.",
   "notices": [],
   "downloads": {
-    "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.8/MPCCloudSync-1.4.8.zip", "sha256": "542fb29b9d82a4078344096a9337615cea9448c9034268d084816b8c563614dc"},
-    "aarch64": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.8/MPCCloudSync-1.4.8.zip", "sha256": "542fb29b9d82a4078344096a9337615cea9448c9034268d084816b8c563614dc"}
+    "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.9/MPCCloudSync-1.4.9.zip", "sha256": "482f2f5a37eafb37fc3e63f21ed143d19d67d68e1c2e9b52964d68355f56df72"},
+    "aarch64": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.9/MPCCloudSync-1.4.9.zip", "sha256": "482f2f5a37eafb37fc3e63f21ed143d19d67d68e1c2e9b52964d68355f56df72"}
   }
 }

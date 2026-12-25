@@ -8,9 +8,9 @@
 # Everything is in main(), so sh has read the whole script before anything runs (it may come through a pipe).
 main() {
 set -e
-VERSION=1.4.8
-URL=https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.8/MPCCloudSync-1.4.8.zip
-SHA=542fb29b9d82a4078344096a9337615cea9448c9034268d084816b8c563614dc
+VERSION=1.4.9
+URL=https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.9/MPCCloudSync-1.4.9.zip
+SHA=482f2f5a37eafb37fc3e63f21ed143d19d67d68e1c2e9b52964d68355f56df72
 WHAT="MPC Cloud Sync"
 
 die() { echo "$*" >&2; exit 1; }
