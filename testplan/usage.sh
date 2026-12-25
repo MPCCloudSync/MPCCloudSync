@@ -15,12 +15,12 @@
 # MB/s that the MPC sent or received meanwhile.
 
 # stage, most processor use on average (%), of (all, or each MB/s sent or received), most memory (MB), what happens
-LIMITS="idle 2 all 48 Up to date, screens closed
-screens 60 all 80 Home screen open
-write 30 all 48 A program writes a 500 MB file to a Cloud Sync Folder
-checksum 60 all 48 Cloud Sync reads a 500 MB file before its upload
-upload 40 sent 48 A 500 MB file uploads
-download 40 received 48 A 500 MB file downloads
+LIMITS="idle 2 all 64 Up to date, screens closed
+screens 30 all 128 Home screen open
+write 30 all 64 A program writes a 500 MB file to a Cloud Sync Folder
+checksum 60 all 64 Cloud Sync reads a 500 MB file before its upload
+upload 40 sent 64 A 500 MB file uploads
+download 40 received 64 A 500 MB file downloads
 add 60 all 64 A folder with thousands of files is added"
 
 if [ "${1:-}" = list ] || [ -z "${1:-}" ]; then

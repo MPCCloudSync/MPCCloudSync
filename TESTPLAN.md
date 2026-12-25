@@ -63,7 +63,7 @@ After each test in sections B and C, check these:
 | A2. Ask before opening | With a project playing, tap **Cloud Sync**. Tap **Go back**. Open it again and wait 30 seconds. | Both times, the MPC carries on with the project open. |
 | A3. Open and return | Tap **Continue**. Look at each screen, and then tap the arrow at the top left of the home screen. | The MPC pauses. When you return, playback carries on where it was. Taps and notes you played while it was paused do nothing. |
 | A4. Restart | Turn the MPC off and on. Don't open Cloud Sync. Save a file in a synced folder. | The file uploads. Cloud Sync Folders show their files. |
-| A5. Processor use when closed | Close Cloud Sync, and wait until every folder is **Up to date**. Over one minute, measure the processor time of `mpccloudsyncd` in `/proc/<its process ID>/stat`. Then send only a touch to the service's `input.sock`, wait 15 seconds, and measure again. | Both times, it uses less than 2% of one processor core. |
+| A5. Processor use when closed | Run H1. Then send only a touch to the service's `input.sock`, wait 15 seconds, and run H1 again. | It passes both times. |
 
 ## B. Cloud Sync Folder
 
@@ -108,6 +108,32 @@ Add `Cloud Sync test` as a Backup Folder. Run every test with OneDrive, and then
 | D1. A folder in the cloud, OneDrive only | With accounts for both clouds, tap **+ Add folder**, choose OneDrive, tap **A folder in the cloud**, and choose a folder. Then tap **+ Add folder** and choose Google Drive. | Every file is listed with its size. A file downloads when you open it. Each screen shows only the account you chose. Google Drive offers only **A folder on the MPC**. |
 | D2. A name OneDrive doesn't allow | Add a file named `CON.wav` to a folder that syncs with OneDrive. (SD cards usually don't allow `?` in a name.) | The status shows a file that can't sync, with the reason. The file isn't renamed. The other files sync. |
 
+## H. Processor and memory use
+
+Cloud Sync works while you play, so it has to leave the MPC enough processor time and memory. These tests measure both at
+each stage with `testplan/usage.sh`, and compare them with a limit. A failed limit means that something changed for the
+worse, even if everything still syncs.
+
+Copy `testplan/usage.sh` to the MPC's `/tmp`. For each test, start the stage, and then run the command while it's going
+on. The script only reads, prints **Passed** or **Failed**, and takes the number of seconds that you add to the command.
+`sh /tmp/usage.sh list` shows the limits. Processor use is in percent of one core. A first-generation MPC has four, and
+keeps two of them for sound and MIDI. Cloud Sync can't use those two.
+
+Run one stage at a time, with every other folder **Up to date** and Cloud Sync's screens closed, except in H2. Use the
+test folder from section B, and run H3 to H6 with each cloud. The two clouds use different checksums.
+
+| Test | Steps | Command | Limit |
+| --- | --- | --- | --- |
+| H1. Nothing to do | Close Cloud Sync, and wait until every folder is **Up to date**. | `sh /tmp/usage.sh idle 60` | 2%, 64 MB |
+| H2. Screens open | Open Cloud Sync, and leave the home screen open. | `sh /tmp/usage.sh screens 20` | 30%, 128 MB |
+| H3. Writing | Copy a file of 500 MB into the Cloud Sync Folder. | `sh /tmp/usage.sh write 20` | 30%, 64 MB |
+| H4. Checksum | About 10 seconds after H3's file is complete, Cloud Sync reads it before it uploads. Measure then. | `sh /tmp/usage.sh checksum 8` | 60%, 64 MB |
+| H5. Uploading | Wait until the folder shows **Uploading**. | `sh /tmp/usage.sh upload 25` | 40% for each MB/s sent, 64 MB |
+| H6. Downloading | After the upload, tap **Free up space now**, and then open the file on the MPC. | `sh /tmp/usage.sh download 20` | 40% for each MB/s received, 64 MB |
+| H7. Adding a folder | Put 3,000 small files in a new folder, and add it as a Backup Folder. Measure from the moment you tap **Start**. Then tap **Stop syncing**. | `sh /tmp/usage.sh add 20` | 60%, 64 MB |
+
+Record the numbers in the results, not only **Passed**, so you can compare releases.
+
 ## E. Uninstall and restore
 
 Run these last. They delete Cloud Sync's sign-ins, so you have to sign in and add your folders again. Don't run them on
@@ -148,6 +174,74 @@ Afterward, install Cloud Sync again if the MPC is one you use.
 
 Add a table for each release, newest first. For each test, enter **Passed**, **Failed** or **Not run**. If a test ran on an
 earlier draft, say so. Don't include addresses, account names, serial numbers or passwords.
+
+### 1.4.8, December 25, 2026
+
+First-generation MPC One, MPC 3.11.0. Everything here ran on the draft release. The automated tests ran on the same MPC
+first, except those that run only on GitHub, and all of them passed.
+
+| Test | OneDrive | Google Drive |
+| --- | --- | --- |
+| B1. First sync | Passed | Passed |
+| B2. Quick saves | Passed | Passed |
+| B3. Delete right after an upload | Passed | Passed |
+| B4. Change in the cloud | Passed | Passed |
+| B5. Conflict | Passed, with four conflicts | Passed, with four conflicts |
+| B6. Use the MPC's version | Passed | Passed |
+| B7. Use the cloud's version | Passed | Passed |
+| B8. Resolve all | Passed | Passed |
+| B9. Renamed in the cloud | Passed | Passed |
+| B10. Free up and download | Passed | Passed |
+| B11. Offline | Passed | Passed |
+| B12. Moved while offline | Passed | Passed |
+| B13. Add again | Passed | Passed |
+| B14. A file that's still being written | Passed | Passed |
+| C1. First backup | Passed | Passed |
+| C2. Delete on the MPC | Passed | Passed |
+| C3. Add again, no changes | Passed | Passed |
+| C4. Add again, one change | Passed | Passed |
+| C5. Changed in the cloud, then saved | Passed | Passed |
+| C6. A file that's still being written | Passed, without recording in MPC (see below) | Passed, in the same way |
+| C7. Paused while writing | Passed, with a file from a script (see below) | Passed, in the same way |
+
+B11 and B12 ran twice: once with the network port off, and once with the network on but no internet. A file that's only in
+the cloud gave an error at once without a network, and after 9 and 15 seconds without internet. The home screen showed
+**Offline** within 30 seconds.
+
+In C6 and C7, a script wrote the files, because recording needs a person. In C7, it left a half-written file open for more
+than a minute while Cloud Sync's screens were open. The file uploaded once, 26 seconds after it was complete.
+
+| Test | Result |
+| --- | --- |
+| A1. Update with the draft | Passed. The draft was copied to the MPC over the network, not from an SD card. |
+| A2. Ask before opening | Passed. Cloud Sync was opened by a script that does what the tile does. No project was playing, and nobody checked the sound. The question closed by itself after 31 seconds. |
+| A3. Open and return | Passed, in the same way, with the home screen, **Settings**, **Recent activity**, a folder and **Which account?**. The screens were open for a minute, and MPC carried on afterward. |
+| A4. Restart | Not run |
+| A5. Processor use when closed | Passed: 0.2% after closing, and 0.1% after a lone touch |
+| D0. Only what works is offered | Passed |
+| D1. A folder in the cloud, OneDrive only | Passed |
+| D2. A name OneDrive doesn't allow | Passed, with `CON.wav` |
+| E1 to E3 | Not run. They remove Cloud Sync from an MPC that's in use. The uninstaller and the restore command changed in 1.4.8, so only the automated tests have covered those changes. |
+
+| Processor and memory use | OneDrive | Google Drive |
+| --- | --- | --- |
+| H1. Nothing to do | 0.1%, 27 MB, with both accounts | The same measurement |
+| H2. Screens open | 6%, 76 MB, with both accounts | The same measurement |
+| H3. Writing | 7%, 21 MB | 15%, 18 MB |
+| H4. Checksum | 25%, 18 MB | 24%, 19 MB |
+| H5. Uploading | 5%, 18 MB | 23%, 19 MB |
+| H6. Downloading | 38% at 2.0 MB/s, 32 MB | 86% at 5.0 MB/s, 34 MB |
+| H7. Adding a folder | 13%, 26 MB | Not run |
+
+Two uploads at once, one to each cloud, used 15% at 0.9 MB/s and 26 MB. MPC itself used about 75% of a core throughout,
+no matter what Cloud Sync did.
+
+Found, and not fixed:
+
+- If you delete a file while it uploads, Cloud Sync uploads the rest of it, and then deletes it from the cloud. Nothing
+  is lost, but a large file uses the connection for nothing. Until it's done, the folder shows **Uploading** with no
+  changes waiting. **Pause** waits for the same upload.
+- If one file is only in the cloud, **Stop syncing** says that "the 1 file only in the cloud remain there".
 
 ### 1.4.7, December 22, 2026
 
