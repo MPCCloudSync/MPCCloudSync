@@ -43,8 +43,11 @@ description: Install MPC Cloud Sync on your Akai MPC, connect OneDrive or Google
     ├ launcher.json
     └ other files and folders</div></li>
   <li>Eject the card or drive from your computer, and put it in the MPC.</li>
-  <li>Save your project. Then press <b>Menu</b>, go to the last page and tap <b>Cloud Sync</b>. The first tap installs it.
-<img class="shot" src="assets/shots/mpc-menu.png" alt="Cloud Sync on the last page of the MPC's menu"></li>
+  <li>Save your project. Then press <b>Menu</b>, and tap the arrow on the right until you see <b>Cloud Sync</b>. Tap it to install it.
+<div class="pics">
+  <figure><img class="shot" src="assets/shots/mpc-menu-first.png" alt="The first page of the MPC's menu, with the right arrow marked"><figcaption>Tap the right arrow. On an MPC One, tap it twice.</figcaption></figure>
+  <figure><img class="shot" src="assets/shots/mpc-menu.png" alt="Cloud Sync on the last page of the MPC's menu"><figcaption>Tap <b>Cloud Sync</b>.</figcaption></figure>
+</div></li>
 </ol>
 <p>When it's installed, Cloud Sync opens. Continue with <a href="#open">Open Cloud Sync</a>.</p>
 </details>
@@ -59,7 +62,7 @@ description: Install MPC Cloud Sync on your Akai MPC, connect OneDrive or Google
   <li><b>Developer Panel</b> This turns on the MPC's command line and SSH. You need it only for the installation.
 <img class="row" src="assets/shots/mpc-developer-panel.png" width="400" height="64" alt="Developer Panel, selected"></li>
 </ul></li>
-  <li id="command"><b>Open the command line.</b> Press <b>Menu</b>, go to the second page and tap <b>Developer</b>. To show the on-screen keyboard, tap <b>Keyboard</b>.
+  <li id="command"><b>Open the command line.</b> Press <b>Menu</b>, tap the arrow on the right once, and tap <b>Developer</b>. To show the on-screen keyboard, tap <b>Keyboard</b>.
 <img class="shot" src="assets/shots/mpc-developer.png" alt="Developer on the second page of the MPC's menu">
   <details id="ssh"><summary>Use a computer instead, with SSH</summary>
   <p>On a computer on the same network, open Terminal, or PuTTY on Windows. Connect to the MPC's IP address, and sign in as <b>root</b>. By default, there's no password. To find the IP address on the MPC, go to <b>Preferences</b> &gt; <b>Ethernet</b> or <b>Wi-Fi</b>, hold <b>Shift</b>, and then tap <b>Info</b>.</p></details></li>
@@ -77,7 +80,11 @@ description: Install MPC Cloud Sync on your Akai MPC, connect OneDrive or Google
 <h2 id="open">Open Cloud Sync</h2>
 <ol class="steps">
   <li>Save your project.</li>
-  <li>Press <b>Menu</b>, go to the last page and tap <b>Cloud Sync</b>.</li>
+  <li id="menu">Press <b>Menu</b>. Tap the arrow on the right until you see <b>Cloud Sync</b>, and then tap it.
+<div class="pics">
+  <figure><img class="shot" src="assets/shots/mpc-menu-first.png" alt="The first page of the MPC's menu, with the right arrow marked"><figcaption>Tap the right arrow. On an MPC One, tap it twice.</figcaption></figure>
+  <figure><img class="shot" src="assets/shots/mpc-menu.png" alt="Cloud Sync on the last page of the MPC's menu"><figcaption>Tap <b>Cloud Sync</b>.</figcaption></figure>
+</div></li>
   <li>Cloud Sync asks whether to save your project first. Tap <b>Continue</b>, or tap <b>Go back</b> to save it.
 <img class="shot" src="assets/shots/ask.png" alt="Save your project first? With the buttons Go back and Continue"></li>
   <li>The first time, Cloud Sync asks which SD card or USB drive keeps your cloud files. Tap the drive with the most free space.</li>
@@ -310,7 +317,7 @@ To use them, open them on a computer or phone, or copy them back to this folder.
 
 <h2 id="trouble">Troubleshooting</h2>
 <h3>Cloud Sync isn't in the menu</h3>
-<p>It's on the last page of the menu. If it isn't there, check that <b>Enable Enhancements</b> and <b>Launchers</b> are still on in <b>Preferences</b> &gt; <b>Enhancements</b>. If they are, <a href="#install">install Cloud Sync</a> again. Your accounts, folders and settings are kept.</p>
+<p>It's on a page of its own, after the menu's other pages. Press <b>Menu</b>, and tap the arrow on the right until you see it. If it isn't there, check that <b>Enable Enhancements</b> and <b>Launchers</b> are still on in <b>Preferences</b> &gt; <b>Enhancements</b>. If they are, <a href="#install">install Cloud Sync</a> again. Your accounts, folders and settings are kept.</p>
 <h3>A folder looks empty, or syncing stopped, after an MPC update</h3>
 <p>Your files aren't lost. Updating the MPC's software removes the part of Cloud Sync that starts syncing at power-on, and Cloud Sync Folders look empty until it's back. Press <b>Menu</b> and tap <b>Cloud Sync</b> once. Your accounts, folders and settings remain. For details, see <a href="#storage">Where the files are</a>.</p>
 <h3>A folder looks empty on a computer</h3>
@@ -335,7 +342,7 @@ To use them, open them on a computer or phone, or copy them back to this folder.
 <h2 id="rescue">If something goes wrong</h2>
 <p>Files that finished syncing are in the cloud. Files on the MPC are on your SD card or USB drive, even when their folder looks empty. Try these steps in order, and stop when your files are back.</p>
 <ol class="steps">
-  <li><b>Repair Cloud Sync.</b> Restart the MPC, press <b>Menu</b>, go to the last page and tap <b>Cloud Sync</b>. Cloud Sync repairs itself, and your folders appear again.</li>
+  <li><b>Repair Cloud Sync.</b> Restart the MPC, and <a href="#menu">open Cloud Sync</a> from the menu. Cloud Sync repairs itself, and your folders appear again.</li>
   <li><b>Uninstall Cloud Sync.</b> In Cloud Sync, go to <b>Settings</b> and tap <b>Uninstall Cloud Sync</b>. Your files go back to their folders. For the steps, see <a href="#remove">Uninstall MPC Cloud Sync</a>.</li>
   <li><b>Use the restore command.</b> If Cloud Sync was deleted, or doesn't open or uninstall, one command moves the files on the MPC back to their original folders. For the steps, see <a href="#restore">Restore your files to their original folders</a>.</li>
 </ol>
@@ -352,7 +359,7 @@ To use them, open them on a computer or phone, or copy them back to this folder.
   <li><b>Connect all your SD cards and USB drives</b> to the MPC.</li>
   <li><b>Turn on Developer Panel.</b> On the MPC, go to <b>Preferences</b> &gt; <b>Enhancements</b>. Make sure <b>Enable Enhancements</b> is on, and select <b>Developer Panel</b>. You need it only for this command.
 <img class="row" src="assets/shots/mpc-developer-panel.png" width="400" height="64" alt="Developer Panel, selected"></li>
-  <li><b>Open the command line.</b> Press <b>Menu</b>, go to the second page and tap <b>Developer</b>. To show the on-screen keyboard, tap <b>Keyboard</b>. You can also <a href="#ssh">use a computer</a>.
+  <li><b>Open the command line.</b> Press <b>Menu</b>, tap the arrow on the right once, and tap <b>Developer</b>. To show the on-screen keyboard, tap <b>Keyboard</b>. You can also <a href="#ssh">use a computer</a>.
 <img class="shot" src="assets/shots/mpc-developer.png" alt="Developer on the second page of the MPC's menu"></li>
   <li><b>Enter this command.</b>
 <pre><code>wget -qO- mpccloudsync.com/u | sh</code></pre>

@@ -129,11 +129,11 @@ Google names the tab with the answers **Form Responses 1** by default.
 
 1. Add a tab named **Latest**, and put this formula in its cell A2. It lists the newest row of each install:
    `=SORTN(SORT(FILTER('Form Responses 1'!A2:D, 'Form Responses 1'!B2:B<>""), 1, FALSE), 9^9, 2, 2, TRUE)`
-2. Put these formulas in another tab:
+2. Add a tab named **Counts**, and put these formulas in it:
    - All installs ever: `=COUNTUNIQUE('Form Responses 1'!B2:B)`
    - Installs in use, seen in the last 7 days:
      `=SUMPRODUCT((Latest!A2:A>=NOW()-7)*(Latest!B2:B<>"")*(Latest!C2:C&""<>"0"))`
    - Uninstalled: `=SUMPRODUCT((Latest!B2:B<>"")*(Latest!C2:C&""="0"))`
    - Installs in use by version, last 7 days:
-     `=QUERY(FILTER(Latest!C2:C&"", Latest!A2:A>=NOW()-7, Latest!C2:C&""<>"0"), "select Col1, count(Col1) group by Col1 label count(Col1) ''")`
+     `=QUERY(FILTER(Latest!C2:C&"", Latest!A2:A>=NOW()-7, Latest!C2:C&""<>"0"), "select Col1, count(Col1) group by Col1 label count(Col1) ''", 0)`
 3. To see which version an uninstalled MPC had, filter **Form Responses 1** by its install ID.

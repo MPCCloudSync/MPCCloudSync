@@ -59,7 +59,7 @@ Use one name for each thing, everywhere. The left column is the name to use.
 | in the cloud only; cloud-only files | Files that are in the cloud and not on the MPC. Write "Cloud-only files download when you open them". "Files in the cloud only download" can be read two ways. | remote, not local |
 | All files; On the MPC; In the cloud only; Backed up; Waiting to sync; Not syncing | The numbers on a folder's screen. Each has a few plain words under its number, such as "Open without internet". Not syncing counts files the reader stopped syncing. | Files (alone), Cloud files, Cloud only, Waiting (alone), card (it reads as SD card) |
 | pause, pauses | What MPC does while Cloud Sync is open: it doesn't close, and the project remains open. Also the folder button that stops syncing until the reader taps Resume. | freeze, suspend, sleep |
-| mode menu | The MPC's menu of modes, with the Cloud Sync app on its last page | Mode Menu, launcher page |
+| mode menu | The MPC's menu of modes. Cloud Sync has a page of its own after the others, so steps say "tap the arrow on the right until you see **Cloud Sync**", not "go to the last page" | Mode Menu, launcher page |
 | remain, remains | Doesn't move or change: a file on the MPC or in the cloud, a folder in the Browser, an account that's signed in | stay, stays |
 | Stop syncing this file | Stop syncing a file that can't sync; it remains on the MPC. The buttons are Stop syncing this file and Stop syncing all; Resume syncing undoes it. Stop syncing alone is the folder button. | ignore, exclude |
 | sync (verb), syncing, synced | Copy changes in either direction | synchronize, push, pull |
