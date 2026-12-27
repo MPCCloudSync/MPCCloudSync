@@ -2,6 +2,13 @@
 
 What changed in each version of MPC Cloud Sync, newest first. To install or update, see the [user manual](https://mpccloudsync.com/manual.html#install).
 
+## 1.4.10
+
+Large uploads now continue after a longer outage.
+
+- Fixed: If the MPC was offline for a few minutes, or restarted while it was offline, a file larger than 4 MB that was uploading to OneDrive started over. A new file could then wait even longer, because OneDrive held its name for the first upload. The upload now continues where it stopped.
+- Fixed: An upload to Google Drive could start over too, but only if the connection dropped just as the upload was about to continue.
+
 ## 1.4.9
 
 Fixes for files you delete or move on the MPC shortly after you add them, or while they upload.
