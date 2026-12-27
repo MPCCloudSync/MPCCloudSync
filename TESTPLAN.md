@@ -180,19 +180,71 @@ Afterward, install Cloud Sync again if the MPC is one you use.
 Add a table for each release, newest first. For each test, enter **Passed**, **Failed** or **Not run**. If a test ran on an
 earlier draft, say so. Don't include addresses, account names, serial numbers or passwords.
 
-### 1.4.10 draft, December 26, 2026
+### 1.4.10, December 26, 2026
 
-First-generation MPC One, MPC 3.11.0. Only the tests for uploads and long outages have run. The rest of the plan has to
-run before a release. The automated tests for both clouds passed on the same MPC before the draft was installed.
+First-generation MPC One, MPC 3.11.0. Everything here ran on the draft release. The automated tests for both clouds
+and for syncing passed on the same MPC before the draft was installed.
 
 | Test | OneDrive | Google Drive |
 | --- | --- | --- |
+| B1. First sync | Passed | Passed |
+| B2. Quick saves | Passed | Passed |
+| B3. Delete right after an upload | Passed | Passed |
+| B4. Change in the cloud | Passed | Passed |
+| B5. Conflict | Passed, with six conflicts | Passed, with six conflicts |
+| B6. Use the MPC's version | Passed | Passed |
+| B7. Use the cloud's version | Passed | Passed |
+| B8. Resolve all | Passed | Passed |
+| B9. Renamed in the cloud | Passed | Passed |
+| B10. Free up and download | Passed | Passed |
+| B11. Offline | Passed | Passed |
+| B12. Moved while offline | Passed | Passed |
+| B13. Add again | Passed | Passed |
+| B14. A file that's still being written | Passed. See below. | Passed, in the same way |
+| B15. Deleted while it uploads | Passed | Passed |
+| B16. Moved right after an upload | Passed, four times online and once offline | Passed, in the same way |
+| B17. Offline while a large file uploads | Passed, for five minutes and with Cloud Sync restarted while offline | Passed, in the same way |
+| C1. First backup | Passed | Passed |
+| C2. Delete on the MPC | Passed | Passed |
+| C3. Add again, no changes | Passed | Passed |
+| C4. Add again, one change | Passed | Passed |
+| C5. Changed in the cloud, then saved | Passed | Passed |
+| C6. A file that's still being written | Passed, without recording in MPC | Passed, in the same way |
+| C7. Paused while writing | Passed, with a file from a script | Passed, in the same way |
+| C8. Deleted while it uploads | Passed, with the switch off and on | Passed, with the switch off and on |
 | C9. Offline while a large file uploads, five minutes | Passed. **Failed** on 1.4.9, which started over after about three minutes. | Passed, also on 1.4.9 |
 | C9. The same, with Cloud Sync restarted while offline | Passed. **Failed** on 1.4.9 after about 35 seconds. | Passed, also on 1.4.9 |
 
-On 1.4.9, OneDrive then held both files' names, and the files still hadn't uploaded when the tests ended. On the draft, both
-uploads kept their addresses, and the MPC sent 216 MB for 200 MB of files after the restart, and 130 MB for 120 MB after
-the five minutes. The checksums matched. An outage of 100 seconds is short enough that 1.4.9 continued too.
+In B14, a mistake in a test script very probably used up the MPC's memory, and the MPC restarted. The two 500 MB files
+were on the MPC but hadn't uploaded yet. They uploaded after the restart, and the OneDrive copy had the same checksum.
+
+In C9, both files kept their upload addresses. The MPC sent 216 MB for 200 MB of files after the restart, and 130 MB
+for 120 MB after the five minutes. In B17, one 300 MB file in each folder went through both outages, and the checksums
+matched. On 1.4.9, OneDrive then held both files' names, and the files still hadn't uploaded when the tests ended. An
+outage of 100 seconds is short enough that 1.4.9 continued too.
+
+B11 and B12 ran with the network port off, and with the network on but no internet. In B12, one of the two files was
+only in the cloud.
+
+| Test | Result |
+| --- | --- |
+| A1. Update with the draft | Passed. The draft was copied to the MPC over the network, not from an SD card. |
+| A2. Ask before opening | Passed. Cloud Sync was opened by a script that does what the tile does. Nobody checked the sound. The question closed by itself after 34 seconds. |
+| A3. Open and return | Passed, in the same way, with the home screen, **Settings**, **Recent activity**, a folder and **Which account?**. The screens were open for a minute, and MPC carried on afterward. |
+| A4. Restart | Not run. After the restart in B14, Cloud Sync started by itself, and the waiting files uploaded. |
+| A5. Processor use when closed | Passed: 0.2% after closing, and 0.1% after a lone touch |
+| D0 to D2 | Not run. Nothing they cover changed. |
+| E1 to E3 | Not run. They remove Cloud Sync from an MPC that's in use. |
+
+| Processor and memory use | OneDrive | Google Drive |
+| --- | --- | --- |
+| H1. Nothing to do | 0.2%, 32 MB, with both accounts | The same measurement |
+| H2. Screens open | 7%, 74 MB, with both accounts. 36% while two large files uploaded at the same time. | The same measurement |
+| H3. Writing | 8%, 21 MB, with both folders at once | The same measurement |
+| H4. Checksum | 28%, 16 MB, with both folders at once | The same measurement |
+| H5. Uploading | 21% at 1.2 MB/s, 17 MB, with both folders at once | The same measurement |
+| H6. Downloading | 21% at 1.0 MB/s, 34 MB | 73% at 4.2 MB/s, 28 MB, with both folders at once |
+| H7. Adding a folder | Not run | Not run |
 
 ### 1.4.9, December 25, 2026
 
