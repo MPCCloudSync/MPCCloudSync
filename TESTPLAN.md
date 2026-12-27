@@ -180,6 +180,20 @@ Afterward, install Cloud Sync again if the MPC is one you use.
 Add a table for each release, newest first. For each test, enter **Passed**, **Failed** or **Not run**. If a test ran on an
 earlier draft, say so. Don't include addresses, account names, serial numbers or passwords.
 
+### 1.4.10 draft, December 26, 2026
+
+First-generation MPC One, MPC 3.11.0. Only the tests for uploads and long outages have run. The rest of the plan has to
+run before a release. The automated tests for both clouds passed on the same MPC before the draft was installed.
+
+| Test | OneDrive | Google Drive |
+| --- | --- | --- |
+| C9. Offline while a large file uploads, five minutes | Passed. **Failed** on 1.4.9, which started over after about three minutes. | Passed, also on 1.4.9 |
+| C9. The same, with Cloud Sync restarted while offline | Passed. **Failed** on 1.4.9 after about 35 seconds. | Passed, also on 1.4.9 |
+
+On 1.4.9, OneDrive then held both files' names, and the files still hadn't uploaded when the tests ended. On the draft, both
+uploads kept their addresses, and the MPC sent 216 MB for 200 MB of files after the restart, and 130 MB for 120 MB after
+the five minutes. The checksums matched. An outage of 100 seconds is short enough that 1.4.9 continued too.
+
 ### 1.4.9, December 25, 2026
 
 First-generation MPC One, MPC 3.11.0. All of sections B and C ran on the first draft, where B12 failed. The fix for it is
