@@ -630,11 +630,12 @@ func (c *Client) uploadResumable(ctx context.Context, key string, want cloud.Sav
 	var session string
 	var off int64
 	// Carry on with an upload that was cut off, if it's for the same version of the file. One for another version is
-	// cancelled.
+	// cancelled. The upload is only forgotten once Drive has answered: while it can't be reached, the upload may still
+	// be there.
 	if c.Uploads != nil {
 		if s, ok := c.Uploads.Get(key); ok {
 			if s.Size == want.Size && s.MTime == want.MTime && s.IfMatch == want.IfMatch {
-				o, f, done, ok := c.uploadStatus(ctx, s.URL, size)
+				o, f, done, err := c.uploadStatus(ctx, s.URL, size)
 				if done {
 					c.Uploads.Del(key)
 					if progress != nil {
@@ -642,12 +643,16 @@ func (c *Client) uploadResumable(ctx context.Context, key string, want cloud.Sav
 					}
 					return f, nil
 				}
-				if ok {
+				if err == nil {
 					session, off = s.URL, o
+				} else if ctx.Err() != nil || cloud.Temporary(err) {
+					return file{}, err
 				}
 			}
 			if session == "" {
-				c.cancelUpload(s.URL)
+				if err := c.cancelUpload(s.URL); err != nil {
+					return file{}, err
+				}
 				c.Uploads.Del(key)
 			}
 		}
@@ -675,8 +680,7 @@ func (c *Client) uploadResumable(ctx context.Context, key string, want cloud.Sav
 	// dropping, Drive busy), and forgets it when Drive refused it. When the file is gone, it's cancelled.
 	stopped := func(err error) {
 		if context.Cause(ctx) == cloud.ErrUnwanted {
-			c.cancelUpload(session)
-			if c.Uploads != nil {
+			if c.cancelUpload(session) == nil && c.Uploads != nil {
 				c.Uploads.Del(key)
 			}
 			return
@@ -703,7 +707,8 @@ func (c *Client) uploadResumable(ctx context.Context, key string, want cloud.Sav
 			// Drive can keep a chunk it got in full just as the connection dropped; ask where to carry on.
 			var he *cloud.HTTPError
 			if errors.As(err, &he) && he.Status == http.StatusBadRequest && realign < 3 && ctx.Err() == nil {
-				if o, f, done, ok := c.uploadStatus(ctx, session, size); done {
+				o, f, done, serr := c.uploadStatus(ctx, session, size)
+				if done {
 					if c.Uploads != nil {
 						c.Uploads.Del(key)
 					}
@@ -711,10 +716,14 @@ func (c *Client) uploadResumable(ctx context.Context, key string, want cloud.Sav
 						progress(size)
 					}
 					return f, nil
-				} else if ok {
+				}
+				if serr == nil {
 					realign++
 					off = o
 					continue
+				}
+				if cloud.Temporary(serr) {
+					err = serr
 				}
 			}
 			stopped(err)
@@ -753,42 +762,48 @@ func rangeEnd(rg string) int64 {
 	return 0
 }
 
-// uploadStatus asks Drive how much of a resumable upload it has. done is true, with the file, when it has all of it;
-// ok is false when the upload is gone.
-func (c *Client) uploadStatus(ctx context.Context, session string, size int64) (off int64, f file, done, ok bool) {
-	cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(cctx, "PUT", session, nil)
+// uploadStatus asks Drive how much of a resumable upload it has. done is true, with the file, when it has all of it.
+// A temporary error (see cloud.Temporary) says nothing about the upload: Drive couldn't be reached, or was busy. With any
+// other error, the upload is gone.
+func (c *Client) uploadStatus(ctx context.Context, session string, size int64) (off int64, f file, done bool, err error) {
+	resp, err := c.do(ctx, request{method: "PUT", url: session, headers: map[string]string{"Content-Range": fmt.Sprintf("bytes */%d", size)}})
 	if err != nil {
-		return 0, file{}, false, false
-	}
-	req.Header.Set("Content-Range", fmt.Sprintf("bytes */%d", size))
-	req.ContentLength = 0
-	resp, err := c.bulk().Do(req)
-	if err != nil {
-		return 0, file{}, false, false
+		return 0, file{}, false, err
 	}
 	defer resp.Body.Close()
-	switch {
-	case resp.StatusCode == 308:
-		o := rangeEnd(resp.Header.Get("Range"))
-		return o, file{}, false, o <= size
-	case resp.StatusCode == 200 || resp.StatusCode == 201:
-		if json.NewDecoder(resp.Body).Decode(&f) == nil && f.ID != "" {
-			return size, f, true, true
+	if resp.StatusCode == 308 {
+		if off = rangeEnd(resp.Header.Get("Range")); off > size {
+			return 0, file{}, false, cloud.ErrNotFound
 		}
+		return off, file{}, false, nil
 	}
-	return 0, file{}, false, false
+	if err := json.NewDecoder(resp.Body).Decode(&f); err != nil {
+		return 0, file{}, false, fmt.Errorf("%w: %v", cloud.ErrOffline, err) // the answer was cut off
+	}
+	if f.ID == "" {
+		return 0, file{}, false, cloud.ErrNotFound
+	}
+	return size, f, true, nil
 }
 
-// cancelUpload ends a resumable upload Cloud Sync won't finish.
-func (c *Client) cancelUpload(session string) {
+// cancelUpload ends a resumable upload Cloud Sync won't finish. It fails only if Drive can't be reached or is busy, so
+// the upload may still be there.
+func (c *Client) cancelUpload(session string) error {
 	cctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	req, _ := http.NewRequestWithContext(cctx, "DELETE", session, nil)
-	if resp, err := c.bulk().Do(req); err == nil {
-		resp.Body.Close()
+	req, err := http.NewRequestWithContext(cctx, "DELETE", session, nil)
+	if err != nil {
+		return nil // not an address: nothing to cancel
 	}
+	resp, err := c.bulk().Do(req)
+	if err != nil {
+		return fmt.Errorf("%w: %v", cloud.ErrOffline, err)
+	}
+	resp.Body.Close()
+	if herr := (&cloud.HTTPError{Status: resp.StatusCode, Msg: "cancelling an upload"}); cloud.Temporary(herr) {
+		return herr // Drive says 499 when the upload is cancelled
+	}
+	return nil
 }
 
 func (c *Client) Mkdir(ctx context.Context, parentID, name string) (cloud.Item, error) {

@@ -1,9 +1,9 @@
 {
-  "version": "1.4.9",
-  "message": "Fixes files that could be lost if you moved or deleted them on the MPC while they were syncing.",
+  "version": "1.4.10",
+  "message": "Large uploads now continue after a longer outage instead of starting over.",
   "notices": [],
   "downloads": {
-    "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.9/MPCCloudSync-1.4.9.zip", "sha256": "482f2f5a37eafb37fc3e63f21ed143d19d67d68e1c2e9b52964d68355f56df72"},
-    "aarch64": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.9/MPCCloudSync-1.4.9.zip", "sha256": "482f2f5a37eafb37fc3e63f21ed143d19d67d68e1c2e9b52964d68355f56df72"}
+    "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.10/MPCCloudSync-1.4.10.zip", "sha256": "3ad4c8bb1bddeee4c1ed9bdc1d09e5e17730a81f0b8f0e51b65ee9a34c95c5d1"},
+    "aarch64": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.4.10/MPCCloudSync-1.4.10.zip", "sha256": "3ad4c8bb1bddeee4c1ed9bdc1d09e5e17730a81f0b8f0e51b65ee9a34c95c5d1"}
   }
 }
