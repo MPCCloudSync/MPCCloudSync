@@ -65,10 +65,10 @@ remains readable. Open questions go at the end until they're settled.
   It's in `internal/vault/confirm.go`, for both clouds and both folder types. (Dec 2026)
 - **An unfinished upload is forgotten only once the cloud has answered.** Cloud Sync keeps each unfinished upload's address,
   and asks the cloud how much it has before it carries on. No answer, or a busy cloud, says nothing about the upload, so
-  the address is kept and the upload is tried again later. Until 1.4.9, no answer counted as "the upload is gone". A
+  the address is kept and the upload is tried again later. Up to 1.4.9, no answer counted as "the upload is gone". A
   long outage, or a restart without a connection, then started a OneDrive upload over, and the forgotten upload held a
-  new file's name. The same goes for an upload that has to be cancelled first, because the file changed. The rule is the same for
-  both clouds, and `internal/testnet` cuts the connection in the tests. (Dec 2026)
+  new file's name. The same goes for an upload that has to be cancelled first, because the file
+  changed. The rule is the same for both clouds, and `internal/testnet` cuts the connection in the tests. (Dec 2026)
 - **Deleting a file while it uploads is the same as deleting it just before.** The upload stops between two parts, never
   during one, because only then is it certain that the cloud doesn't have the whole file. The unfinished upload is
   cancelled in the cloud too, so it doesn't hold the name. If all of the file has arrived already, the folder's own rule
