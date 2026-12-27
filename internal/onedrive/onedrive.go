@@ -627,16 +627,22 @@ func (c *Client) uploadSession(ctx context.Context, parentID, name string, r io.
 	var sessURL string
 	var off int64
 	// Carry on with an upload that was cut off, if it's for the same version of the file. An unfinished upload of
-	// another version is cancelled first, because it holds the name.
+	// another version is cancelled first, because it holds the name. The upload is only forgotten once OneDrive has
+	// answered: while it can't be reached, the upload may still be there.
 	if c.Uploads != nil {
 		if s, ok := c.Uploads.Get(key); ok {
 			if s.Size == size && s.MTime == mtime && s.IfMatch == ifMatch {
-				if o, ok := c.resumeAt(ctx, s.URL, size); ok {
+				o, err := c.resumeAt(ctx, s.URL, size)
+				if err == nil {
 					sessURL, off = s.URL, o
+				} else if ctx.Err() != nil || cloud.Temporary(err) {
+					return cloud.Item{}, err
 				}
 			}
 			if sessURL == "" {
-				c.cancelUpload(s.URL)
+				if err := c.cancelUpload(s.URL); err != nil {
+					return cloud.Item{}, err
+				}
 				c.Uploads.Del(key)
 			}
 		}
@@ -682,10 +688,10 @@ func (c *Client) uploadSession(ctx context.Context, parentID, name string, r io.
 	// done ends the session for good. When the upload stops part way (Cloud Sync stopping, the connection dropping,
 	// OneDrive busy), a kept session is left open to carry on next time. Without a place to keep it, when the file is
 	// gone, or when OneDrive refused the upload itself, it's cancelled: an unfinished session holds the file's name
-	// until it expires.
+	// until it expires. If OneDrive can't be told, the session is kept, and cancelled before the name is used again.
 	done := func(cancel bool) {
-		if cancel {
-			c.cancelUpload(sessURL)
+		if cancel && c.cancelUpload(sessURL) != nil {
+			return
 		}
 		if c.Uploads != nil {
 			c.Uploads.Del(key)
@@ -710,10 +716,14 @@ func (c *Client) uploadSession(ctx context.Context, parentID, name string, r io.
 			// OneDrive can keep a fragment it got in full just as the connection dropped; ask where to carry on.
 			var he *cloud.HTTPError
 			if errors.As(err, &he) && he.Status == http.StatusRequestedRangeNotSatisfiable && realign < 3 && ctx.Err() == nil {
-				if o, ok := c.resumeAt(ctx, sessURL, size); ok {
+				o, rerr := c.resumeAt(ctx, sessURL, size)
+				if rerr == nil {
 					realign++
 					off = o
 					continue
+				}
+				if cloud.Temporary(rerr) {
+					err = rerr
 				}
 			}
 			stopped(err)
