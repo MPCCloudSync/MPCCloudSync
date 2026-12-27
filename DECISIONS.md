@@ -351,4 +351,8 @@ remains readable. Open questions go at the end until they're settled.
 
 ## Open questions
 
+- **Limits for background work, planned for 1.5.** Cloud Sync has no limits today, and nobody has shown yet that it affects
+  playback. The plan is in [plans/1.5-background-limits.md](plans/1.5-background-limits.md): measure with a project
+  playing first, then give checksums low priority and background transfers a speed limit. 1.4.10 has only the upload fix.
+  (Dec 2026)
 - **Second-generation MPCs.** The 64-bit build is untested on a device.
