@@ -213,11 +213,7 @@ func TestAllKindsAtOnce(t *testing.T) {
 		}
 		time.Sleep(5 * time.Millisecond)
 		must(t, m.r.Push(context.Background()))
-		if m.r.Spec.Kind == KindBackup {
-			want("delete", 8) // a Backup Folder sees a renamed file as a deleted and a new one
-		} else {
-			want("move", 8)
-		}
+		want("move", 8)
 		for d := range 4 {
 			moved[fmt.Sprintf("New Kit %d/", d)] = ""
 		}

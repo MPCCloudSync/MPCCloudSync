@@ -304,7 +304,8 @@ func TestWatchMoved(t *testing.T) {
 	w.once("hat.wav", "Kit/hat.wav", "hat")
 	w.once("tom.wav", "Kit/Sub/tom.wav", "tom")
 	must(t, os.Rename(at("Kit"), at("Drums")))
-	must(t, os.MkdirAll(at("New/Folder"), 0o755)) // not known yet when something moves into it
+	must(t, os.MkdirAll(at("New/Folder"), 0o755))
+	time.Sleep(500 * time.Millisecond) // it's watched, but no scan has seen it yet
 	must(t, os.Rename(at("Drums/Sub/tom.wav"), at("New/Folder/tom.wav")))
 	w.once("hat.wav", "Drums/hat.wav", "hat")
 	w.once("tom.wav", "New/Folder/tom.wav", "tom")

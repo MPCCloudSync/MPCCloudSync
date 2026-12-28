@@ -35,7 +35,8 @@ type watcher struct {
 	f    *os.File
 	dirs map[int32]string // the folder each watch is for, as a path in root
 	wds  map[string]int32
-	from map[uint32]string // what just moved away, by cookie: if it moved to another place in root, that's the next event
+	from map[uint32]string // what moved away since the last scan, by cookie
+	gone *watchEvent       // a folder that just moved away. If it moved to another place in root, that's the next event.
 }
 
 func newWatcher(root string) (*watcher, error) {
@@ -121,6 +122,29 @@ func (w *watcher) drop(p string) {
 	}
 }
 
+// moved keeps the watches of the folder at p, and of the folders in it, which are at q now. Watching them anew would miss
+// what happens in them meanwhile.
+func (w *watcher) moved(p, q string) {
+	at := map[string]int32{}
+	for dir, wd := range w.wds {
+		if dir == p || strings.HasPrefix(dir, p+"/") {
+			at[q+strings.TrimPrefix(dir, p)] = wd
+			delete(w.wds, dir)
+		}
+	}
+	for dir, wd := range at {
+		w.wds[dir], w.dirs[wd] = wd, dir
+	}
+}
+
+// left stops watching the folder that moved away: it left root.
+func (w *watcher) left() {
+	if w.gone != nil {
+		w.drop(w.gone.name)
+		w.gone = nil
+	}
+}
+
 // Watch keeps a Backup Folder's index up to date with what programs do in the folder, until ctx ends. Every interval
 // it also looks at the whole folder, in case something wasn't reported.
 func (r *Root) Watch(ctx context.Context, interval time.Duration) {
@@ -170,6 +194,7 @@ func (r *Root) Watch(ctx context.Context, interval time.Duration) {
 			}
 		case <-soon:
 			soon = nil
+			w.left()
 			clear(w.from)
 			r.Scan()
 			if search {
@@ -184,6 +209,9 @@ func (r *Root) Watch(ctx context.Context, interval time.Duration) {
 
 // watched takes in one event. It reports whether the folder has to be scanned, and whether a folder was added.
 func (r *Root) watched(w *watcher, ev watchEvent) (scan, folder bool) {
+	if w.gone != nil && (ev.mask&unix.IN_MOVED_TO == 0 || ev.cookie != w.gone.cookie) {
+		w.left()
+	}
 	dir, ok := w.dirs[ev.wd]
 	if !ok {
 		return false, false
@@ -212,12 +240,20 @@ func (r *Root) watched(w *watcher, ev watchEvent) (scan, folder bool) {
 	if ev.mask&unix.IN_ISDIR != 0 {
 		switch {
 		case ev.mask&(unix.IN_CREATE|unix.IN_MOVED_TO) != 0:
+			if w.gone != nil { // to here
+				w.moved(w.gone.name, p)
+				w.gone = nil
+			}
 			if !w.add(p) {
 				r.setWatching(false)
 			}
 			return true, true
 		case ev.mask&(unix.IN_DELETE|unix.IN_MOVED_FROM) != 0:
-			w.drop(p)
+			if ev.mask&unix.IN_MOVED_FROM != 0 {
+				w.gone = &watchEvent{cookie: ev.cookie, name: p}
+			} else {
+				w.drop(p)
+			}
 			r.forgetOpen(p)
 			return true, false
 		}
