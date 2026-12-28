@@ -22,9 +22,10 @@ const watchFor = unix.IN_OPEN | unix.IN_MODIFY | unix.IN_CLOSE_WRITE | unix.IN_C
 
 // watchEvent is one thing that Linux reported: about name in the folder that wd watches, or about that folder itself.
 type watchEvent struct {
-	wd   int32
-	mask uint32
-	name string
+	wd     int32
+	mask   uint32
+	cookie uint32 // the same in both events of a move
+	name   string
 }
 
 // watcher watches a folder and the folders in it. Only its events goroutine and Watch use it.
@@ -34,6 +35,7 @@ type watcher struct {
 	f    *os.File
 	dirs map[int32]string // the folder each watch is for, as a path in root
 	wds  map[string]int32
+	from map[uint32]string // what just moved away, by cookie: if it moved to another place in root, that's the next event
 }
 
 func newWatcher(root string) (*watcher, error) {
@@ -41,7 +43,7 @@ func newWatcher(root string) (*watcher, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &watcher{root: root, fd: fd, f: os.NewFile(uintptr(fd), "inotify"), dirs: map[int32]string{}, wds: map[string]int32{}}, nil
+	return &watcher{root: root, fd: fd, f: os.NewFile(uintptr(fd), "inotify"), dirs: map[int32]string{}, wds: map[string]int32{}, from: map[uint32]string{}}, nil
 }
 
 // events sends what Linux reports until the watcher is closed or ctx ends.
@@ -63,7 +65,7 @@ func (w *watcher) events(ctx context.Context, to chan<- []watchEvent) {
 // parseEvents reads struct inotify_event: wd, mask, cookie and the length of the name, then the name, padded with zeros.
 func parseEvents(b []byte) (out []watchEvent) {
 	for len(b) >= unix.SizeofInotifyEvent {
-		ev := watchEvent{wd: int32(binary.NativeEndian.Uint32(b)), mask: binary.NativeEndian.Uint32(b[4:])}
+		ev := watchEvent{wd: int32(binary.NativeEndian.Uint32(b)), mask: binary.NativeEndian.Uint32(b[4:]), cookie: binary.NativeEndian.Uint32(b[8:])}
 		n := int(binary.NativeEndian.Uint32(b[12:]))
 		b = b[unix.SizeofInotifyEvent:]
 		if n > len(b) {
@@ -168,6 +170,7 @@ func (r *Root) Watch(ctx context.Context, interval time.Duration) {
 			}
 		case <-soon:
 			soon = nil
+			clear(w.from)
 			r.Scan()
 			if search {
 				search = false
@@ -199,6 +202,13 @@ func (r *Root) watched(w *watcher, ev watchEvent) (scan, folder bool) {
 		return false, false
 	}
 	p := join(dir, ev.name)
+	moved := false
+	if ev.mask&unix.IN_MOVED_FROM != 0 {
+		w.from[ev.cookie] = p
+	} else if from, ok := w.from[ev.cookie]; ok && ev.mask&unix.IN_MOVED_TO != 0 {
+		delete(w.from, ev.cookie)
+		moved = r.movedOnDrive(from, p, ev.mask&unix.IN_ISDIR != 0)
+	}
 	if ev.mask&unix.IN_ISDIR != 0 {
 		switch {
 		case ev.mask&(unix.IN_CREATE|unix.IN_MOVED_TO) != 0:
@@ -221,7 +231,9 @@ func (r *Root) watched(w *watcher, ev watchEvent) (scan, folder bool) {
 	case ev.mask&unix.IN_OPEN != 0:
 		r.noteOpened(p)
 	case ev.mask&unix.IN_MOVED_TO != 0:
-		r.noteReplaced(p)
+		if !moved {
+			r.noteReplaced(p)
+		}
 		return true, false
 	case ev.mask&(unix.IN_DELETE|unix.IN_MOVED_FROM) != 0:
 		r.forgetOpen(p)

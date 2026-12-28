@@ -347,7 +347,7 @@ func (r *Root) keepsFolder(ctx context.Context, p cloud.Provider, t Tombstone) (
 		}
 		it.ParentID = t.RID
 		r.applyLocked(it, false) // someone moved it here: on the MPC it has its own place, so it leaves this folder first
-		waits = waits || r.Spec.Kind != KindBackup
+		waits = true
 	}
 	if more {
 		r.keepFolderLocked(t.RID)
@@ -403,12 +403,16 @@ func (r *Root) cloudPlaceLocked(p string, e *Entry) (in, name string) {
 // movedLocked notes that e leaves p for another name or folder. It's called before the index has the new name. In the
 // cloud, it's where it was until the move is sent.
 func (r *Root) movedLocked(p string, e *Entry) {
+	if e.Err != "" && !e.Left { // what was wrong with the old name or place may not be with the new one
+		e.Err, e.Tech = "", ""
+		delete(r.fails, e)
+	}
 	if e.RID == "" {
 		e.Moved = false
 		return
 	}
 	e.From, e.Was = r.cloudPlaceLocked(p, e)
-	e.Moved = true
+	e.Moved, e.As = true, ""
 }
 
 // madeLocked: Cloud Sync made the folder it in the cloud for j, but on the MPC it was renamed or deleted meanwhile.
@@ -431,6 +435,26 @@ func (r *Root) madeLocked(j job, id, etag string) {
 	if r.Spec.Kind != KindBackup || r.Spec.MirrorDeletes {
 		r.ix.Tomb = append(r.ix.Tomb, Tombstone{RID: id, Path: j.path, Dir: true, Parent: j.in, Name: name})
 	}
+}
+
+// sentMove is a place in the cloud that Cloud Sync moved something out of, and when.
+type sentMove struct {
+	in, name string
+	at       time.Time
+}
+
+// noteMovedLocked: Cloud Sync moved the item in the cloud just now. It was called name, in the folder in.
+func (r *Root) noteMovedLocked(rid, in, name string) {
+	now := time.Now()
+	if r.moved == nil {
+		r.moved = map[string]sentMove{}
+	}
+	for k, m := range r.moved {
+		if now.Sub(m.at) > time.Hour {
+			delete(r.moved, k)
+		}
+	}
+	r.moved[rid] = sentMove{in, name, now}
 }
 
 // noteDeletedLocked: Cloud Sync deleted the item in the cloud just now.

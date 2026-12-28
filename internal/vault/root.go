@@ -152,6 +152,7 @@ type Root struct {
 	matched               int                  // files found already in the cloud with the same content since the last summary
 	matchedBytes          int64                // and their size
 	deleted               map[string]time.Time // what Cloud Sync deleted in the cloud lately, by remote id (goneLocked)
+	moved                 map[string]sentMove  // and what it moved there (goneLocked)
 }
 
 func (r *Root) now() time.Time {
@@ -731,7 +732,7 @@ func (r *Root) applyLocked(it cloud.Item, listing bool) {
 		return
 	}
 	parentPath, parentKnown := r.ix.pathOfRID(it.ParentID)
-	if known && !parentKnown && !it.Deleted && r.Spec.Kind != KindBackup {
+	if known && !parentKnown && !it.Deleted {
 		// In a folder that was deleted on the MPC. Its files were moved out of it first, so this isn't someone moving the
 		// item out of this root. It must keep its place on the MPC, and get out of that folder before the delete is sent.
 		if _, done := r.deleted[it.ParentID]; done {
@@ -740,8 +741,13 @@ func (r *Root) applyLocked(it cloud.Item, listing bool) {
 		if r.buriedLocked(it.ParentID) {
 			e := r.ix.get(oldPath)
 			e.Moved, e.From, e.Was = true, it.ParentID, it.Name
-			r.takeLocked(it, e)
+			if r.Spec.Kind != KindBackup {
+				r.takeLocked(it, e)
+			}
 			return
+		}
+		if e := r.ix.get(oldPath); r.Spec.Kind == KindBackup && e.Moved && e.From == it.ParentID {
+			return // a folder that was deleted on the MPC only
 		}
 	}
 	if it.Deleted || (known && !parentKnown && it.ParentID != "") {
@@ -975,7 +981,10 @@ func (r *Root) applyBackupLocked(it cloud.Item, known bool, oldPath, newPath str
 		return
 	}
 	e := r.ix.get(oldPath)
-	if e.As != "" && newPath == oldPath {
+	if e.Moved { // on the MPC, and not in the cloud yet: this is where it is there
+		e.From, e.Was = it.ParentID, it.Name
+		newPath = oldPath
+	} else if e.As != "" && newPath == oldPath {
 		e.As = "" // the MPC's version got the file's own name in the cloud: nothing is beside it anymore
 	}
 	if as := e.As; as != "" && newPath == join(parentOf(oldPath), as) {
@@ -1470,6 +1479,9 @@ func (r *Root) buriedLocked(rid string) bool {
 // goneLocked: a list that was asked for before Cloud Sync deleted the item (or right after, when the cloud may still
 // list it) has it as it was. It's gone, so it isn't new in the cloud.
 func (r *Root) goneLocked(it cloud.Item, asked time.Time) bool {
+	if m, ok := r.moved[it.ID]; ok && !it.Deleted && it.ParentID == m.in && it.Name == m.name && asked.Before(m.at.Add(10*time.Second)) {
+		return true // where it was before Cloud Sync moved it
+	}
 	t, ok := r.deleted[it.ID]
 	return ok && !it.Deleted && asked.Before(t.Add(10*time.Second))
 }
@@ -1481,6 +1493,18 @@ func (r *Root) dropTombLocked(rid string) {
 			return
 		}
 	}
+}
+
+// badName notes that the cloud doesn't allow the name of j's file or folder.
+func (r *Root) badName(p cloud.Provider, j job, what string) {
+	why := p.NameProblem(baseOf(j.path))
+	r.mu.Lock()
+	if r.ix.get(j.path) == j.e {
+		j.e.Err = NameNotAllowed + ": " + why
+		r.markDirty()
+	}
+	r.mu.Unlock()
+	r.emit("error", j.path, what+why+".", 0)
 }
 
 func (r *Root) runJob(ctx context.Context, p cloud.Provider, j job) error {
@@ -1535,13 +1559,7 @@ func (r *Root) runJob(ctx context.Context, p cloud.Provider, j job) error {
 	case "mkdir":
 		name := baseOf(j.path)
 		if p.BadName(name) { // the folder, and everything in it, stays on the MPC only
-			r.mu.Lock()
-			if r.ix.get(j.path) == j.e {
-				j.e.Err = NameNotAllowed + ": " + p.NameProblem(name)
-				r.markDirty()
-			}
-			r.mu.Unlock()
-			r.emit("error", j.path, "Folder not uploaded because "+p.NameProblem(name)+".", 0)
+			r.badName(p, j, "Folder not uploaded because ")
 			return nil
 		}
 		parentRID := j.in
@@ -1576,6 +1594,10 @@ func (r *Root) runJob(ctx context.Context, p cloud.Provider, j job) error {
 		r.mu.Unlock()
 		return nil
 	case "move":
+		if p.BadName(baseOf(j.path)) { // in the cloud, it keeps the name it has
+			r.badName(p, j, "Not renamed in the cloud because ")
+			return nil
+		}
 		r.mu.Lock()
 		cur := r.ix.get(j.path)
 		if cur != j.e {
@@ -1583,11 +1605,16 @@ func (r *Root) runJob(ctx context.Context, p cloud.Provider, j job) error {
 			return nil
 		}
 		parentRID, rid := j.in, j.e.RID
+		from, was := j.e.From, j.e.Was
 		r.mu.Unlock()
 		it, err := p.Move(ctx, rid, parentRID, baseOf(j.path), "")
-		if errors.Is(err, cloud.ErrConflict) && r.Spec.Kind != KindBackup {
+		if errors.Is(err, cloud.ErrConflict) {
 			r.mu.Lock()
-			if r.ix.get(j.path) == j.e {
+			if r.ix.get(j.path) != j.e {
+				// moved again meanwhile
+			} else if r.Spec.Kind == KindBackup {
+				r.placeTakenLocked(j.path, j.e, parentRID)
+			} else {
 				q := r.conflictName(j.path)
 				r.renameLocalLocked(j.path, q)
 				r.ix.move(j.path, q)
@@ -1609,9 +1636,14 @@ func (r *Root) runJob(ctx context.Context, p cloud.Provider, j job) error {
 			return err
 		}
 		r.mu.Lock()
+		if from != parentRID || was != baseOf(j.path) {
+			r.noteMovedLocked(rid, from, was)
+		}
 		if r.ix.get(j.path) == j.e {
 			j.e.Moved = false
-			j.e.ETag = it.ETag
+			if r.Spec.Kind != KindBackup || sameContent(j.e, it) { // else someone changed it: it isn't replaced (upload)
+				j.e.ETag = it.ETag
+			}
 			r.markDirty()
 		} else if j.e.Moved && j.e.RID == rid {
 			j.e.From, j.e.Was = parentRID, baseOf(j.path) // moved again on the MPC meanwhile: this is where it is in the cloud now

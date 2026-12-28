@@ -187,6 +187,11 @@ remains readable. Open questions go at the end until they're settled.
   folders share. A change waits only for those that matter to it, such as the delete that frees its name. Those rules
   are all in `internal/vault/order.go`. Before, a delete or a move waited for everything else and ran alone.
   `TestRandomChanges` makes random changes while others are being sent, for both folder types. (Dec 2026)
+- **A rename in a Backup Folder is a rename in the cloud.** Linux reports a move as two events that belong together, so the
+  watcher tells the index (`movedOnDrive`), and the move is sent as in a Cloud Sync Folder. Nothing is uploaded again, no
+  matter how large the folder is. This doesn't depend on **Delete from the cloud too**, because a rename deletes nothing.
+  Up to 1.4.10, a renamed folder was a deleted one and a new one. That's still so for a rename that Linux doesn't report,
+  for example one made in a computer. (Dec 2026)
 - **Offline is shown from what's known, not from what failed.** A request is tried again for up to several minutes, which is
   right for syncing in the background, but too long for a status or for someone who opens a file. The status is
   Offline as soon as the MPC has no network address, or when an account's cloud hasn't answered for 10 seconds

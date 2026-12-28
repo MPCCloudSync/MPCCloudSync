@@ -110,6 +110,7 @@ Add `Cloud Sync test` as a Backup Folder. Run every test with OneDrive, and then
 | C10. Many changes at once | The same as B18 without the downloads, with **Delete from the cloud too** on. | The same as B18. |
 | C11. Changes that depend on each other | The same as B19, with **Delete from the cloud too** on. | The same as B19. |
 | C12. A deleted folder that's in use in the cloud | The same as B20, with **Delete from the cloud too** on. | The folder and the new file remain in the cloud. The MPC doesn't get them back. |
+| C13. Renamed on the MPC | With **Delete from the cloud too** off, rename a folder with 100 files in it, and move one file to another folder. | In a few seconds, the cloud has the new names. Nothing uploads again, and nothing has the old names. |
 
 ## D. A folder in the cloud and files that can't sync
 

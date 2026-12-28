@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -76,9 +77,10 @@ func (g *rig) slow(r *Root, takes func() time.Duration) *slowProv {
 
 // onMPC changes files the way the MPC does: in the folder itself for a Backup Folder, through Cloud Sync otherwise.
 type onMPC struct {
-	t   *testing.T
-	r   *Root
-	lax bool // something may have gone or changed its name meanwhile
+	t      *testing.T
+	r      *Root
+	lax    bool        // something may have gone or changed its name meanwhile
+	unseen func() bool // whether Linux doesn't report a rename in a Backup Folder, so only the scan finds it (nil: it does)
 }
 
 func (m onMPC) must(err error) {
@@ -146,7 +148,11 @@ func (m onMPC) remove(p string) {
 func (m onMPC) rename(p, q string) {
 	m.t.Helper()
 	if m.r.Spec.Kind == KindBackup {
-		m.must(os.Rename(m.file(p), m.file(q)))
+		err := os.Rename(m.file(p), m.file(q))
+		if m.must(err); err == nil && (m.unseen == nil || !m.unseen()) {
+			fi, _ := os.Stat(m.file(q))
+			m.r.movedOnDrive(p, q, fi.IsDir())
+		}
 		m.scan()
 		return
 	}
@@ -349,6 +355,87 @@ func TestDeletedWhileDownloading(t *testing.T) {
 	}
 }
 
+// In a Backup Folder too, what's renamed or moved on the MPC isn't uploaded again, whether or not deletes go to the cloud.
+func TestBackupMoves(t *testing.T) {
+	for _, mirror := range []bool{false, true} {
+		t.Run(fmt.Sprint(mirror), func(t *testing.T) {
+			g := newRig(t)
+			r := adopted(t, g, KindBackup, map[string]string{"A.wav": "a", "B.wav": "b", "Kit/Hat.wav": "hat", "Kit/Sub/Tom.wav": "tom"})
+			r.Spec.MirrorDeletes = mirror
+			m := onMPC{t: t, r: r}
+			up := &uploadCount{Provider: g.prov}
+			r.env.Provider = func() (cloud.Provider, error) { return up, nil }
+			m.rename("Kit", "Drums")
+			m.rename("Drums/Sub/Tom.wav", "Tom.wav")
+			m.rename("A.wav", "Drums/A.wav")
+			g.sync(r)
+			g.both(r, map[string]string{"B.wav": "b", "Tom.wav": "tom", "Drums/": "", "Drums/Sub/": "", "Drums/Hat.wav": "hat", "Drums/A.wav": "a"})
+			noConflicts(t, r)
+			if n := up.n.Load(); n != 0 {
+				t.Errorf("%d uploads", n)
+			}
+			// two files that change places, which can't both be renamed
+			m.rename("B.wav", "x")
+			m.rename("Tom.wav", "B.wav")
+			m.rename("x", "Tom.wav")
+			g.sync(r)
+			g.both(r, map[string]string{"B.wav": "tom", "Tom.wav": "b", "Drums/": "", "Drums/Sub/": "", "Drums/Hat.wav": "hat", "Drums/A.wav": "a"})
+			noConflicts(t, r)
+		})
+	}
+}
+
+// Someone changes a file in the cloud, and it's renamed on the MPC before the MPC hears of it. Their version is never
+// replaced.
+func TestBackupMovesAChangedFile(t *testing.T) {
+	g := newRig(t)
+	r := adopted(t, g, KindBackup, map[string]string{"A.wav": "a"})
+	m := onMPC{t: t, r: r}
+	g.fg.Put(confRemote+"/A.wav", []byte("someone's"))
+	m.rename("A.wav", "B.wav")
+	must(t, r.Push(context.Background()))
+	m.write("B.wav", "the MPC's new one")
+	g.sync(r)
+	texts := []string{}
+	for _, p := range remoteList(g.fg, confRemote) {
+		b, _ := g.fg.Get(confRemote + "/" + p)
+		texts = append(texts, string(b))
+	}
+	sort.Strings(texts)
+	if strings.Join(texts, "|") != "someone's|the MPC's new one" {
+		t.Errorf("in the cloud: %q", texts)
+	}
+}
+
+// uploadCount counts the uploads.
+type uploadCount struct {
+	cloud.Provider
+	n atomic.Int32
+}
+
+func (u *uploadCount) Upload(ctx context.Context, parentID, name string, f io.ReaderAt, size int64, mtime time.Time, id, etag string, progress func(int64)) (cloud.Item, error) {
+	u.n.Add(1)
+	return u.Provider.Upload(ctx, parentID, name, f, size, mtime, id, etag, progress)
+}
+
+// A name that the cloud doesn't allow holds up only that file, until it gets another name.
+func TestRenamedToABadName(t *testing.T) {
+	ordered(t, map[string]string{"A.wav": "a", "Kit/Hat.wav": "hat"}, func(t *testing.T, g *rig, m onMPC) {
+		m.rename("A.wav", "CON.wav")
+		g.sync(m.r)
+		if e := m.r.ix.get("CON.wav"); e == nil || !IsNameProblem(e.Err) {
+			t.Errorf("CON.wav: %+v", e)
+		}
+		if b, _ := g.fg.Get(confRemote + "/A.wav"); string(b) != "a" {
+			t.Errorf("in the cloud, A.wav is %q", b)
+		}
+		m.rename("CON.wav", "B.wav")
+		g.sync(m.r)
+		g.both(m.r, map[string]string{"B.wav": "a", "Kit/": "", "Kit/Hat.wav": "hat"})
+		noConflicts(t, m.r)
+	})
+}
+
 // Something new takes a name that something else just left.
 func TestNamesInOrder(t *testing.T) {
 	files := map[string]string{"A.wav": "a", "B.wav": "b", "C.wav": "c", "Kit/Hat.wav": "hat", "Kit/Sub/Tom.wav": "tom"}
@@ -479,6 +566,7 @@ func TestRandomChanges(t *testing.T) {
 func randomChanges(t *testing.T, g *rig, m onMPC, rnd *rand.Rand) {
 	r := m.r
 	m.lax = true
+	m.unseen = func() bool { return rnd.Intn(4) == 0 }
 	delays := rand.New(rand.NewSource(rnd.Int63()))
 	g.slow(r, func() time.Duration { return time.Duration(delays.Intn(3000)) * time.Microsecond })
 	ctx, cancel := context.WithCancel(context.Background())

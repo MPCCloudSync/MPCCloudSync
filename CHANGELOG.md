@@ -11,6 +11,7 @@ Cloud Sync now gives way to music.
 - Many small files now upload 4 to 5 times as fast, because up to 12 in a folder upload at once instead of 2.
 - Deletes, moves, new folders, and background downloads now also run up to 12 at once. Before, they ran one at a time or two at a time.
 - Cloud Sync Folders and Backup Folders now send changes in the same way.
+- When you rename or move a file or folder in a Backup Folder, it's now renamed or moved in the cloud too. Before, everything in it uploaded again, and unless **Delete from the cloud too** was on, the old copy remained in the cloud as well.
 - While files upload, Cloud Sync no longer holds up the SD card when it saves its list of your files.
 - Fixed: If you deleted a folder on the MPC while someone changed or added a file in it in the cloud, that file could be deleted with the folder. The folder and the file are now kept.
 - Fixed: In a Backup Folder with **Delete from the cloud too** on, a file that someone changed in the cloud was deleted when you deleted it on the MPC. It now remains in the cloud.

@@ -260,3 +260,82 @@ func (r *Root) claim(paths []string, checksum func(string) string) int {
 	}
 	return n
 }
+
+// movedOnDrive: what was at p in a Backup Folder is at q now, so it's renamed or moved in the cloud too, as in a Cloud Sync
+// Folder. It reports whether it is. If not, for example because it took another file's place, the next scan takes q for new
+// and p for deleted.
+func (r *Root) movedOnDrive(p, q string, dir bool) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	e := r.ix.get(p)
+	if e == nil || e.Dir != dir || r.ix.get(q) != nil {
+		return false
+	}
+	var made []string // folders that no scan has seen yet
+	for d := parentOf(q); d != ""; d = parentOf(d) {
+		if o := r.ix.get(d); o == nil {
+			made = append(made, d)
+		} else if !o.Dir {
+			return false
+		} else {
+			break
+		}
+	}
+	for i := len(made) - 1; i >= 0; i-- {
+		r.ix.put(made[i], &Entry{Dir: true, Local: true, MTime: r.now()})
+	}
+	r.movedLocked(p, e)
+	r.ix.move(p, q)
+	r.check[q] = true // it can still be open under its earlier name
+	r.markDirty()
+	go r.Wake()
+	return true
+}
+
+// placeTakenLocked: the cloud refused to move e to p in a Backup Folder, because something there has the name. The MPC's own
+// folder is never changed, so the cloud's is.
+func (r *Root) placeTakenLocked(p string, e *Entry, in string) {
+	want := placeOf(in, baseOf(p))
+	for q, o := range r.ix.Entries {
+		if o == e || o.RID == "" || placeOf(r.cloudPlaceLocked(q, o)) != want {
+			continue
+		}
+		if o.Dir || e.Dir {
+			break
+		}
+		// Two files that changed places: each one replaces what's in its new place.
+		oin, oname := r.cloudPlaceLocked(q, o)
+		ein, ename := e.From, e.Was
+		erid, orid := e.RID, o.RID
+		r.ix.setRID(p, "")
+		r.ix.setRID(q, "")
+		r.ix.setRID(p, orid)
+		r.ix.setRID(q, erid)
+		e.ETag, o.ETag = o.ETag, e.ETag
+		e.Hash, o.Hash = o.Hash, e.Hash
+		at := func(x string, f *Entry, in, name string) {
+			f.From, f.Was, f.As, f.Dirty = in, name, "", true
+			d := r.ix.get(parentOf(x))
+			f.Moved = d == nil || d.RID != in || baseOf(x) != name
+		}
+		at(p, e, oin, oname)
+		at(q, o, ein, ename)
+		r.markDirty()
+		return
+	}
+	// Something else has the name. It's uploaded again, which finds out what that is.
+	if r.Spec.MirrorDeletes {
+		var in []string
+		for k := range r.ix.Entries {
+			if k == p || strings.HasPrefix(k, p+"/") {
+				in = append(in, k)
+			}
+		}
+		sortByDepth(in)
+		for i := len(in) - 1; i >= 0; i-- {
+			r.buryLocked(in[i], r.ix.get(in[i]))
+		}
+	}
+	r.forgetRemoteLocked(p)
+	r.markDirty()
+}
