@@ -29,6 +29,7 @@ type node struct {
 	version        int64
 	modified       time.Time
 	trashed        bool
+	unseen         bool // someone else added it, so the app can't see it
 }
 
 type session struct {
@@ -160,6 +161,14 @@ func (s *Server) Trash(p string) {
 		n.trashed = true
 		s.touch(n)
 	}
+}
+
+// PutUnseen is Put for a file that the app can't see, because it didn't add it.
+func (s *Server) PutUnseen(p string, data []byte) {
+	s.Put(p, data)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.lookup(p).unseen = true
 }
 
 // List names a folder's children (sorted).
@@ -513,6 +522,12 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request, id string) {
 			n.name = nm
 		}
 		if t, ok := meta["trashed"].(bool); ok {
+			for _, k := range s.nodes {
+				if t && k.parent == n.id && k.unseen && !k.trashed {
+					apiErr(w, 403, "appNotAuthorizedToChild", "The user has not granted the app write access to the child file")
+					return
+				}
+			}
 			n.trashed = t
 		}
 		n.modified = time.Now()

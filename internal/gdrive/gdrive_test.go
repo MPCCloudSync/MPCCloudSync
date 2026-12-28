@@ -186,6 +186,27 @@ func TestDrive(t *testing.T) {
 	}
 }
 
+// Someone added a file to a folder in Google Drive. Cloud Sync can't see it, and the folder isn't deleted with it.
+func TestDeleteFolderInUse(t *testing.T) {
+	fg, c := signedIn(t)
+	ctx := context.Background()
+	root, err := c.RootItem(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kit, err := c.Mkdir(ctx, root.ID, "Kit")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fg.PutUnseen("/Kit/Mine.wav", []byte("mine"))
+	if err := c.Delete(ctx, kit.ID, ""); !errors.Is(err, cloud.ErrPrecondition) {
+		t.Fatalf("delete of a folder with someone's file in it: %v", err)
+	}
+	if !fg.Exists("/Kit/Mine.wav") {
+		t.Fatal("someone's file is gone")
+	}
+}
+
 func TestDeclined(t *testing.T) {
 	fg := fakegdrive.New()
 	fg.Declined = true

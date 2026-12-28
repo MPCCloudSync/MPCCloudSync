@@ -878,7 +878,12 @@ func (c *Client) Delete(ctx context.Context, id, ifMatch string) error {
 	if err := c.checkVersion(ctx, id, ifMatch); err != nil {
 		return err
 	}
-	return c.sendJSON(ctx, "PATCH", "/drive/v3/files/"+url.PathEscape(id)+"?fields=id", map[string]any{"trashed": true}, nil)
+	err := c.sendJSON(ctx, "PATCH", "/drive/v3/files/"+url.PathEscape(id)+"?fields=id", map[string]any{"trashed": true}, nil)
+	// A folder with something in it that Cloud Sync didn't add. It can't see what that is, and Google doesn't let it delete it.
+	if he := (*cloud.HTTPError)(nil); errors.As(err, &he) && he.Code == "appNotAuthorizedToChild" {
+		return fmt.Errorf("%w: something else is in the folder", cloud.ErrPrecondition)
+	}
+	return err
 }
 
 var _ cloud.Provider = (*Client)(nil)

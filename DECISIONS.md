@@ -181,7 +181,9 @@ remains readable. Open questions go at the end until they're settled.
 - **A folder is deleted in the cloud only when it's empty there.** What was in it on the MPC is deleted first, one by one,
   and then Cloud Sync looks into the folder (`keepsFolder`). If someone changed a file in it or added one, the folder is
   kept. A Cloud Sync Folder gets it back, and a Backup Folder leaves it in the cloud. Up to 1.4.10, a changed file could
-  be deleted with its folder, and a Backup Folder with **Delete from the cloud too** didn't look at all. (Dec 2026)
+  be deleted with its folder, and a Backup Folder with **Delete from the cloud too** didn't look at all. In Google Drive,
+  Cloud Sync can't see what someone else added, but Google refuses to delete a folder that has it, so that's kept too.
+  (Dec 2026)
 - **Every kind of change runs several at once, in the same way in both folder types.** That's uploads, new folders, moves,
   deletes, background downloads, and reading a cloud folder. They all go through `inParallel`, with one limit that all
   folders share. A change waits only for those that matter to it, such as the delete that frees its name. Those rules
