@@ -102,6 +102,9 @@ type Env struct {
 	OpenForWriting func() map[FileID]bool
 	// HashFile is the provider's content hash (cloud.Item.Hash's form); default OneDrive's QuickXorHash.
 	HashFile func(io.Reader) (string, error)
+	// HashLow is HashFile at low priority, in another program (internal/background). It reads all of f and can fail. Default:
+	// none, so HashFile does all of it.
+	HashLow func(ctx context.Context, f *os.File) (string, error)
 	// Connected reports whether the MPC is on a network at all; without it, nothing is downloaded. Default: always.
 	Connected func() bool
 }
@@ -582,7 +585,7 @@ func (r *Root) Relist(ctx context.Context) error {
 		for i := range kids {
 			kids[i].ParentID = dirRID
 		}
-		r.prehash(kids)
+		r.prehash(ctx, kids)
 		r.mu.Lock()
 		for _, it := range kids {
 			seen[it.ID] = true
@@ -670,7 +673,7 @@ func (r *Root) Owns(it cloud.Item) bool {
 
 // ApplyChanges takes items from the account's change feed, in feed order. asked is when the feed was asked for them.
 func (r *Root) ApplyChanges(items []cloud.Item, asked time.Time) {
-	r.prehash(items)
+	r.prehash(context.Background(), items)
 	r.mu.Lock()
 	for _, it := range items {
 		if !r.goneLocked(it, asked) {
@@ -1071,6 +1074,7 @@ func (r *Root) renameLocalLocked(p, q string) error {
 	return os.Rename(from, to)
 }
 
+// localHash runs with r.mu held, so MPC may be waiting for it: never at low priority.
 func (r *Root) localHash(p string) string {
 	file := r.local(p)
 	if m, ok := r.hashed[file]; ok {
@@ -1090,7 +1094,7 @@ type hashMemo struct {
 // prehash hashes, without holding r.mu, the files on the MPC that applying items will compare with the cloud's
 // copies (files the index has no cloud identity for yet, as after a rebuild). Hashing under r.mu held up everything
 // else (the browser, the Cloud Sync screen) for as long as a folder's files took to read.
-func (r *Root) prehash(items []cloud.Item) {
+func (r *Root) prehash(ctx context.Context, items []cloud.Item) {
 	r.mu.Lock()
 	var files []string
 	for _, it := range items {
@@ -1119,7 +1123,7 @@ func (r *Root) prehash(items []cloud.Item) {
 		if err != nil {
 			continue
 		}
-		if h := r.hashFile(f); h != "" {
+		if h := r.hashFileLow(ctx, f); h != "" {
 			memo[f] = hashMemo{fi.Size(), fi.ModTime(), h}
 		}
 	}
@@ -1154,6 +1158,46 @@ func (r *Root) hashOf(f io.Reader) (string, error) {
 	return qxhash.Base64(h), nil
 }
 
+// lowSize is the smallest file whose checksum is worked out in the other program. Smaller ones take less time than handing them over.
+const lowSize = 4 << 20
+
+// hashLow is hashOf for work that nobody waits for: at low priority if the file is large. It must never run with r.mu
+// held, or MPC could have to wait for it. If MPC starts to wait for the file (cloud.WithHurry), the rest is at normal
+// priority. The checksum is never skipped: if the other program fails, it's worked out here.
+func (r *Root) hashLow(ctx context.Context, f *os.File) (string, error) {
+	if fi, err := f.Stat(); r.env.HashLow != nil && !cloud.HurryOf(ctx).Is() && err == nil && fi.Size() >= lowSize {
+		h, err := r.env.HashLow(ctx, f)
+		if err == nil && h != "" {
+			return h, nil
+		}
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return "", err
+	}
+	return r.hashOf(f)
+}
+
+// hashFileLow is hashFile the same way.
+func (r *Root) hashFileLow(ctx context.Context, file string) string {
+	f, err := os.Open(file)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	h, err := r.hashLow(ctx, f)
+	if err != nil {
+		return ""
+	}
+	return h
+}
+
+func (r *Root) lowHash(ctx context.Context) func(string) string {
+	return func(file string) string { return r.hashFileLow(ctx, file) }
+}
+
 func (r *Root) noteLocalStat(p string, e *Entry) {
 	if fi, err := os.Stat(r.local(p)); err == nil {
 		e.LSize, e.LMTime = fi.Size(), fi.ModTime()
@@ -1172,7 +1216,7 @@ func (r *Root) Run(ctx context.Context) {
 		again := r.unclaimed
 		r.unclaimed = nil
 		r.mu.Unlock()
-		r.claim(again)
+		r.claim(again, r.lowHash(ctx))
 		if !r.Paused() {
 			err := r.Push(ctx)
 			switch {
@@ -1830,7 +1874,7 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	if !same {
 		return nil // still being written: its quiet period starts again
 	}
-	hash, err := r.hashOf(f)
+	hash, err := r.hashLow(ctx, f)
 	if err != nil {
 		return err
 	}

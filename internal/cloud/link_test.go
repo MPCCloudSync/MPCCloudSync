@@ -2,7 +2,6 @@ package cloud
 
 import (
 	"context"
-	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -24,12 +23,12 @@ func TestLink(t *testing.T) {
 	if !l.Down() {
 		t.Error("not down after failing for a while")
 	}
-	var h atomic.Bool
-	ctx := WithHurry(context.Background(), &h)
+	h := NewHurry(false)
+	ctx := WithHurry(context.Background(), h)
 	if l.AnswerWithin(ctx) != 0 || !l.Retry(ctx, time.Now()) {
 		t.Error("a request that nobody waits for is cut short")
 	}
-	h.Store(true)
+	h.Start()
 	if l.AnswerWithin(ctx) == 0 || l.Retry(ctx, time.Now()) {
 		t.Error("a request that someone waits for is tried again while the cloud is out of reach")
 	}

@@ -1,6 +1,7 @@
 package vault
 
 import (
+	"context"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -203,7 +204,7 @@ func (r *Root) Adopt() error {
 	}
 	r.markDirty()
 	r.mu.Unlock()
-	r.claim(unseen)
+	r.claim(unseen, r.lowHash(context.Background()))
 	go r.Wake()
 	return nil
 }
@@ -212,7 +213,8 @@ func (r *Root) Adopt() error {
 func unseenEntry(e *Entry) bool { return !e.Dir && !e.Local && !e.Dirty && e.RID != "" }
 
 // ClaimUnseen looks for files on the MPC that the index takes to be in the cloud only, and claims them. It runs before
-// anything can open a file: an index saved by 1.4.1 or earlier can have missed some. It returns how many it found.
+// anything can open a file: an index saved by 1.4.1 or earlier can have missed some. The folder only shows in MPC once
+// it's done, so it isn't at low priority. It returns how many it found.
 func (r *Root) ClaimUnseen() int {
 	if r.Spec.Kind == KindBackup {
 		return 0
@@ -238,17 +240,17 @@ func (r *Root) ClaimUnseen() int {
 		}
 		return nil
 	})
-	return r.claim(unseen)
+	return r.claim(unseen, r.hashFile)
 }
 
 // claim takes in files that are on the MPC although the index has them as in the cloud only: the cloud's list came
 // before they were taken in, or they were saved while Cloud Sync wasn't running. The same content is one file that's in
 // both places. Otherwise both versions are kept, as for any conflict: without this, opening the file would download the
 // cloud's version over the MPC's.
-func (r *Root) claim(paths []string) int {
+func (r *Root) claim(paths []string, checksum func(string) string) int {
 	n := 0
 	for _, p := range paths {
-		hash := r.hashFile(r.local(p)) // reads the whole file, so not while holding the lock
+		hash := checksum(r.local(p)) // reads the whole file, so not while holding the lock
 		r.mu.Lock()
 		e := r.ix.get(p)
 		if fi, err := os.Stat(r.local(p)); err == nil && e != nil && unseenEntry(e) && r.fetching[e] == nil && r.open[e] == 0 {

@@ -36,7 +36,7 @@ func (r *Root) confirm(ctx context.Context, p cloud.Provider, it *cloud.Item, f 
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return false, errNotConfirmed
 	}
-	if again, err := r.hashOf(f); err == nil && again != hash {
+	if again, err := r.hashLow(ctx, f); err == nil && again != hash {
 		return false, nil
 	}
 	return false, errNotConfirmed

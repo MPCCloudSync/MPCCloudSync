@@ -351,8 +351,9 @@ remains readable. Open questions go at the end until they're settled.
 
 ## Open questions
 
-- **Limits for background work, planned for 1.5.** Cloud Sync has no limits today, and nobody has shown yet that it affects
-  playback. The plan is in [plans/1.5-background-limits.md](plans/1.5-background-limits.md): measure with a project
-  playing first, then give checksums low priority and background transfers a speed limit. 1.4.10 has only the upload fix.
-  (Dec 2026)
+- **Background work at low priority, for 1.5.** Uploads, checksums, and downloads that nobody waits for run in a second
+  program at the lowest priority for the processor and the SD card, so MPC always goes first. There's no speed limit,
+  because that would slow uploads down when the MPC has nothing else to do. The service itself remains at normal priority,
+  because MPC opens files through it. The plan is in
+  [plans/1.5-background-limits.md](plans/1.5-background-limits.md). 1.4.10 has none of this. (Dec 2026)
 - **Second-generation MPCs.** The 64-bit build is untested on a device.

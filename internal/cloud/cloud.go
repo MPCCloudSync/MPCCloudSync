@@ -72,6 +72,14 @@ type Provider interface {
 	Delete(ctx context.Context, id, ifMatch string) error
 }
 
+// Part is a part of a file as a request's body. It's a type of its own so that the request can also be sent by another
+// program, which gets the open file instead of its content (internal/background).
+type Part struct{ *io.SectionReader }
+
+func NewPart(r io.ReaderAt, off, n int64) *Part { return &Part{io.NewSectionReader(r, off, n)} }
+
+func (*Part) Close() error { return nil }
+
 var (
 	ErrNotFound     = errors.New("not found")
 	ErrConflict     = errors.New("name already exists")

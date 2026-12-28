@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"sync/atomic"
 	"time"
 
 	"mpccloudsync.com/cloudsync/internal/cloud"
@@ -17,7 +16,7 @@ import (
 type fetchOp struct {
 	done  chan struct{}
 	err   error
-	hurry atomic.Bool // MPC is waiting for the file
+	hurry *cloud.Hurry // MPC is waiting for the file
 }
 
 // partialDir holds downloads in progress (resumable), beside the local copies so the final rename stays on one drive.
@@ -45,7 +44,7 @@ func (r *Root) fetch(ctx context.Context, p string, hurry bool) error {
 	}
 	if op := r.fetching[e]; op != nil {
 		if hurry {
-			op.hurry.Store(true)
+			op.hurry.Start()
 		}
 		r.mu.Unlock()
 		select {
@@ -55,13 +54,12 @@ func (r *Root) fetch(ctx context.Context, p string, hurry bool) error {
 			return ctx.Err()
 		}
 	}
-	op := &fetchOp{done: make(chan struct{})}
-	op.hurry.Store(hurry)
+	op := &fetchOp{done: make(chan struct{}), hurry: cloud.NewHurry(hurry)}
 	r.fetching[e] = op
 	rid, size, hash, mtime := e.RID, e.Size, e.Hash, e.MTime
 	r.mu.Unlock()
 
-	op.err = r.download(cloud.WithHurry(ctx, &op.hurry), p, e, rid, size, hash, mtime, &op.hurry)
+	op.err = r.download(cloud.WithHurry(ctx, op.hurry), p, e, rid, size, hash, mtime)
 	r.mu.Lock()
 	delete(r.fetching, e)
 	r.mu.Unlock()
@@ -69,7 +67,7 @@ func (r *Root) fetch(ctx context.Context, p string, hurry bool) error {
 	return op.err
 }
 
-func (r *Root) download(ctx context.Context, p string, e *Entry, rid string, size int64, hash string, mtime time.Time, hurry *atomic.Bool) error {
+func (r *Root) download(ctx context.Context, p string, e *Entry, rid string, size int64, hash string, mtime time.Time) error {
 	if rid == "" {
 		return fmt.Errorf("%s hasn't synced to the cloud yet.", p)
 	}
@@ -107,7 +105,7 @@ func (r *Root) download(ctx context.Context, p string, e *Entry, rid string, siz
 		if err == nil || ctx.Err() != nil || attempt >= 3 || !cloud.Temporary(err) {
 			break
 		}
-		if hurry.Load() && pw.n == before || r.env.Connected != nil && !r.env.Connected() {
+		if cloud.HurryOf(ctx).Is() && pw.n == before || r.env.Connected != nil && !r.env.Connected() {
 			break // the next open carries on from here
 		}
 		select {
@@ -129,7 +127,7 @@ func (r *Root) download(ctx context.Context, p string, e *Entry, rid string, siz
 		return fmt.Errorf("The download of %s stopped at %d of %d bytes.", p, pw.n, size)
 	}
 	if hash != "" {
-		if got := r.hashFile(part); got != hash {
+		if got := r.hashFileLow(ctx, part); got != hash {
 			os.Remove(part)
 			os.Remove(tagFile)
 			return fmt.Errorf("The download of %s failed its content check.", p)
@@ -146,7 +144,7 @@ func (r *Root) download(ctx context.Context, p string, e *Entry, rid string, siz
 		unseen := r.ix.get(p) == e && !e.Local
 		r.mu.Unlock()
 		if unseen {
-			if err := r.setAside(p, e, hash); err != nil {
+			if err := r.setAside(ctx, p, e, hash); err != nil {
 				os.Remove(part)
 				os.Remove(tagFile)
 				return fmt.Errorf("A file with this name is already on the MPC, and it couldn't be renamed. Nothing was overwritten. Details: %w", err)
@@ -489,8 +487,8 @@ func (r *Root) WaitingChanges(most int) (out []WaitingChange, n int) {
 
 // setAside gives the file on the MPC at p a name of its own, as a new file to upload, unless its content is the cloud's
 // (hash). e is the index's entry for the cloud's version, which is about to be put at p.
-func (r *Root) setAside(p string, e *Entry, hash string) error {
-	if h := r.hashFile(r.local(p)); h != "" && h == hash {
+func (r *Root) setAside(ctx context.Context, p string, e *Entry, hash string) error {
+	if h := r.hashFileLow(ctx, r.local(p)); h != "" && h == hash {
 		return nil
 	}
 	r.mu.Lock()

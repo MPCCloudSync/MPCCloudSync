@@ -697,7 +697,7 @@ func (c *Client) uploadResumable(ctx context.Context, key string, want cloud.Sav
 	realign := 0
 	for {
 		end := min(off+chunk, size)
-		part := io.NewSectionReader(r, off, end-off)
+		part := cloud.NewPart(r, off, end-off)
 		cr := fmt.Sprintf("bytes %d-%d/%d", off, end-1, size)
 		if size == 0 {
 			cr = "bytes */0"

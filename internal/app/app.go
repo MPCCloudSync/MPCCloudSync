@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net/http"
 	"os"
 	"path"
 	"path/filepath"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/hanwen/go-fuse/v2/fuse"
 
+	"mpccloudsync.com/cloudsync/internal/background"
 	"mpccloudsync.com/cloudsync/internal/cloud"
 	"mpccloudsync.com/cloudsync/internal/device"
 	"mpccloudsync.com/cloudsync/internal/gdrive"
@@ -58,6 +60,8 @@ type Options struct {
 	RunDetached func(script string) error
 	// Connected reports whether the MPC is on a network (default: always, for tests).
 	Connected func() bool
+	// Background does transfers and checksums at low priority, in a program of its own. Without it, the service does them.
+	Background *background.Helper
 }
 
 type account struct {
@@ -359,15 +363,25 @@ func (a *App) addAccount(af AccountFile) *account {
 	switch c := ac.prov.(type) {
 	case *onedrive.Client:
 		c.Link = ac.link
+		c.Bulk = a.bulk()
 		c.Uploads = &cloud.Uploads{File: a.uploadsFile(af.ID)}
 	case *gdrive.Client:
 		c.Link = ac.link
+		c.Bulk = a.bulk()
 		c.Uploads = &cloud.Uploads{File: a.uploadsFile(af.ID)}
 	}
 	a.mu.Lock()
 	a.accounts[af.ID] = ac
 	a.mu.Unlock()
 	return ac
+}
+
+// bulk sends uploads and downloads through the background program (nil without one: the cloud's client has its own).
+func (a *App) bulk() *http.Client {
+	if a.opt.Background == nil {
+		return nil
+	}
+	return &http.Client{Transport: a.opt.Background.Transport()}
 }
 
 func (a *App) provider(acctID string) func() (cloud.Provider, error) {
@@ -547,11 +561,28 @@ func (a *App) env(acct string) vault.Env {
 			}
 			return ac.prov.HashFile(r)
 		},
+		HashLow: a.hashLow(acct),
 		FreeUpDays: func() int {
 			a.mu.Lock()
 			defer a.mu.Unlock()
 			return a.cfg.FreeUpDays
 		},
+	}
+}
+
+// hashLow works out checksums for an account's cloud in the background program (nil without one).
+func (a *App) hashLow(acct string) func(context.Context, *os.File) (string, error) {
+	if a.opt.Background == nil {
+		return nil
+	}
+	return func(ctx context.Context, f *os.File) (string, error) {
+		a.mu.Lock()
+		ac := a.accounts[acct]
+		a.mu.Unlock()
+		if ac == nil {
+			return "", errors.New("The account was removed.")
+		}
+		return a.opt.Background.Hash(ctx, ac.prov.Kind(), f)
 	}
 }
 
