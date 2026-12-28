@@ -753,13 +753,24 @@ func (a *App) bringBack(ctx context.Context, rt *rootRT) error {
 func (a *App) fetchAll(ctx context.Context, rt *rootRT, what string) (string, error) {
 	paths := rt.r.CloudOnlyPaths()
 	defer a.setBusy("", 0)
-	for i, p := range paths {
-		a.setBusy(fmt.Sprintf("%s: %s of %s", what, commas(i+1), commas(len(paths))), float64(i)/float64(len(paths)))
-		if err := rt.r.Fetch(ctx, p); err != nil {
-			return p, err
-		}
+	busy := func(n int) {
+		a.setBusy(fmt.Sprintf("%s: %s of %s", what, commas(min(n+1, len(paths))), commas(len(paths))), float64(n)/float64(len(paths)))
 	}
-	return "", nil
+	if len(paths) > 0 {
+		busy(0)
+	}
+	bad, first := "", error(nil)
+	rt.r.FetchAll(ctx, paths, func(n int, p string, err error) bool {
+		if err != nil && first == nil {
+			bad, first = p, err
+		}
+		busy(n)
+		return first == nil
+	})
+	if first == nil {
+		first = ctx.Err()
+	}
+	return bad, first
 }
 
 // ---- options ----

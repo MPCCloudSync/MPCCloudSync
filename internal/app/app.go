@@ -128,9 +128,9 @@ type App struct {
 	extra       *vault.Extra
 }
 
-// extraUploads is how many more small files upload at once, in all folders together. With 12 at once in one folder, they
-// were 4 to 5 times as fast as with 2, and MPC didn't notice. See TESTPLAN.md, 1.5.0.
-const extraUploads = 10
+// extraJobs is how many more small jobs run at once, in all folders together: small files, deletes, and moves, for example.
+// With 12 at once in one folder, uploads were 4 to 5 times as fast as with 2, and MPC didn't notice. See TESTPLAN.md, 1.5.0.
+const extraJobs = 10
 
 func New(opt Options) (*App, error) {
 	if opt.PollEvery == 0 {
@@ -141,7 +141,7 @@ func New(opt Options) (*App, error) {
 	}
 	a := &App{opt: opt, cfg: defaultConfig(), accounts: map[string]*account{}, roots: map[string]*rootRT{},
 		waiting: map[string]vault.Spec{}, failed: map[string]failedRoot{}, changed: make(chan struct{}, 1), updWake: make(chan struct{}, 1),
-		extra: vault.NewExtra(extraUploads)}
+		extra: vault.NewExtra(extraJobs)}
 	if err := loadJSON(filepath.Join(opt.Dir, "config.json"), &a.cfg); err != nil && !os.IsNotExist(err) {
 		return nil, fmt.Errorf("config.json: %w", err)
 	}

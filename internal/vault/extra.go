@@ -2,16 +2,16 @@ package vault
 
 import "sync"
 
-// PushWorkers is how many uploads (and new folders) each folder can always run at once, whatever their size. Two large
-// files already use most of a connection.
+// PushWorkers is how many jobs each folder can always run at once, whatever their size. Two large files already use most of
+// a connection.
 var PushWorkers = 2
 
-// smallUpload is the size up to which a file can also use an extra upload. Sending such a file takes less time than
-// waiting for the cloud's answer, so several at once are faster.
-var smallUpload int64 = 1 << 20
+// smallFile is the size up to which a file is a small job, which can also be an extra one. Sending such a file takes less
+// time than waiting for the cloud's answer, so several at once are faster. Everything that isn't a file is small.
+var smallFile int64 = 1 << 20
 
-// Extra lets folders upload more small files at once. All folders share it, so that many folders don't add up to more
-// uploads than the MPC and the clouds can take. Folders that need it at the same time get equal shares. Otherwise the
+// Extra lets folders run more small jobs at once. All folders share it, so that many folders don't add up to more
+// than the MPC and the clouds can take. Folders that need it at the same time get equal shares. Otherwise the
 // folder with the fastest cloud would get nearly all of it.
 type Extra struct {
 	mu      sync.Mutex
@@ -68,5 +68,60 @@ func (x *Extra) wakeLocked() {
 	if x.changed != nil {
 		close(x.changed)
 		x.changed = nil
+	}
+}
+
+// inParallel runs jobs of r several at once: up to PushWorkers of any size, and more small ones while the extra ones that
+// all folders share allow it. Everything that has to do with the cloud and isn't waited for goes through here: changes
+// (Push), downloads (FetchAll), and reading the cloud folder (Relist).
+//
+// next gives a job that can start now, or none. It's asked again after each job, and inParallel returns when it has none
+// and nothing runs. With small, it may only give a small one. next and done are never called at the same time.
+func inParallel[J any](r *Root, next func(small bool) (J, bool), run func(J) error, done func(J, error)) {
+	type result struct {
+		j     J
+		extra bool
+		err   error
+	}
+	x, results := r.env.Extra, make(chan result)
+	running, extras := 0, 0 // running includes the extra ones
+	defer x.leave(r)
+	for {
+		var changed <-chan struct{} // set when other folders have the extra ones
+		for {
+			extra := running-extras >= PushWorkers
+			if extra {
+				var ok bool
+				if ok, changed = x.take(r); !ok {
+					break
+				}
+			}
+			j, ok := next(extra)
+			if !ok {
+				if extra {
+					x.give(r)
+				}
+				x.leave(r)
+				break
+			}
+			running++
+			if extra {
+				extras++
+			}
+			go func() { results <- result{j, extra, run(j)} }()
+		}
+		if running == 0 {
+			return
+		}
+		select {
+		case d := <-results:
+			running--
+			if d.extra {
+				extras--
+				x.give(r)
+			}
+			done(d.j, d.err)
+		case <-changed:
+		}
 	}
 }

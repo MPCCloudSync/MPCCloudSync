@@ -237,10 +237,51 @@ func (p *progressWriter) Write(b []byte) (int, error) {
 	return n, err
 }
 
-// prefetch downloads the cloud-only files of a root (or pinned files) that should be kept on the MPC.
-func (r *Root) prefetch(ctx context.Context) {
+// FetchAll downloads files that nobody waits for, several at once. each is called after each one, with how many are done.
+// If it returns false, no more are started.
+func (r *Root) FetchAll(ctx context.Context, paths []string, each func(n int, p string, err error) bool) {
+	r.fetchAll(ctx, paths, func() bool { return true }, each)
+}
+
+func (r *Root) fetchAll(ctx context.Context, paths []string, goOn func() bool, each func(n int, p string, err error) bool) {
+	var small, large []string // in the order of paths
+	at := make(map[string]int, len(paths))
+	r.mu.Lock()
+	for i, p := range paths {
+		at[p] = i
+		if e := r.ix.get(p); e != nil && e.Size > smallFile {
+			large = append(large, p)
+		} else {
+			small = append(small, p)
+		}
+	}
+	r.mu.Unlock()
+	n, ended := 0, false
+	next := func(onlySmall bool) (string, bool) {
+		from := &small
+		if !onlySmall && len(large) > 0 && (len(small) == 0 || at[large[0]] < at[small[0]]) {
+			from = &large
+		}
+		if ended || len(*from) == 0 || ctx.Err() != nil || !goOn() {
+			return "", false
+		}
+		p := (*from)[0]
+		*from = (*from)[1:]
+		return p, true
+	}
+	inParallel(r, next, func(p string) error { return r.Fetch(ctx, p) }, func(p string, err error) {
+		n++
+		if !each(n, p, err) {
+			ended = true
+		}
+	})
+}
+
+// prefetch downloads the cloud-only files of a root (or pinned files) that should be kept on the MPC. Changes on the MPC go
+// first: when there are any to send, it stops and returns true.
+func (r *Root) prefetch(ctx context.Context) (changes bool) {
 	if r.Spec.Kind == KindBackup {
-		return
+		return false
 	}
 	r.mu.Lock()
 	var want []string
@@ -251,17 +292,25 @@ func (r *Root) prefetch(ctx context.Context) {
 	}
 	r.mu.Unlock()
 	sort.Strings(want)
-	for _, p := range want {
-		if ctx.Err() != nil {
-			return
+	// What can't be sent now, because it just failed, doesn't hold up the downloads.
+	failed, looked := r.hasJob(), time.Now()
+	goOn := func() bool {
+		if !failed && !changes && time.Since(looked) > time.Second {
+			changes, looked = r.hasJob(), time.Now()
 		}
-		if err := r.Fetch(ctx, p); err != nil {
-			if cloud.Temporary(err) || errors.Is(err, cloud.ErrAuth) {
-				return
-			}
-			r.emit("error", p, "Download failed. Open the file to try again. Details: "+err.Error(), 0)
-		}
+		return !changes
 	}
+	r.fetchAll(ctx, want, goOn, func(_ int, p string, err error) bool {
+		if err == nil {
+			return true
+		}
+		if cloud.Temporary(err) || errors.Is(err, cloud.ErrAuth) || ctx.Err() != nil {
+			return false
+		}
+		r.emit("error", p, "Download failed. Open the file to try again. Details: "+err.Error(), 0)
+		return true
+	})
+	return changes
 }
 
 // pinnedDirLocked: a folder above p is pinned.

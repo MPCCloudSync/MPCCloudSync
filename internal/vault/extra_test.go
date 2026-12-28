@@ -29,7 +29,7 @@ type counts struct {
 }
 
 func (s sizedProv) Upload(ctx context.Context, parentID, name string, r io.ReaderAt, size int64, modTime time.Time, existingID, ifMatch string, progress func(done int64)) (cloud.Item, error) {
-	n, large := s.n, size > smallUpload
+	n, large := s.n, size > smallFile
 	n.mu.Lock()
 	if large {
 		n.large++
@@ -99,9 +99,9 @@ func TestExtraShares(t *testing.T) {
 
 // Two folders share the extra uploads. Large files never use them, and small files don't wait for the large ones.
 func TestExtraUploads(t *testing.T) {
-	was := smallUpload
-	smallUpload = 1000
-	defer func() { smallUpload = was }()
+	was := smallFile
+	smallFile = 1000
+	defer func() { smallFile = was }()
 	g := newRig(t)
 	n := &counts{release: make(chan struct{})}
 	extra := NewExtra(3)

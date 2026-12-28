@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 )
 
@@ -72,21 +73,19 @@ func (r *Root) Scan() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	changed := false
-	// gone from the folder
+	// gone from the folder: what's in a folder first, as when it's deleted in a Cloud Sync Folder
+	var gone []string
 	for p, e := range r.ix.Entries {
-		if p == "" {
-			continue
+		if s, ok := seen[p]; p != "" && (!ok || s.dir != e.Dir) {
+			gone = append(gone, p)
 		}
-		if s, ok := seen[p]; ok && s.dir == e.Dir {
-			continue
+	}
+	sortByDepth(gone)
+	for i := len(gone) - 1; i >= 0; i-- {
+		if r.Spec.MirrorDeletes {
+			r.buryLocked(gone[i], r.ix.get(gone[i]))
 		}
-		if r.ix.get(p) == nil {
-			continue // removed with its folder already
-		}
-		if r.Spec.MirrorDeletes && e.RID != "" {
-			r.ix.Tomb = append(r.ix.Tomb, Tombstone{RID: e.RID, ETag: "", Path: p})
-		}
-		r.ix.del(p)
+		r.ix.del(gone[i])
 		changed = true
 	}
 	// new and changed, parents first
@@ -133,19 +132,10 @@ func (r *Root) Scan() error {
 }
 
 func sortByDepth(keys []string) {
-	// insertion by (depth, name) keeps parents before children
-	less := func(a, b string) bool {
-		da, db := depth(a), depth(b)
-		if da != db {
-			return da < db
-		}
-		return a < b
-	}
-	for i := 1; i < len(keys); i++ {
-		for j := i; j > 0 && less(keys[j], keys[j-1]); j-- {
-			keys[j], keys[j-1] = keys[j-1], keys[j]
-		}
-	}
+	sort.Slice(keys, func(i, j int) bool {
+		di, dj := depth(keys[i]), depth(keys[j])
+		return di < dj || di == dj && keys[i] < keys[j]
+	})
 }
 
 // Adopt takes in the files already in a cloud-backed root's store (just moved there from the working folder) as new,

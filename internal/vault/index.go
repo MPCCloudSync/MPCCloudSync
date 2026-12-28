@@ -41,7 +41,9 @@ type Entry struct {
 	As string `json:"as,omitempty"`
 	// From, while Moved: the remote id of the folder that this is still in, in the cloud.
 	From string `json:"from,omitempty"`
-	ino  uint64
+	// Was, while Moved: the name that it still has there.
+	Was string `json:"was,omitempty"`
+	ino uint64
 }
 
 // Tombstone is a cloud item to delete.
@@ -52,6 +54,7 @@ type Tombstone struct {
 	Path   string `json:"path"`
 	Dir    bool   `json:"d,omitempty"`
 	Parent string `json:"parent,omitempty"` // the remote id of the folder it's in, in the cloud
+	Name   string `json:"name,omitempty"`   // and its name there
 }
 
 // index holds the entries with lookups by remote id and by folder.

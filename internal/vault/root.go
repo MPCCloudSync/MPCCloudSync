@@ -137,7 +137,8 @@ type Root struct {
 	watching              bool            // Linux reports on the whole folder
 	fetching              map[*Entry]*fetchOp
 	transfers             map[string]*Progress
-	claimed               map[string]bool // jobs running now (Push)
+	claimed               map[string]bool // jobs running now, or that failed in this push (Push)
+	running               map[string]job  // jobs running now, by key (order.go)
 	state                 string
 	detail                string
 	tech                  string // Status.Tech
@@ -581,36 +582,7 @@ func (r *Root) Relist(ctx context.Context) error {
 	}
 	r.mu.Unlock()
 	seen := map[string]bool{rid: true}
-	var walk func(dirRID string) error
-	walk = func(dirRID string) error {
-		asked := time.Now()
-		kids, err := p.Children(ctx, dirRID)
-		if err != nil {
-			return err
-		}
-		for i := range kids {
-			kids[i].ParentID = dirRID
-		}
-		r.prehash(ctx, kids)
-		r.mu.Lock()
-		for _, it := range kids {
-			seen[it.ID] = true
-			if !r.goneLocked(it, asked) {
-				r.applyLocked(it, true)
-			}
-		}
-		r.hashed = nil
-		r.mu.Unlock()
-		for _, it := range kids {
-			if it.Folder {
-				if err := walk(it.ID); err != nil {
-					return err
-				}
-			}
-		}
-		return nil
-	}
-	if err := walk(rid); err != nil {
+	if err := r.walk(ctx, p, rid, seen); err != nil {
 		return err
 	}
 	// Whatever the index has a remote id for and the walk didn't see is gone from the cloud.
@@ -634,6 +606,54 @@ func (r *Root) Relist(ctx context.Context) error {
 	r.mu.Unlock()
 	r.Wake()
 	return nil
+}
+
+// walk reads the cloud folder rid and all folders in it, several at once, and applies what's there. It adds the remote ids
+// to seen.
+func (r *Root) walk(ctx context.Context, p cloud.Provider, rid string, seen map[string]bool) error {
+	type listing struct {
+		dir   string // remote id
+		asked time.Time
+		kids  []cloud.Item
+	}
+	dirs, failed := []string{rid}, error(nil)
+	next := func(bool) (*listing, bool) {
+		if len(dirs) == 0 || failed != nil {
+			return nil, false
+		}
+		l := &listing{dir: dirs[0]}
+		dirs = dirs[1:]
+		return l, true
+	}
+	inParallel(r, next, func(l *listing) (err error) {
+		l.asked = time.Now()
+		l.kids, err = p.Children(ctx, l.dir)
+		return err
+	}, func(l *listing, err error) {
+		if failed != nil {
+			return
+		}
+		if failed = err; err != nil {
+			return
+		}
+		for i := range l.kids {
+			l.kids[i].ParentID = l.dir
+		}
+		r.prehash(ctx, l.kids)
+		r.mu.Lock()
+		for _, it := range l.kids {
+			seen[it.ID] = true
+			if !r.goneLocked(it, l.asked) {
+				r.applyLocked(it, true)
+			}
+			if it.Folder {
+				dirs = append(dirs, it.ID) // after its own folder, so that its place is known
+			}
+		}
+		r.hashed = nil
+		r.mu.Unlock()
+	})
+	return failed
 }
 
 // Ready reports whether the root has been listed at least once.
@@ -719,7 +739,7 @@ func (r *Root) applyLocked(it cloud.Item, listing bool) {
 		}
 		if r.buriedLocked(it.ParentID) {
 			e := r.ix.get(oldPath)
-			e.Moved, e.From = true, it.ParentID
+			e.Moved, e.From, e.Was = true, it.ParentID, it.Name
 			r.takeLocked(it, e)
 			return
 		}
@@ -757,7 +777,7 @@ func (r *Root) applyLocked(it cloud.Item, listing bool) {
 	}
 	e := r.ix.get(oldPath)
 	if e.Moved {
-		e.From = it.ParentID
+		e.From, e.Was = it.ParentID, it.Name
 	}
 	if oldPath != newPath && !e.Moved {
 		if other := r.ix.get(newPath); other != nil {
@@ -1243,7 +1263,9 @@ func (r *Root) Run(ctx context.Context) {
 				r.setError(err)
 			}
 			if err == nil {
-				r.prefetch(ctx)
+				if r.prefetch(ctx) {
+					continue // changes to send came up
+				}
 				r.FreeUp(false)
 			}
 		}
@@ -1266,13 +1288,6 @@ func (r *Root) Run(ctx context.Context) {
 	}
 }
 
-type job struct {
-	kind string // "delete", "mkdir", "move", "upload"
-	path string
-	e    *Entry
-	tomb Tombstone
-}
-
 // Push sends every local change it can to the cloud: deletes, new folders, moves, then files.
 func (r *Root) Push(ctx context.Context) error {
 	r.mu.Lock()
@@ -1287,115 +1302,69 @@ func (r *Root) Push(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	// Up to PushWorkers uploads and new folders at once, and more small files if the folders' shared extra uploads allow it;
-	// deletes and moves change the tree, so they run alone. A failure that stops pushing (sign-in, network, ctx)
-	// lets the jobs already running finish, then returns.
-	type done struct {
-		j     job
-		extra bool
-		err   error
-	}
-	results := make(chan done)
-	running, extras, alone := 0, 0, false // running includes the extra ones
+	// Several changes at once (order.go). A failure that stops pushing (sign-in, network, ctx) lets the jobs already
+	// running finish, then returns.
 	var stop error
 	var failed []string // jobs that failed this push: not tried again until the next one
 	defer func() {
-		r.env.Extra.leave(r)
 		r.mu.Lock()
 		for _, k := range failed {
 			delete(r.claimed, k)
 		}
 		r.mu.Unlock()
 	}()
-	for {
-		var freed <-chan struct{} // set when other folders have the extra uploads
-		for stop == nil && !alone {
-			extra := running-extras >= PushWorkers
-			if extra {
-				var ok bool
-				if ok, freed = r.env.Extra.take(r); !ok {
-					break
-				}
-			}
-			j, ok := r.nextJob(running > 0, extra)
-			if !ok {
-				if extra {
-					r.env.Extra.give(r)
-				}
-				r.env.Extra.leave(r)
-				break
-			}
-			running++
-			if extra {
-				extras++
-			}
-			alone = j.kind == "delete" || j.kind == "move"
-			go func() { results <- done{j, extra, r.runJob(ctx, p, j)} }()
+	next := func(small bool) (job, bool) {
+		if stop != nil {
+			return job{}, false
 		}
-		if running == 0 {
-			break
-		}
-		var d done
-		select {
-		case d = <-results:
-		case <-freed:
-			continue
-		}
-		running--
-		if d.extra {
-			extras--
-			r.env.Extra.give(r)
-		}
-		if d.j.kind == "delete" || d.j.kind == "move" {
-			alone = false
-		}
+		return r.nextJob(small)
+	}
+	inParallel(r, next, func(j job) error { return r.runJob(ctx, p, j) }, func(j job, err error) {
+		stops := err != nil && (errors.Is(err, cloud.ErrAuth) || cloud.Temporary(err) || ctx.Err() != nil)
 		r.mu.Lock()
-		if d.err != nil && !errors.Is(d.err, cloud.ErrAuth) && !cloud.Temporary(d.err) && ctx.Err() == nil {
-			failed = append(failed, d.j.key()) // stays claimed for the rest of this push
-		} else {
-			delete(r.claimed, d.j.key())
-		}
+		r.finishLocked(j, err != nil && !stops) // a failed one stays claimed for the rest of this push
 		r.mu.Unlock()
-		if d.err == nil {
-			continue
+		if err == nil {
+			return
 		}
-		if errors.Is(d.err, cloud.ErrAuth) || cloud.Temporary(d.err) || ctx.Err() != nil {
+		if stops {
 			if stop == nil {
-				stop = d.err
+				stop = err
 			}
-			continue
+			return
 		}
-		if errors.Is(d.err, errNameHeld) {
+		failed = append(failed, j.key())
+		if errors.Is(err, errNameHeld) {
 			r.mu.Lock()
 			if r.held == nil {
 				r.held = map[*Entry]time.Time{}
 			}
-			r.held[d.j.e] = r.now().Add(HeldRetry)
+			r.held[j.e] = r.now().Add(HeldRetry)
 			r.mu.Unlock()
-			r.emit("info", d.j.path, "OneDrive is still holding this name for an earlier upload that didn't finish. "+
+			r.emit("info", j.path, "OneDrive is still holding this name for an earlier upload that didn't finish. "+
 				"Cloud Sync tries again in 30 minutes.", 0)
-			continue
+			return
 		}
-		r.emit("error", d.j.path, d.err.Error(), 0)
+		r.emit("error", j.path, err.Error(), 0)
 		r.mu.Lock()
-		if d.j.e != nil && r.ix.get(d.j.path) == d.j.e {
+		if j.e != nil && r.ix.get(j.path) == j.e {
 			// a file is only set aside (shown as can't sync) after failing 3 times in a row; Sync now and the next
 			// start try it again
 			if r.fails == nil {
 				r.fails = map[*Entry]int{}
 			}
-			r.fails[d.j.e]++
-			if r.fails[d.j.e] >= 3 {
-				d.j.e.Err, d.j.e.Tech = shortErr(d.err), d.err.Error()
-				delete(r.fails, d.j.e)
+			r.fails[j.e]++
+			if r.fails[j.e] >= 3 {
+				j.e.Err, j.e.Tech = shortErr(err), err.Error()
+				delete(r.fails, j.e)
 			}
 		}
-		if d.j.kind == "delete" {
-			r.dropTombLocked(d.j.tomb.RID)
+		if j.kind == "delete" {
+			r.dropTombLocked(j.tomb.RID)
 		}
 		r.markDirty()
 		r.mu.Unlock()
-	}
+	})
 	if stop != nil {
 		return stop
 	}
@@ -1489,113 +1458,6 @@ func depth(p string) int {
 	return strings.Count(p, "/") + 1
 }
 
-// key identifies a job while it runs, so no other worker takes the same one.
-func (j job) key() string {
-	if j.kind == "delete" {
-		return "\x00" + j.tomb.RID
-	}
-	return j.path
-}
-
-// nextJob picks the next job and claims it: deletes first, then new folders, moves and uploads, shallowest first.
-// With others running (parallel), it only gives uploads and new folders. For an extra upload (small), a large file isn't
-// considered.
-func (r *Root) nextJob(parallel, small bool) (job, bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.Spec.Paused {
-		return job{}, false // Pause stops new uploads at once; the ones running finish
-	}
-	if r.claimed == nil {
-		r.claimed = map[string]bool{}
-	}
-	t, some, waiting := r.nextTombLocked()
-	if some {
-		if parallel {
-			return job{}, false // a delete waits for the running jobs, then runs alone
-		}
-		j := job{kind: "delete", path: t.Path, tomb: t}
-		r.claimed[j.key()] = true
-		return j, true
-	}
-	var best job
-	found := false
-	var bp, bd int
-	consider := func(kind, p string, e *Entry, prio int) {
-		if parallel && kind == "move" {
-			return
-		}
-		d := depth(p)
-		if !found || prio < bp || prio == bp && (d < bd || d == bd && p < best.path) {
-			if small && kind == "upload" && e.Size > smallUpload {
-				return
-			}
-			found, bp, bd, best = true, prio, d, job{kind: kind, path: p, e: e}
-		}
-	}
-	now := r.now()
-	for p, e := range r.ix.Entries {
-		if p == "" || e.Err != "" || e.Left || r.claimed[p] || now.Before(r.held[e]) {
-			continue
-		}
-		parent := r.ix.get(parentOf(p))
-		if parent == nil || parent.RID == "" {
-			continue // its folder isn't in the cloud yet
-		}
-		if r.waitsLocked(e) || waiting[p] {
-			continue
-		}
-		switch {
-		case e.Dir && e.RID == "":
-			consider("mkdir", p, e, 1)
-		case e.Moved && e.RID != "":
-			consider("move", p, e, 2)
-		case !e.Dir && e.Dirty && e.Local:
-			if r.settledLocked(p, e) {
-				consider("upload", p, e, 3)
-			}
-		}
-	}
-	if found {
-		r.claimed[best.key()] = true
-	}
-	return best, found
-}
-
-// buryLocked notes that e, at p, was deleted on the MPC, so that it's deleted in the cloud too.
-func (r *Root) buryLocked(p string, e *Entry) {
-	if e.RID == "" {
-		return
-	}
-	t := Tombstone{RID: e.RID, ETag: e.ETag, Hash: e.Hash, Path: p, Dir: e.Dir, Parent: r.cloudFolderLocked(p, e)}
-	if e.Dir {
-		t.ETag = "" // a folder's version can change with what's in it
-	}
-	r.ix.Tomb = append(r.ix.Tomb, t)
-}
-
-// cloudFolderLocked is the remote id of the folder that e, at p, is in, in the cloud.
-func (r *Root) cloudFolderLocked(p string, e *Entry) string {
-	if e.Moved {
-		return e.From
-	}
-	if d := r.ix.get(parentOf(p)); d != nil {
-		return d.RID
-	}
-	return ""
-}
-
-// movedLocked notes that e leaves p for another name or folder. It's called before the index has the new name. In the
-// cloud, it's where it was until the move is sent.
-func (r *Root) movedLocked(p string, e *Entry) {
-	if e.RID == "" {
-		e.Moved = false
-		return
-	}
-	e.From = r.cloudFolderLocked(p, e)
-	e.Moved = true
-}
-
 func (r *Root) buriedLocked(rid string) bool {
 	for _, t := range r.ix.Tomb {
 		if t.RID == rid {
@@ -1603,66 +1465,6 @@ func (r *Root) buriedLocked(rid string) bool {
 		}
 	}
 	return false
-}
-
-// nextTombLocked gives the next delete that can be sent; some is false if there is none. A folder can't be deleted in the
-// cloud while something that was moved out of it on the MPC is still in it there, because that would be deleted too.
-// waiting has the paths of those folders: nothing else can have their names in the cloud yet.
-func (r *Root) nextTombLocked() (t Tombstone, some bool, waiting map[string]bool) {
-	var used map[string]bool // folders that something has to be moved out of first
-	for i := 0; i < len(r.ix.Tomb); i++ {
-		t := r.ix.Tomb[i]
-		if _, ok := r.ix.pathOfRID(t.RID); ok {
-			// something on the MPC is this very item: it must not be deleted
-			r.ix.Tomb = append(r.ix.Tomb[:i], r.ix.Tomb[i+1:]...)
-			r.markDirty()
-			i--
-			continue
-		}
-		if t.Dir && used == nil {
-			used = map[string]bool{}
-			for _, e := range r.ix.Entries {
-				if e.Moved && e.RID != "" && e.From != "" {
-					used[e.From] = true
-				}
-			}
-		}
-		if !t.Dir || !used[t.RID] {
-			return t, true, nil
-		}
-		used[t.Parent] = true // this one is in it
-		if waiting == nil {
-			waiting = map[string]bool{}
-		}
-		waiting[t.Path] = true
-	}
-	// A folder made again under the same name is the one in the cloud. The last one deleted comes first: it's the folder
-	// that the others are in.
-	for i := len(r.ix.Tomb) - 1; i >= 0; i-- {
-		t := r.ix.Tomb[i]
-		e, d := r.ix.get(t.Path), r.ix.get(parentOf(t.Path))
-		if e != nil && e.Dir && e.RID == "" && !r.claimed[t.Path] && d != nil && d.RID != "" && d.RID == t.Parent {
-			r.ix.setRID(t.Path, t.RID)
-			r.ix.Tomb = append(r.ix.Tomb[:i], r.ix.Tomb[i+1:]...)
-			delete(waiting, t.Path)
-			r.markDirty()
-		}
-	}
-	return Tombstone{}, false, waiting
-}
-
-// noteDeletedLocked: Cloud Sync deleted the item in the cloud just now.
-func (r *Root) noteDeletedLocked(rid string) {
-	now := time.Now()
-	if r.deleted == nil {
-		r.deleted = map[string]time.Time{}
-	}
-	for k, t := range r.deleted {
-		if now.Sub(t) > time.Hour {
-			delete(r.deleted, k)
-		}
-	}
-	r.deleted[rid] = now
 }
 
 // goneLocked: a list that was asked for before Cloud Sync deleted the item (or right after, when the cloud may still
@@ -1684,6 +1486,11 @@ func (r *Root) dropTombLocked(rid string) {
 func (r *Root) runJob(ctx context.Context, p cloud.Provider, j job) error {
 	switch j.kind {
 	case "delete":
+		if j.tomb.Dir {
+			if kept, err := r.keepsFolder(ctx, p, j.tomb); kept || err != nil {
+				return err
+			}
+		}
 		err := p.Delete(ctx, j.tomb.RID, j.tomb.ETag)
 		if errors.Is(err, cloud.ErrPrecondition) && j.tomb.Hash != "" {
 			// a cloud can give a file a new version without a new content (see upload): it's still what the MPC deleted
@@ -1707,6 +1514,7 @@ func (r *Root) runJob(ctx context.Context, p cloud.Provider, j job) error {
 			if ierr == nil && !now.Deleted {
 				r.mu.Lock()
 				r.dropTombLocked(j.tomb.RID)
+				r.keepFolderLocked(now.ParentID) // or it would be deleted with its folder
 				r.applyLocked(now, false)
 				r.markDirty()
 				r.mu.Unlock()
@@ -1736,10 +1544,9 @@ func (r *Root) runJob(ctx context.Context, p cloud.Provider, j job) error {
 			r.emit("error", j.path, "Folder not uploaded because "+p.NameProblem(name)+".", 0)
 			return nil
 		}
-		r.mu.Lock()
-		parentRID := r.ix.get(parentOf(j.path)).RID
-		r.mu.Unlock()
+		parentRID := j.in
 		it, err := p.Mkdir(ctx, parentRID, name)
+		made := err == nil
 		if errors.Is(err, cloud.ErrConflict) {
 			it, err = findChild(ctx, p, parentRID, name)
 		}
@@ -1762,6 +1569,9 @@ func (r *Root) runJob(ctx context.Context, p cloud.Provider, j job) error {
 				r.conflictMoveLocked(j.path, j.e)
 			}
 			r.markDirty()
+		} else if made {
+			r.madeLocked(j, it.ID, it.ETag)
+			r.markDirty()
 		}
 		r.mu.Unlock()
 		return nil
@@ -1772,8 +1582,7 @@ func (r *Root) runJob(ctx context.Context, p cloud.Provider, j job) error {
 			r.mu.Unlock()
 			return nil
 		}
-		parentRID := r.ix.get(parentOf(j.path)).RID
-		rid := j.e.RID
+		parentRID, rid := j.in, j.e.RID
 		r.mu.Unlock()
 		it, err := p.Move(ctx, rid, parentRID, baseOf(j.path), "")
 		if errors.Is(err, cloud.ErrConflict) && r.Spec.Kind != KindBackup {
@@ -1805,7 +1614,7 @@ func (r *Root) runJob(ctx context.Context, p cloud.Provider, j job) error {
 			j.e.ETag = it.ETag
 			r.markDirty()
 		} else if j.e.Moved && j.e.RID == rid {
-			j.e.From = parentRID // moved again on the MPC meanwhile: this is where it is in the cloud now
+			j.e.From, j.e.Was = parentRID, baseOf(j.path) // moved again on the MPC meanwhile: this is where it is in the cloud now
 			r.markDirty()
 		}
 		r.mu.Unlock()
@@ -1971,9 +1780,16 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 		// went away part way (try again later)
 		if _, perr := p.Item(ctx, parentRID); errors.Is(perr, cloud.ErrNotFound) && parentOf(rel) != "" {
 			r.mu.Lock()
-			r.forgetRemoteSubtreeLocked(parentOf(rel))
-			r.markDirty()
+			d := r.ix.get(parentOf(rel))
+			first := d != nil && d.RID == parentRID // not another upload into it that found out, too
+			if first {
+				r.forgetRemoteSubtreeLocked(parentOf(rel))
+				r.markDirty()
+			}
 			r.mu.Unlock()
+			if !first {
+				return nil
+			}
 			r.emit("info", parentOf(rel), "The folder was missing in the cloud. Cloud Sync is creating it again.", 0)
 			return nil
 		}
@@ -2071,14 +1887,14 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 			} else {
 				// deleted meanwhile: what was uploaded has to go. An earlier note of that has the version before it.
 				r.dropTombLocked(it.ID)
-				r.ix.Tomb = append(r.ix.Tomb, Tombstone{RID: it.ID, ETag: it.ETag, Hash: it.Hash, Path: rel, Parent: parentRID})
+				r.ix.Tomb = append(r.ix.Tomb, Tombstone{RID: it.ID, ETag: it.ETag, Hash: it.Hash, Path: rel, Parent: parentRID, Name: name})
 			}
 			r.markDirty()
 			return nil
 		}
 		if parentOf(rel) != "" || baseOf(rel) != name {
 			if !cur.Moved {
-				cur.From = parentRID
+				cur.From, cur.Was = parentRID, name
 			}
 			cur.Moved = true
 		}

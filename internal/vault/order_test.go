@@ -1,0 +1,498 @@
+package vault
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"math/rand"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"syscall"
+	"testing"
+	"time"
+
+	"mpccloudsync.com/cloudsync/internal/cloud"
+)
+
+// These tests are about changes that are sent several at once: that they are, and that each one still waits for those that
+// matter to it (order.go).
+
+// slowProv is a cloud that takes a while to answer. It counts how many requests of each kind it had at once.
+type slowProv struct {
+	cloud.Provider
+	takes func() time.Duration
+	mu    sync.Mutex
+	now   map[string]int
+	most  map[string]int
+}
+
+func (s *slowProv) wait(kind string) func() {
+	s.mu.Lock()
+	s.now[kind]++
+	s.most[kind] = max(s.most[kind], s.now[kind])
+	d := s.takes()
+	s.mu.Unlock()
+	time.Sleep(d)
+	return func() { s.mu.Lock(); s.now[kind]--; s.mu.Unlock() }
+}
+
+func (s *slowProv) Upload(ctx context.Context, parentID, name string, r io.ReaderAt, size int64, modTime time.Time, existingID, ifMatch string, progress func(int64)) (cloud.Item, error) {
+	defer s.wait("upload")()
+	return s.Provider.Upload(ctx, parentID, name, r, size, modTime, existingID, ifMatch, progress)
+}
+
+func (s *slowProv) Delete(ctx context.Context, id, ifMatch string) error {
+	defer s.wait("delete")()
+	return s.Provider.Delete(ctx, id, ifMatch)
+}
+
+func (s *slowProv) Move(ctx context.Context, id, newParentID, newName, ifMatch string) (cloud.Item, error) {
+	defer s.wait("move")()
+	return s.Provider.Move(ctx, id, newParentID, newName, ifMatch)
+}
+
+func (s *slowProv) Mkdir(ctx context.Context, parentID, name string) (cloud.Item, error) {
+	defer s.wait("mkdir")()
+	return s.Provider.Mkdir(ctx, parentID, name)
+}
+
+func (s *slowProv) Children(ctx context.Context, id string) ([]cloud.Item, error) {
+	defer s.wait("list")()
+	return s.Provider.Children(ctx, id)
+}
+
+// slow makes r's cloud slow, and gives it extra jobs.
+func (g *rig) slow(r *Root, takes func() time.Duration) *slowProv {
+	s := &slowProv{Provider: g.prov, takes: takes, now: map[string]int{}, most: map[string]int{}}
+	r.env.Provider = func() (cloud.Provider, error) { return s, nil }
+	r.env.Extra = NewExtra(10)
+	return s
+}
+
+// onMPC changes files the way the MPC does: in the folder itself for a Backup Folder, through Cloud Sync otherwise.
+type onMPC struct {
+	t   *testing.T
+	r   *Root
+	lax bool // something may have gone or changed its name meanwhile
+}
+
+func (m onMPC) must(err error) {
+	m.t.Helper()
+	if m.lax && (errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ENOTEMPTY)) {
+		return
+	}
+	must(m.t, err)
+}
+
+func (m onMPC) file(p string) string { return filepath.Join(m.r.FilesDir(), filepath.FromSlash(p)) }
+
+func (m onMPC) scan() {
+	m.t.Helper()
+	m.must(m.r.Scan())
+}
+
+func (m onMPC) mkdir(p string) {
+	m.t.Helper()
+	if m.r.Spec.Kind == KindBackup {
+		m.must(os.Mkdir(m.file(p), 0o755))
+		m.scan()
+		return
+	}
+	m.must(m.r.Mkdir(p))
+}
+
+func (m onMPC) write(p, text string) {
+	m.t.Helper()
+	if m.r.Spec.Kind == KindBackup {
+		m.must(os.WriteFile(m.file(p), []byte(text), 0o644))
+		m.scan()
+		return
+	}
+	h, err := m.r.Create(p, os.O_WRONLY|os.O_TRUNC)
+	if m.must(err); err != nil {
+		return
+	}
+	h.F.WriteString(text)
+	h.Wrote()
+	m.must(h.Close())
+}
+
+// remove deletes a file, or a folder with everything in it.
+func (m onMPC) remove(p string) {
+	m.t.Helper()
+	if m.r.Spec.Kind == KindBackup {
+		m.must(os.RemoveAll(m.file(p)))
+		m.scan()
+		return
+	}
+	if a, ok := m.r.Stat(p); !ok || !a.Dir {
+		m.must(m.r.Remove(p))
+		return
+	}
+	m.r.mu.Lock()
+	kids := m.r.ix.children(p)
+	m.r.mu.Unlock()
+	for _, k := range kids {
+		m.remove(join(p, k))
+	}
+	m.must(m.r.Rmdir(p))
+}
+
+func (m onMPC) rename(p, q string) {
+	m.t.Helper()
+	if m.r.Spec.Kind == KindBackup {
+		m.must(os.Rename(m.file(p), m.file(q)))
+		m.scan()
+		return
+	}
+	m.must(m.r.Rename(p, q, false))
+}
+
+// ordered runs f for a Cloud Sync Folder, and for a Backup Folder with Delete from the cloud too.
+func ordered(t *testing.T, files map[string]string, f func(t *testing.T, g *rig, m onMPC)) {
+	for _, k := range []Kind{KindCloudBacked, KindBackup} {
+		t.Run(string(k), func(t *testing.T) {
+			g := newRig(t)
+			r := adopted(t, g, k, files)
+			r.Spec.MirrorDeletes = true
+			f(t, g, onMPC{t: t, r: r})
+		})
+	}
+}
+
+func noConflicts(t *testing.T, r *Root) {
+	t.Helper()
+	if n := len(r.ix.Tomb); n != 0 {
+		t.Errorf("%d deletes are left", n)
+	}
+	for p, e := range r.ix.Entries {
+		if e.Err != "" || strings.Contains(p, "conflict") {
+			t.Errorf("%s: %s", p, e.Err)
+		}
+	}
+}
+
+// Every kind of change is sent up to 12 at once, and so are downloads.
+func TestAllKindsAtOnce(t *testing.T) {
+	files, moved := map[string]string{}, map[string]string{}
+	for d := range 4 {
+		for f := range 15 {
+			files[fmt.Sprintf("Kit %d/Hit %02d.wav", d, f)] = fmt.Sprint("hit ", d, f)
+		}
+	}
+	ordered(t, files, func(t *testing.T, g *rig, m onMPC) {
+		s := g.slow(m.r, func() time.Duration { return 10 * time.Millisecond })
+		want := func(kind string, least int) {
+			t.Helper()
+			if n := s.most[kind]; n < least || n > PushWorkers+10 {
+				t.Errorf("%s: %d at once, want %d to %d", kind, n, least, PushWorkers+10)
+			}
+			clear(s.most)
+		}
+		for p, text := range files {
+			moved["New "+p] = text
+		}
+		for d := range 4 {
+			m.mkdir(fmt.Sprintf("New Kit %d", d))
+			for f := range 15 {
+				p := fmt.Sprintf("Kit %d/Hit %02d.wav", d, f)
+				m.rename(p, "New "+p)
+			}
+			m.remove(fmt.Sprintf("Kit %d", d))
+		}
+		time.Sleep(5 * time.Millisecond)
+		must(t, m.r.Push(context.Background()))
+		if m.r.Spec.Kind == KindBackup {
+			want("delete", 8) // a Backup Folder sees a renamed file as a deleted and a new one
+		} else {
+			want("move", 8)
+		}
+		for d := range 4 {
+			moved[fmt.Sprintf("New Kit %d/", d)] = ""
+		}
+		g.both(m.r, moved)
+		noConflicts(t, m.r)
+		clear(s.most)
+		if m.r.Spec.Kind != KindBackup {
+			must(t, m.r.Relist(context.Background()))
+			want("list", 3)
+		}
+		for d := range 4 {
+			m.remove(fmt.Sprintf("New Kit %d", d))
+		}
+		must(t, m.r.Push(context.Background()))
+		want("delete", 8)
+		g.both(m.r, map[string]string{})
+		noConflicts(t, m.r)
+	})
+}
+
+// slowDown counts the downloads under way.
+type slowDown struct {
+	cloud.Provider
+	mu        sync.Mutex
+	now, most int
+}
+
+func (s *slowDown) Download(ctx context.Context, id string, offset int64, w io.Writer) error {
+	s.mu.Lock()
+	s.now++
+	s.most = max(s.most, s.now)
+	s.mu.Unlock()
+	time.Sleep(10 * time.Millisecond)
+	defer func() { s.mu.Lock(); s.now--; s.mu.Unlock() }()
+	return s.Provider.Download(ctx, id, offset, w)
+}
+
+func TestDownloadsAtOnce(t *testing.T) {
+	for _, how := range []string{"kept on the MPC", "all at once"} {
+		t.Run(how, func(t *testing.T) {
+			g := newRig(t)
+			want := map[string]string{}
+			for f := range 40 {
+				p := fmt.Sprintf("Hit %02d.wav", f)
+				want[p] = fmt.Sprint("hit ", f)
+				g.fg.Put(confRemote+"/"+p, []byte(want[p]))
+			}
+			r := adopted(t, g, KindCloudBacked, nil)
+			s := &slowDown{Provider: g.prov}
+			r.env.Provider = func() (cloud.Provider, error) { return s, nil }
+			r.env.Extra = NewExtra(10)
+			if how == "all at once" {
+				last := 0
+				r.FetchAll(context.Background(), r.CloudOnlyPaths(), func(n int, p string, err error) bool {
+					if err != nil || n != last+1 {
+						t.Errorf("%d after %d: %s: %v", n, last, p, err)
+					}
+					last = n
+					return true
+				})
+				if last != len(want) {
+					t.Errorf("%d files", last)
+				}
+			} else {
+				r.Spec.KeepLocal = true
+				r.prefetch(context.Background())
+			}
+			if n := len(r.CloudOnlyPaths()); n != 0 {
+				t.Errorf("%d files aren't on the MPC", n)
+			}
+			if s.most < 8 || s.most > 12 {
+				t.Errorf("%d downloads at once", s.most)
+			}
+			g.both(r, want)
+		})
+	}
+}
+
+// Something new takes a name that something else just left.
+func TestNamesInOrder(t *testing.T) {
+	files := map[string]string{"A.wav": "a", "B.wav": "b", "C.wav": "c", "Kit/Hat.wav": "hat", "Kit/Sub/Tom.wav": "tom"}
+	ordered(t, files, func(t *testing.T, g *rig, m onMPC) {
+		g.slow(m.r, func() time.Duration { return 3 * time.Millisecond })
+		m.remove("C.wav")
+		m.rename("B.wav", "C.wav")
+		m.rename("A.wav", "B.wav")
+		m.write("A.wav", "new a")
+		m.remove("Kit")
+		m.mkdir("Kit")
+		m.write("Kit/Hat.wav", "new hat")
+		g.sync(m.r)
+		g.both(m.r, map[string]string{"A.wav": "new a", "B.wav": "a", "C.wav": "b", "Kit/": "", "Kit/Hat.wav": "new hat"})
+		noConflicts(t, m.r)
+		m.rename("Kit", "Drums") // and a folder with a file on its way into it
+		m.write("Drums/Snare.wav", "snare")
+		m.mkdir("Kit")
+		m.rename("Drums/Hat.wav", "Kit/Hat.wav")
+		g.sync(m.r)
+		g.both(m.r, map[string]string{"A.wav": "new a", "B.wav": "a", "C.wav": "b", "Kit/": "", "Kit/Hat.wav": "new hat",
+			"Drums/": "", "Drums/Snare.wav": "snare"})
+		noConflicts(t, m.r)
+	})
+}
+
+// A folder is deleted and made again, and a file goes from the old one to the new one. The delete waits for the file, the
+// file for the new folder, and the new folder for its name.
+func TestFolderMadeAgain(t *testing.T) {
+	ordered(t, map[string]string{"A/D/Hat.wav": "hat", "A/D/Tom.wav": "tom"}, func(t *testing.T, g *rig, m onMPC) {
+		g.slow(m.r, func() time.Duration { return time.Millisecond })
+		m.rename("A/D/Hat.wav", "Hat.wav")
+		m.remove("A/D")
+		m.rename("A", "B")
+		m.mkdir("B/d") // OneDrive takes it for the same name
+		m.rename("Hat.wav", "B/d/Hat.wav")
+		for range 3 {
+			g.sync(m.r)
+		}
+		g.both(m.r, map[string]string{"B/": "", "B/d/": "", "B/d/Hat.wav": "hat"})
+		noConflicts(t, m.r)
+	})
+}
+
+// A folder is deleted on the MPC, but in the cloud someone changed a file in it, or added one. What they did is kept.
+func TestDeletedFolderIsUsedInTheCloud(t *testing.T) {
+	files := map[string]string{"Kit/Hat.wav": "hat", "Kit/Sub/Tom.wav": "tom", "Kit/Sub/Bass.wav": "bass"}
+	for name, path := range map[string]string{"changed": "Kit/Sub/Tom.wav", "added": "Kit/Sub/New.wav", "added in a new folder": "Kit/New/New.wav"} {
+		t.Run(name, func(t *testing.T) {
+			ordered(t, files, func(t *testing.T, g *rig, m onMPC) {
+				g.slow(m.r, func() time.Duration { return time.Millisecond })
+				m.remove("Kit")
+				g.fg.Put(confRemote+"/"+path, []byte("someone's"))
+				must(t, m.r.Push(context.Background())) // before the MPC hears of it
+				g.sync(m.r)
+				got := remoteList(g.fg, confRemote)
+				want := []string{"Kit/", parentOf(path) + "/", path}
+				sort.Strings(want)
+				if strings.Join(got, "|") != strings.Join(want, "|") {
+					t.Errorf("in the cloud: %q, want %q", got, want)
+				}
+				if m.r.Spec.Kind != KindBackup {
+					g.both(m.r, map[string]string{"Kit/": "", parentOf(path) + "/": "", path: "someone's"})
+				} else if len(m.r.ix.Entries) != 1 {
+					t.Errorf("the MPC's own folder has %d entries", len(m.r.ix.Entries)-1)
+				}
+				if n := len(m.r.ix.Tomb); n != 0 {
+					t.Errorf("%d deletes are left", n)
+				}
+			})
+		})
+	}
+}
+
+// Random changes on the MPC, while others are being sent to a cloud that answers in any order. In the end, both have the
+// same, and nothing is lost.
+func TestRandomChanges(t *testing.T) {
+	seeds := 40
+	if testing.Short() {
+		seeds = 5
+	}
+	for seed := range seeds {
+		t.Run(fmt.Sprint(seed), func(t *testing.T) {
+			t.Parallel()
+			ordered(t, map[string]string{"A/1.wav": "1", "A/B/2.wav": "2", "C/3.wav": "3", "4.wav": "4"}, func(t *testing.T, g *rig, m onMPC) {
+				randomChanges(t, g, m, rand.New(rand.NewSource(int64(seed))))
+			})
+		})
+	}
+}
+
+func randomChanges(t *testing.T, g *rig, m onMPC, rnd *rand.Rand) {
+	r := m.r
+	m.lax = true
+	delays := rand.New(rand.NewSource(rnd.Int63()))
+	g.slow(r, func() time.Duration { return time.Duration(delays.Intn(3000)) * time.Microsecond })
+	ctx, cancel := context.WithCancel(context.Background())
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for ctx.Err() == nil {
+			if err := r.Push(context.Background()); err != nil {
+				t.Error(err)
+			}
+			time.Sleep(time.Millisecond)
+		}
+	}()
+	names := []string{"A", "B", "C", "a", "x.wav", "y.wav", "z.wav", "X.wav"}
+	did := []string{}
+	for n := range 60 {
+		var dirs, all []string
+		r.mu.Lock()
+		for p, e := range r.ix.Entries {
+			if e.Dir {
+				dirs = append(dirs, p)
+			}
+			if p != "" {
+				all = append(all, p)
+			}
+		}
+		r.mu.Unlock()
+		sort.Strings(dirs)
+		sort.Strings(all)
+		q := join(dirs[rnd.Intn(len(dirs))], names[rnd.Intn(len(names))])
+		taken := false // the MPC's card and OneDrive don't tell upper from lower case
+		for _, p := range all {
+			taken = taken || strings.EqualFold(p, q)
+		}
+		if strings.HasSuffix(q, ".wav") && rnd.Intn(3) == 0 && !taken {
+			did = append(did, "write "+q)
+			m.write(q, fmt.Sprintf("text %d", n))
+		} else if len(all) > 0 {
+			p := all[rnd.Intn(len(all))]
+			switch a, _ := r.Stat(p); {
+			case rnd.Intn(4) == 0:
+				did = append(did, "delete "+p)
+				m.remove(p)
+			case !taken && a.Dir != strings.HasSuffix(q, ".wav") && !strings.HasPrefix(strings.ToLower(q)+"/", strings.ToLower(p)+"/"):
+				did = append(did, "rename "+p+" to "+q)
+				m.rename(p, q)
+			case !taken && !strings.HasSuffix(q, ".wav"):
+				did = append(did, "mkdir "+q)
+				m.mkdir(q)
+			case !a.Dir:
+				did = append(did, "change "+p)
+				m.write(p, fmt.Sprintf("changed, %d", n))
+			}
+		}
+		if t.Failed() {
+			break
+		}
+		time.Sleep(time.Duration(rnd.Intn(2500)) * time.Microsecond)
+	}
+	cancel()
+	wg.Wait()
+	texts := func(files map[string]string) string {
+		var out []string
+		for _, text := range files {
+			out = append(out, text)
+		}
+		sort.Strings(out)
+		return strings.Join(out, "|")
+	}
+	read := func() map[string]string {
+		files := map[string]string{}
+		filepath.WalkDir(r.FilesDir(), func(full string, d os.DirEntry, err error) error {
+			if err == nil && !d.IsDir() {
+				b, _ := os.ReadFile(full)
+				rel, _ := filepath.Rel(r.FilesDir(), full)
+				files[filepath.ToSlash(rel)] = string(b)
+			}
+			return nil
+		})
+		return files
+	}
+	before := texts(read())
+	m.scan()
+	for range 4 {
+		g.sync(r)
+	}
+	files := read()
+	want := map[string]string{}
+	for p, text := range files {
+		want[p] = text
+	}
+	r.mu.Lock()
+	for p, e := range r.ix.Entries {
+		if e.Dir && p != "" {
+			want[p+"/"] = ""
+		}
+	}
+	r.mu.Unlock()
+	if after := texts(files); after != before {
+		t.Errorf("files on the MPC: %s, before: %s", after, before)
+	}
+	g.both(r, want)
+	if n := len(r.ix.Tomb); n != 0 {
+		t.Errorf("%d deletes are left", n)
+	}
+	if t.Failed() {
+		t.Log("done on the MPC:\n" + strings.Join(did, "\n"))
+		for _, e := range g.events {
+			t.Log(e.Kind, e.Path, e.Text)
+		}
+	}
+}
