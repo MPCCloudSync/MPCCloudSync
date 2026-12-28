@@ -16,6 +16,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
+	"mpccloudsync.com/cloudsync/internal/cloud"
 	"mpccloudsync.com/cloudsync/internal/gdrive"
 	"mpccloudsync.com/cloudsync/internal/lowio"
 	"mpccloudsync.com/cloudsync/internal/netclient"
@@ -123,7 +124,7 @@ func (w worker) request(ctx context.Context, conn io.Writer, r request, f *lowio
 	}
 	if r.Body && f != nil {
 		// GetBody lets the request be sent again when a connection that was kept turns out to be closed
-		req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(io.NewSectionReader(f, r.Off, r.N)), nil }
+		req.GetBody = func() (io.ReadCloser, error) { return cloud.NewPart(f, r.Off, r.N), nil }
 		req.Body, _ = req.GetBody()
 		if req.ContentLength = r.N; r.N == 0 {
 			req.Body = http.NoBody

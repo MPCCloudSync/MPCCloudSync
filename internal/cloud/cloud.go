@@ -74,9 +74,29 @@ type Provider interface {
 
 // Part is a part of a file as a request's body. It's a type of its own so that the request can also be sent by another
 // program, which gets the open file instead of its content (internal/background).
-type Part struct{ *io.SectionReader }
+type Part struct {
+	*io.SectionReader
+	ended bool
+}
 
-func NewPart(r io.ReaderAt, off, n int64) *Part { return &Part{io.NewSectionReader(r, off, n)} }
+func NewPart(r io.ReaderAt, off, n int64) *Part { return &Part{SectionReader: io.NewSectionReader(r, off, n)} }
+
+// Read has nothing more after an end, also if the file has grown again since. Go sends a body, and then reads on to see if
+// its length was right. For a file that's emptied and written again just then, the length would be right, but nothing was
+// sent, and the cloud would wait for it for a minute.
+func (p *Part) Read(b []byte) (int, error) {
+	if p.ended {
+		return 0, io.EOF
+	}
+	n, err := p.SectionReader.Read(b)
+	p.ended = err == io.EOF
+	return n, err
+}
+
+func (p *Part) Seek(off int64, whence int) (int64, error) {
+	p.ended = false
+	return p.SectionReader.Seek(off, whence)
+}
 
 func (*Part) Close() error { return nil }
 
