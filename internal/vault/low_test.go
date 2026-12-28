@@ -114,8 +114,8 @@ func TestGentleFile(t *testing.T) {
 	next, calls := int64(0), 0
 	var fail error
 	flush = func(g *os.File, off, n int64) error {
-		if g != f || off != next || n < lowio.WritePiece {
-			t.Errorf("flush %d bytes from %d; want at least %d from %d", n, off, lowio.WritePiece, next)
+		if g != f || off != next || n <= 0 || (off+n)%lowio.WritePiece != 0 {
+			t.Errorf("flush %d bytes from %d; want whole pieces from %d", n, off, next)
 		}
 		calls++
 		next = off + n
@@ -127,16 +127,15 @@ func TestGentleFile(t *testing.T) {
 	h := cloud.NewHurry(false)
 	g := &gentleFile{f: f, hurry: h}
 	b := make([]byte, 24<<10)
-	for range 12 { // 288 KB: 72 KB four times
+	for range 12 { // 288 KB: 64 KB four times, and 32 KB that wait
 		if n, err := g.Write(b); n != len(b) || err != nil {
 			t.Fatal(n, err)
 		}
 	}
-	if calls != 4 || next != 288<<10 {
+	if calls != 4 || next != 256<<10 {
 		t.Fatalf("%d flushes, up to %d", calls, next)
 	}
 	fail = io.ErrShortWrite
-	g.Write(b)
 	g.Write(b)
 	if _, err := g.Write(b); err != fail {
 		t.Fatalf("the drive's error is lost: %v", err)

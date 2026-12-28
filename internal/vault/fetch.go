@@ -197,6 +197,7 @@ func safeName(s string) string {
 }
 
 // gentleFile writes a background download to the drive in small pieces at low priority, so MPC doesn't have to wait for it.
+// The pieces end at multiples of their size. Otherwise, the card gets a part of a page twice, which SD cards are slow at.
 // If MPC opens the file (hurry), it only writes, and Linux does the rest in its own time.
 type gentleFile struct {
 	f        *os.File
@@ -212,11 +213,12 @@ func (g *gentleFile) Write(b []byte) (int, error) {
 	if g.hurry.Is() {
 		g.from = g.to
 	}
-	if err != nil || g.to-g.from < lowio.WritePiece {
+	whole := g.to / lowio.WritePiece * lowio.WritePiece
+	if err != nil || whole <= g.from {
 		return n, err
 	}
-	err = flush(g.f, g.from, g.to-g.from)
-	g.from = g.to
+	err = flush(g.f, g.from, whole-g.from)
+	g.from = whole
 	return n, err // Sync wouldn't report it again
 }
 
