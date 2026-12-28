@@ -557,7 +557,11 @@ func (s *Server) upload(w http.ResponseWriter, r *http.Request, id string) {
 			apiErr(w, 400, "invalid", "no media part")
 			return
 		}
-		data, _ := io.ReadAll(part)
+		data, err := io.ReadAll(part)
+		if err != nil { // like Google Drive, it doesn't keep half a file
+			apiErr(w, 400, "invalid", "incomplete")
+			return
+		}
 		s.finish(w, id, meta, data)
 	case "resumable":
 		var meta map[string]any

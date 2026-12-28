@@ -563,7 +563,11 @@ func (s *Server) items(w http.ResponseWriter, r *http.Request, rest string) {
 				writeErr(w, 409, "nameAlreadyExists", "exists")
 				return
 			}
-			data, _ := io.ReadAll(r.Body)
+			data, err := io.ReadAll(r.Body)
+			if err != nil { // like OneDrive, it doesn't keep half a file
+				writeErr(w, 400, "invalidRequest", "incomplete")
+				return
+			}
 			n := existing
 			if n == nil {
 				n = &node{id: newID(), parent: parentID, name: name}
@@ -672,7 +676,11 @@ func (s *Server) items(w http.ResponseWriter, r *http.Request, rest string) {
 		}
 		w.Write(data)
 	case op == "content" && r.Method == "PUT":
-		data, _ := io.ReadAll(r.Body)
+		data, err := io.ReadAll(r.Body)
+		if err != nil {
+			writeErr(w, 400, "invalidRequest", "incomplete")
+			return
+		}
 		n.data = data
 		n.mtime = time.Now().Truncate(time.Second)
 		s.touch(n)
