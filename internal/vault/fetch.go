@@ -168,7 +168,7 @@ func (r *Root) download(ctx context.Context, p string, e *Entry, rid string, siz
 	if cur == nil || cur.RID != rid || cur.ETag != etag || cur.Dirty {
 		os.Remove(part)
 		os.Remove(tagFile)
-		return errors.New("The file changed while it was downloading. Try again.")
+		return errChanged
 	}
 	dst := r.local(p)
 	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
@@ -279,12 +279,38 @@ func (r *Root) fetchAll(ctx context.Context, paths []string, ask func(p string) 
 		}
 		return "", false
 	}
-	inParallel(r, next, func(p string) error { return r.Fetch(ctx, p) }, func(p string, err error) {
+	inParallel(r, next, func(p string) error { return r.fetchKept(ctx, p) }, func(p string, err error) {
 		n++
 		if !each(n, p, err) {
 			ended = true
 		}
 	})
+}
+
+// errChanged is the end of a download whose file was deleted or got a new version meanwhile.
+var errChanged = errors.New("The file changed while it was downloading. Try again.")
+
+// fetchKept is Fetch for one of many files. While the others download, a file can be deleted, which isn't a failure, or
+// get a new name or a new version, which is downloaded instead.
+func (r *Root) fetchKept(ctx context.Context, p string) error {
+	r.mu.Lock()
+	e := r.ix.get(p)
+	r.mu.Unlock()
+	for try := 0; ; try++ {
+		if e == nil {
+			return nil
+		}
+		err := r.Fetch(ctx, p)
+		if !errors.Is(err, errChanged) && !errors.Is(err, os.ErrNotExist) || try == 3 {
+			return err
+		}
+		r.mu.Lock()
+		var ok bool
+		if p, ok = r.pathLocked(p, e); !ok {
+			e = nil
+		}
+		r.mu.Unlock()
+	}
 }
 
 // prefetch downloads the cloud-only files of a root (or pinned files) that should be kept on the MPC. Changes on the MPC go

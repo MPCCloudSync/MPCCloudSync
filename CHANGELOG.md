@@ -15,6 +15,7 @@ Cloud Sync now gives way to music.
 - Fixed: If you deleted a folder on the MPC while someone changed or added a file in it in the cloud, that file could be deleted with the folder. The folder and the file are now kept.
 - Fixed: In a Backup Folder with **Delete from the cloud too** on, a file that someone changed in the cloud was deleted when you deleted it on the MPC. It now remains in the cloud.
 - Fixed: Changes on the MPC waited until all background downloads in the folder were done. They now go first. Turning off **Keep all files on the MPC**, or tapping **Pause**, now also stops the downloads.
+- Fixed: If you deleted a file while it downloaded, it was listed as a failed download. In **Stop syncing**, the whole folder's download stopped with an error.
 - Fixed: If you deleted a file while it uploaded, and another file took its name, the other file's old copy could remain in the cloud.
 - Fixed: In a Backup Folder with **Delete from the cloud too** on, the old copy of a file could remain in the cloud if you renamed the file just as a change to it was about to upload.
 

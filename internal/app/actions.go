@@ -751,26 +751,35 @@ func (a *App) bringBack(ctx context.Context, rt *rootRT) error {
 // fetchAll downloads every file of a folder that's in the cloud only, saying how far it has got in the busy bar. On a
 // failure it returns the file that didn't download.
 func (a *App) fetchAll(ctx context.Context, rt *rootRT, what string) (string, error) {
-	paths := rt.r.CloudOnlyPaths()
 	defer a.setBusy("", 0)
-	busy := func(n int) {
-		a.setBusy(fmt.Sprintf("%s: %s of %s", what, commas(min(n+1, len(paths))), commas(len(paths))), float64(n)/float64(len(paths)))
-	}
-	if len(paths) > 0 {
-		busy(0)
-	}
-	bad, first := "", error(nil)
-	rt.r.FetchAll(ctx, paths, func(n int, p string, err error) bool {
-		if err != nil && first == nil {
-			bad, first = p, err
+	// It looks again when it's done, because a file can come from the cloud or get a new name meanwhile.
+	for round := 0; ; round++ {
+		paths := rt.r.CloudOnlyPaths()
+		if len(paths) == 0 {
+			return "", ctx.Err()
 		}
-		busy(n)
-		return first == nil
-	})
-	if first == nil {
-		first = ctx.Err()
+		if round == 5 {
+			return paths[0], errors.New("Files in this folder are still changing. Try again later.")
+		}
+		busy := func(n int) {
+			a.setBusy(fmt.Sprintf("%s: %s of %s", what, commas(min(n+1, len(paths))), commas(len(paths))), float64(n)/float64(len(paths)))
+		}
+		busy(0)
+		bad, first := "", error(nil)
+		rt.r.FetchAll(ctx, paths, func(n int, p string, err error) bool {
+			if err != nil && first == nil {
+				bad, first = p, err
+			}
+			busy(n)
+			return first == nil
+		})
+		if first == nil {
+			first = ctx.Err()
+		}
+		if first != nil {
+			return bad, first
+		}
 	}
-	return bad, first
 }
 
 // ---- options ----

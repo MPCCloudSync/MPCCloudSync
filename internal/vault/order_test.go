@@ -318,6 +318,37 @@ func TestDownloadsStop(t *testing.T) {
 	}
 }
 
+// A file that's deleted or renamed while many download isn't a failed download.
+func TestDeletedWhileDownloading(t *testing.T) {
+	g := newRig(t)
+	for f := range 40 {
+		g.fg.Put(fmt.Sprintf("%s/Hit %02d.wav", confRemote, f), []byte("hit"))
+	}
+	r := adopted(t, g, KindCloudBacked, nil)
+	s := &slowDown{Provider: g.prov, takes: 200 * time.Millisecond}
+	r.env.Provider = func() (cloud.Provider, error) { return s, nil }
+	m := onMPC{t: t, r: r}
+	time.AfterFunc(100*time.Millisecond, func() { // the first ones are on their way, and the last ones wait
+		m.remove("Hit 00.wav")
+		m.remove("Hit 39.wav")
+		m.rename("Hit 01.wav", "Kick.wav")
+	})
+	r.FetchAll(context.Background(), r.CloudOnlyPaths(), func(_ int, p string, err error) bool {
+		if err != nil {
+			t.Errorf("%s: %v", p, err)
+		}
+		return true
+	})
+	if left := r.CloudOnlyPaths(); len(left) > 0 {
+		t.Errorf("not downloaded: %v", left)
+	}
+	for p, want := range map[string]bool{"Hit 00.wav": false, "Hit 39.wav": false, "Hit 01.wav": false, "Kick.wav": true} {
+		if _, err := os.Stat(m.file(p)); (err == nil) != want {
+			t.Errorf("%s: on the MPC: %v", p, err == nil)
+		}
+	}
+}
+
 // Something new takes a name that something else just left.
 func TestNamesInOrder(t *testing.T) {
 	files := map[string]string{"A.wav": "a", "B.wav": "b", "C.wav": "c", "Kit/Hat.wav": "hat", "Kit/Sub/Tom.wav": "tom"}
