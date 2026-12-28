@@ -80,10 +80,16 @@ func TestExtraUploads(t *testing.T) {
 		}
 		roots = append(roots, r)
 	}
+	time.Sleep(5 * time.Millisecond) // the quiet period
 	var wg sync.WaitGroup
 	for _, r := range roots {
 		wg.Add(1)
-		go func() { defer wg.Done(); g.sync(r) }()
+		go func() {
+			defer wg.Done()
+			if err := r.Push(context.Background()); err != nil {
+				t.Error(err)
+			}
+		}()
 	}
 	for end := time.Now().Add(20 * time.Second); ; time.Sleep(10 * time.Millisecond) {
 		n.mu.Lock()
@@ -94,6 +100,7 @@ func TestExtraUploads(t *testing.T) {
 		}
 		if time.Now().After(end) {
 			close(n.release)
+			wg.Wait()
 			t.Fatalf("%d of 40 small files uploaded while the large ones did", done)
 		}
 	}

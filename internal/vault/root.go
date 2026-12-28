@@ -1304,10 +1304,14 @@ func (r *Root) Push(ctx context.Context) error {
 		r.mu.Unlock()
 	}()
 	for {
+		var freed <-chan struct{} // set when other folders have all the extra uploads
 		for stop == nil && !alone {
 			extra := running-extras >= PushWorkers
-			if extra && !r.env.Extra.take() {
-				break
+			if extra {
+				var ok bool
+				if ok, freed = r.env.Extra.take(); !ok {
+					break
+				}
 			}
 			j, ok := r.nextJob(running > 0, extra)
 			if !ok {
@@ -1326,7 +1330,12 @@ func (r *Root) Push(ctx context.Context) error {
 		if running == 0 {
 			break
 		}
-		d := <-results
+		var d done
+		select {
+		case d = <-results:
+		case <-freed:
+			continue
+		}
 		running--
 		if d.extra {
 			extras--
@@ -1513,7 +1522,7 @@ func (r *Root) nextJob(parallel, small bool) (job, bool) {
 		}
 		d := depth(p)
 		if !found || prio < bp || prio == bp && (d < bd || d == bd && p < best.path) {
-			if small && kind == "upload" && !r.small(p) {
+			if small && kind == "upload" && e.Size > smallUpload {
 				return
 			}
 			found, bp, bd, best = true, prio, d, job{kind: kind, path: p, e: e}
