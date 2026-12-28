@@ -374,7 +374,10 @@ func TestBackupMoves(t *testing.T) {
 			m.rename("B.wav", "x")
 			m.rename("Tom.wav", "B.wav")
 			m.rename("x", "Tom.wav")
-			g.sync(r)
+			for range 3 { // they wait for their quiet period
+				g.sync(r)
+				time.Sleep(20 * time.Millisecond)
+			}
 			g.both(r, map[string]string{"B.wav": "tom", "Tom.wav": "b", "Drums/": "", "Drums/Sub/": "", "Drums/Hat.wav": "hat", "Drums/A.wav": "a"})
 			noConflicts(t, r)
 		})
