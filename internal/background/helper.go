@@ -37,6 +37,9 @@ func Main() {
 		if err := lowio.Set(lowio.Thread, 0, lowio.Idle); err != nil {
 			fmt.Fprintln(os.Stderr, "mpccloudsync: background program: drive priority:", err)
 		}
+		// Whatever else was open in the service without the setting that closes it here. A folder's connection to Linux would
+		// keep that folder waiting if the service crashed.
+		unix.CloseRange(4, 1<<32-1, unix.CLOSE_RANGE_CLOEXEC)
 		err := syscall.Exec("/proc/self/exe", os.Args, append(os.Environ(), ready+"=1"))
 		fmt.Fprintln(os.Stderr, "mpccloudsync: background program:", err)
 		os.Exit(1)

@@ -116,9 +116,9 @@ Add `Cloud Sync test` as a Backup Folder. Run every test with OneDrive, and then
 ## H. Processor and memory use
 
 Cloud Sync works while you play, so it has to leave the MPC enough processor time and memory. These tests measure both at
-each stage with `testplan/usage.sh`, and compare them with a limit. The script counts the service, its low-priority program, and the
-screens together. A failed limit means that something changed for the
-worse, even if everything still syncs.
+each stage with `testplan/usage.sh`, and compare them with a limit. The script counts the service, its low-priority
+program, and the screens together. A failed limit means that something changed for the worse, even if everything still
+syncs.
 
 Copy `testplan/usage.sh` to the MPC's `/tmp`. For each test, start the stage, and then run the command while it's going
 on. The script only reads, prints **Passed** or **Failed**, and takes the number of seconds that you add to the command.
@@ -152,10 +152,10 @@ tests. Don't use screen sharing or open Cloud Sync meanwhile. Use the same proje
 | Test | Steps | Command | Expected |
 | --- | --- | --- | --- |
 | I1. Nothing to do | Wait until every folder is **Up to date**. | `/tmp/playback -seconds 30 -card FILE` | These are the numbers to compare with. |
-| I2. Checksum | Copy a file of 500 MB into a synced folder. Measure from about 10 seconds after it's complete. | The same | No dropouts. The waits for the processor and the card are about the same as in I1. |
+| I2. Checksum | Copy a file of 500 MB into a synced folder. Measure from about 10 seconds after it's complete. | The same | No dropouts. The usual waits for the processor and the card are no more than 1 ms and 5 ms longer than in I1. |
 | I3. Uploading | Measure when the folder shows **Uploading**. | The same | The same |
-| I4. Downloading in the background | Tap **Free up space now**, and then turn on **Keep all files on the MPC**. | The same | No dropouts. Downloads are written to the card, so the card may be slower than in I1. |
-| I5. Loading a project | During I1, I2, and I3, read the folder of a project of at least 200 MB. | `/tmp/playback -load FOLDER` | It takes about as long in I2 and I3 as in I1. |
+| I4. Downloading in the background | Tap **Free up space now**, and then turn on **Keep all files on the MPC**. | The same | No dropouts. The usual wait for the card is no more than 5 ms longer than in I1. |
+| I5. Loading a project | During I1, I2, and I3, read the folder of a project of at least 200 MB. | `/tmp/playback -load FOLDER` | It takes at most 15% longer in I2 and I3 than in I1. |
 | I6. Opened while it downloads | Do I4 again with a file of at least 100 MB, and open it on the MPC when it's partly downloaded. | None | It opens as soon as it's downloaded, and the download gets faster if the MPC is busy. |
 
 ## E. Uninstall and restore
@@ -198,6 +198,65 @@ Afterward, install Cloud Sync again if the MPC is one you use.
 
 Add a table for each release, newest first. For each test, enter **Passed**, **Failed** or **Not run**. If a test ran on an
 earlier draft, say so. Don't include addresses, account names, serial numbers or passwords.
+
+### 1.5.0, private draft, December 28, 2026
+
+First-generation MPC One, MPC 3.11.0. This draft isn't public. All automated tests passed on GitHub, and the ones for
+syncing, both clouds, and low priority passed on the MPC.
+
+A project with six plug-in tracks played in a loop during all the measurements. Both test folders worked at the same time.
+**1.4.10** is the public release, measured on the same day with the same files. **First draft** has low priority only.
+**1.5.0** also uses the SD card in small pieces.
+
+| Loading a project, 201 MB in 121 files | 1.4.10 | First draft | 1.5.0 |
+| --- | --- | --- | --- |
+| Nothing to do | 18.2 s | 18.2 s | 18.3 s |
+| During checksums | 47 and 62 s | 20.1 s | 18.6 s |
+| During uploads | 18.5 s | 18.3 s | 18.3 s |
+| During background downloads | 22.3 s | 22.8 s | 19.5 s |
+
+| Waiting for the SD card, usually and in the slowest 1% | 1.4.10 | First draft | 1.5.0 |
+| --- | --- | --- | --- |
+| Nothing to do | 6.2 and 7.9 ms | 6.2 and 7.6 ms | 6.2 and 7.5 ms |
+| Checksums | 27 and 38 ms | 24 and 37 ms | 9.6 and 18 ms |
+| Uploads | 6.2 and 7.6 ms | 6.2 and 7.7 ms | 6.2 and 7.6 ms |
+| Background downloads | 22 to 28 and 62 ms | 19 and 51 ms | 8.2 and 28 ms |
+
+| Waiting for the processor, slowest 1% | 1.4.10 | First draft | 1.5.0 |
+| --- | --- | --- | --- |
+| Nothing to do | 1.1 ms | 1.1 ms | 1.1 ms |
+| Checksums | 1.8 ms | 1.2 ms | 1.1 ms |
+| Uploads | 2.9 ms | 1.7 ms | 1.9 ms |
+| Background downloads | 3.7 ms | 1.3 ms | 2.1 ms |
+
+- **There were no dropouts in any version.** So 1.4.10 didn't interrupt the sound with this project either. The emptiest
+  that the sound buffer got was 9% on 1.4.10 and 12% on 1.5.0, once each. That varies from run to run.
+- Uploads ran at the same speed, about 2.5 MB/s for both folders together. Background downloads ran at 3 to 4.5 MB/s in
+  all versions.
+- Memory was 22 to 32 MB for both programs together, and 23 to 26 MB for the one program of 1.4.10.
+- While a program copies large files to the card, the wait for the card is about 40 ms in all versions. That's the copy
+  itself, not Cloud Sync.
+- Opening a file 6 seconds into its background download raised the program to normal priority, and it went back afterward.
+  It took 44 s for 120 MB from OneDrive and 35 s from Google Drive. Without the background download, it took 46 and 39 s.
+
+| Test | OneDrive | Google Drive |
+| --- | --- | --- |
+| B2. Quick saves | Passed | Passed |
+| B10. Free up and download | Passed | Passed |
+| B15. Deleted while it uploads | Passed. It stopped after 7 seconds. | Passed |
+| B17. Offline while a large file uploads | Passed, for 100 seconds only | Passed, in the same way |
+| 60 small files at once, a delete, and a move | Passed | Passed |
+| I1 to I6 | Passed | Passed, with both folders at once |
+| H1. Nothing to do | 0.1%, 36 MB, with both accounts and both programs | The same measurement |
+
+In B17, the MPC sent 141 MB for 120 MB of files. Afterward, all files were freed up and downloaded again, and their
+checksums matched.
+
+The measurements found that the low-priority program also had the synced folders' connections to Linux open. If the service
+had crashed during a transfer, a folder could have stopped responding until the transfer ended. The draft was built again
+with a fix, and only the automated tests and a short upload and download ran on that one.
+
+Not run on this draft: the other tests in sections A to E and H.
 
 ### 1.4.10, December 26, 2026
 

@@ -410,6 +410,30 @@ func TestEndsWithTheService(t *testing.T) {
 	eventually(t, "the helper ends", func() bool { return unix.Kill(pid, 0) == unix.ESRCH })
 }
 
+// The helper doesn't get what else is open in the service, such as a folder's connection to Linux.
+func TestNothingElseIsOpen(t *testing.T) {
+	f, _ := bigFile(t, 1000)
+	other, err := unix.Dup(int(f.Fd())) // a copy that programs inherit
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unix.Close(other)
+	h := helper(t)
+	g, _ := bigFile(t, 1000)
+	if _, err := h.Hash(context.Background(), "gdrive", g); err != nil {
+		t.Fatal(err)
+	}
+	fds, _ := filepath.Glob(fmt.Sprintf("/proc/%d/fd/*", h.Pid()))
+	if len(fds) == 0 {
+		t.Fatal("no open files at all")
+	}
+	for _, fd := range fds {
+		if to, _ := os.Readlink(fd); to == f.Name() {
+			t.Errorf("the helper has %s open", to)
+		}
+	}
+}
+
 // What MPC waits for doesn't go through the helper at all.
 func TestHurryGoesDirect(t *testing.T) {
 	h := helper(t)

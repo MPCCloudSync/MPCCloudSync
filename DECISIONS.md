@@ -352,8 +352,9 @@ remains readable. Open questions go at the end until they're settled.
 ## Open questions
 
 - **Background work at low priority, for 1.5.** Uploads, checksums, and downloads that nobody waits for run in a second
-  program at the lowest priority for the processor and the SD card, so MPC always goes first. There's no speed limit,
-  because that would slow uploads down when the MPC has nothing else to do. The service itself remains at normal priority,
+  program at the lowest priority for the processor and the SD card, so MPC goes first. They also use the card in small
+  pieces, because a card can't stop what it has started. There's no speed limit, because that would slow uploads down when
+  the MPC has nothing else to do. The service itself remains at normal priority,
   because MPC opens files through it. The plan is in
   [plans/1.5-background-limits.md](plans/1.5-background-limits.md). 1.4.10 has none of this. (Dec 2026)
 - **Second-generation MPCs.** The 64-bit build is untested on a device.
