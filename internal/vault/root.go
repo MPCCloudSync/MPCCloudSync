@@ -227,12 +227,16 @@ func (r *Root) Wake() {
 func (r *Root) markDirty() {
 	r.dirtyIx = true
 	if r.saveTimer == nil {
-		r.saveTimer = time.AfterFunc(2*time.Second, func() { r.Save() })
+		r.saveTimer = time.AfterFunc(2*time.Second, func() { r.save(true) })
 	}
 }
 
 // Save writes the index now.
-func (r *Root) Save() error {
+func (r *Root) Save() error { return r.save(false) }
+
+// save writes the index, gently if nobody waits for it. It's written every 2 seconds while files upload, and can be several
+// megabytes. In one piece, MPC would wait that long for the card each time.
+func (r *Root) save(gently bool) error {
 	r.saveMu.Lock()
 	defer r.saveMu.Unlock()
 	r.mu.Lock()
@@ -245,7 +249,7 @@ func (r *Root) Save() error {
 	b, err := marshalIndex(r.ix)
 	r.mu.Unlock()
 	if err == nil {
-		err = saveIndexFile(filepath.Join(r.Spec.StoreDir, "index.json"), b)
+		err = saveIndexFile(filepath.Join(r.Spec.StoreDir, "index.json"), b, gently)
 	}
 	if err != nil {
 		r.mu.Lock()
@@ -1261,7 +1265,6 @@ func (r *Root) Run(ctx context.Context) {
 		t.Stop()
 	}
 }
-
 
 type job struct {
 	kind string // "delete", "mkdir", "move", "upload"
