@@ -140,6 +140,24 @@ test folder from section B, and run H3 to H6 with each cloud. The two clouds use
 
 Record the numbers in the results, not only **Passed**, so you can compare releases.
 
+## I. Playing and loading while Cloud Sync works
+
+These tests show what MPC itself notices. The `mpc-tests` file of a **Tests** run on GitHub has the program `playback`
+(`testplan/playback`). Copy it to the MPC's `/tmp`. Also put a file of 256 MB with random contents on the SD card, outside
+every synced folder, for it to read.
+
+Open a project that keeps the MPC busy, such as one with several plug-ins. Turn on **Loop**, and play it during all the
+tests. Don't use screen sharing or open Cloud Sync meanwhile. Use the same project and files to compare two versions.
+
+| Test | Steps | Command | Expected |
+| --- | --- | --- | --- |
+| I1. Nothing to do | Wait until every folder is **Up to date**. | `/tmp/playback -seconds 30 -card FILE` | These are the numbers to compare with. |
+| I2. Checksum | Copy a file of 500 MB into a synced folder. Measure from about 10 seconds after it's complete. | The same | No dropouts. The waits for the processor and the card are about the same as in I1. |
+| I3. Uploading | Measure when the folder shows **Uploading**. | The same | The same |
+| I4. Downloading in the background | Tap **Free up space now**, and then turn on **Keep all files on the MPC**. | The same | No dropouts. Downloads are written to the card, so the card may be slower than in I1. |
+| I5. Loading a project | During I1, I2, and I3, read the folder of a project of at least 200 MB. | `/tmp/playback -load FOLDER` | It takes about as long in I2 and I3 as in I1. |
+| I6. Opened while it downloads | Do I4 again with a file of at least 100 MB, and open it on the MPC when it's partly downloaded. | None | It opens as soon as it's downloaded, and the download gets faster if the MPC is busy. |
+
 ## E. Uninstall and restore
 
 Run these last. They delete Cloud Sync's sign-ins, so you have to sign in and add your folders again. Don't run them on

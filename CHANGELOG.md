@@ -2,6 +2,13 @@
 
 What changed in each version of MPC Cloud Sync, newest first. To install or update, see the [user manual](https://mpccloudsync.com/manual.html#install).
 
+## 1.5.0
+
+Cloud Sync now gives way to music.
+
+- Uploads, background downloads, and file checks now run at the lowest priority, so the MPC goes first when you play or load a project. When the MPC isn't busy, they run at full speed.
+- A file that you open on the MPC still downloads at normal priority. If it's already downloading in the background, Cloud Sync speeds it up.
+
 ## 1.4.10
 
 Large uploads now continue after a longer outage.
