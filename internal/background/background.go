@@ -35,6 +35,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"mpccloudsync.com/cloudsync/internal/cloud"
+	"mpccloudsync.com/cloudsync/internal/lowio"
 	"mpccloudsync.com/cloudsync/internal/netclient"
 )
 
@@ -42,10 +43,8 @@ import (
 const Arg = "background-work"
 
 const (
-	lowest   = 19 // processor priority ("nice"), from -20 (first) to 19 (last)
-	normal   = 0
-	ioNormal = 2<<13 | 4 // drive priority: the usual class, in the middle
-	ioIdle   = 3 << 13   // only when no other program uses the drive
+	lowest = 19 // processor priority ("nice"), from -20 (first) to 19 (last)
+	normal = 0
 
 	keepFor     = 2 * time.Minute // how long the helper is kept without work, because it uses memory
 	startWithin = 30 * time.Second
@@ -354,12 +353,12 @@ func (h *Helper) raise(n int) {
 }
 
 func (h *Helper) priorityLocked(high bool) {
-	nice, io := lowest, ioIdle
+	nice, io := lowest, lowio.Idle
 	if high {
-		nice, io = normal, ioNormal
+		nice, io = normal, lowio.Normal
 	}
 	err := unix.Setpriority(unix.PRIO_PGRP, h.pid, nice)
-	if e := setIOPriority(ioprioGroup, h.pid, io); err == nil {
+	if e := lowio.Set(lowio.Group, h.pid, io); err == nil {
 		err = e
 	}
 	if err != nil && err != unix.ESRCH {
@@ -516,18 +515,6 @@ func unixConn(f *os.File) (*net.UnixConn, error) {
 		return nil, errors.New("not a Unix socket")
 	}
 	return u, nil
-}
-
-const (
-	ioprioThread = 1 // or a process's first thread
-	ioprioGroup  = 2
-)
-
-func setIOPriority(which, who, prio int) error {
-	if _, _, e := unix.Syscall(unix.SYS_IOPRIO_SET, uintptr(which), uintptr(who), uintptr(prio)); e != 0 {
-		return e
-	}
-	return nil
 }
 
 func parseURL(s string) *url.URL {

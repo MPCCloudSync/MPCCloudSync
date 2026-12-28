@@ -17,6 +17,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"mpccloudsync.com/cloudsync/internal/gdrive"
+	"mpccloudsync.com/cloudsync/internal/lowio"
 	"mpccloudsync.com/cloudsync/internal/netclient"
 	"mpccloudsync.com/cloudsync/internal/onedrive"
 )
@@ -33,7 +34,7 @@ func Main() {
 		if err := unix.Setpriority(unix.PRIO_PROCESS, 0, lowest); err != nil {
 			fmt.Fprintln(os.Stderr, "mpccloudsync: background program: processor priority:", err)
 		}
-		if err := setIOPriority(ioprioThread, 0, ioIdle); err != nil {
+		if err := lowio.Set(lowio.Thread, 0, lowio.Idle); err != nil {
 			fmt.Fprintln(os.Stderr, "mpccloudsync: background program: drive priority:", err)
 		}
 		err := syscall.Exec("/proc/self/exe", os.Args, append(os.Environ(), ready+"=1"))
@@ -80,9 +81,9 @@ func (w worker) job(files []*os.File) {
 	if len(files) == 0 {
 		return
 	}
-	var f *os.File
+	var f *lowio.Reader
 	if len(files) > 1 {
-		f = files[1]
+		f = lowio.NewReader(files[1])
 		defer f.Close()
 	}
 	conn, err := unixConn(files[0])
@@ -112,7 +113,7 @@ func (w worker) job(files []*os.File) {
 	w.request(ctx, conn, r, f)
 }
 
-func (w worker) request(ctx context.Context, conn io.Writer, r request, f *os.File) {
+func (w worker) request(ctx context.Context, conn io.Writer, r request, f *lowio.Reader) {
 	req := (&http.Request{Method: r.Method, URL: parseURL(r.URL), Host: r.Host, Header: r.Header, Proto: "HTTP/1.1", ProtoMajor: 1, ProtoMinor: 1}).WithContext(ctx)
 	if req.Header == nil {
 		req.Header = http.Header{}
@@ -158,7 +159,7 @@ func (w worker) request(ctx context.Context, conn io.Writer, r request, f *os.Fi
 }
 
 // checksum reads f from its start, wherever the service is in it.
-func checksum(ctx context.Context, kind string, f *os.File) (string, error) {
+func checksum(ctx context.Context, kind string, f *lowio.Reader) (string, error) {
 	if f == nil {
 		return "", fmt.Errorf("no file")
 	}

@@ -24,6 +24,7 @@ import (
 
 	"mpccloudsync.com/cloudsync/internal/cloud"
 	"mpccloudsync.com/cloudsync/internal/gdrive"
+	"mpccloudsync.com/cloudsync/internal/lowio"
 	"mpccloudsync.com/cloudsync/internal/onedrive"
 )
 
@@ -68,7 +69,7 @@ func prios(t *testing.T, pid int) map[string]int {
 		}
 		f := strings.Fields(string(b[bytes.LastIndexByte(b, ')')+1:]))
 		tid, _ := strconv.Atoi(filepath.Base(task))
-		io, _, e := unix.Syscall(unix.SYS_IOPRIO_GET, ioprioThread, uintptr(tid), 0)
+		io, _, e := unix.Syscall(unix.SYS_IOPRIO_GET, lowio.Thread, uintptr(tid), 0)
 		if e != 0 {
 			continue
 		}

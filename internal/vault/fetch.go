@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"mpccloudsync.com/cloudsync/internal/cloud"
+	"mpccloudsync.com/cloudsync/internal/lowio"
 )
 
 type fetchOp struct {
@@ -98,7 +99,7 @@ func (r *Root) download(ctx context.Context, p string, e *Entry, rid string, siz
 	}
 	r.setTransfer(p, off, size, false)
 	defer r.setTransfer(p, 0, -1, false)
-	pw := &progressWriter{w: f, n: off, report: func(n int64) { r.setTransfer(p, n, size, false) }}
+	pw := &progressWriter{w: &gentleFile{f: f, hurry: cloud.HurryOf(ctx), from: off, to: off}, n: off, report: func(n int64) { r.setTransfer(p, n, size, false) }}
 	for attempt := 0; ; attempt++ {
 		before := pw.n
 		err = prov.Download(ctx, rid, pw.n, pw)
@@ -193,6 +194,30 @@ func safeName(s string) string {
 		}
 	}
 	return string(b)
+}
+
+// gentleFile writes a background download to the drive in small pieces at low priority, so MPC doesn't have to wait for it.
+// If MPC opens the file (hurry), it only writes, and Linux does the rest in its own time.
+type gentleFile struct {
+	f        *os.File
+	hurry    *cloud.Hurry
+	from, to int64 // written, but not on the drive yet
+}
+
+var flush = lowio.Flush // for the tests
+
+func (g *gentleFile) Write(b []byte) (int, error) {
+	n, err := g.f.Write(b)
+	g.to += int64(n)
+	if g.hurry.Is() {
+		g.from = g.to
+	}
+	if err != nil || g.to-g.from < lowio.WritePiece {
+		return n, err
+	}
+	err = flush(g.f, g.from, g.to-g.from)
+	g.from = g.to
+	return n, err // Sync wouldn't report it again
 }
 
 type progressWriter struct {

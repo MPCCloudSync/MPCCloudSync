@@ -98,7 +98,7 @@ jobs:
       - name: Build the test programs for an MPC
         run: |
           mkdir -p mpc-tests/packaging
-          for p in vault app background onedrive gdrive cloud qxhash tokenbox ui; do
+          for p in vault app background lowio onedrive gdrive cloud qxhash tokenbox ui; do
             mkdir -p "mpc-tests/internal/$p"
             CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go test -c -trimpath -ldflags "-s -w" -o "mpc-tests/internal/$p/test" "./internal/$p"
           done

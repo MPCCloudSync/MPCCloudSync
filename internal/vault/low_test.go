@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"mpccloudsync.com/cloudsync/internal/cloud"
+	"mpccloudsync.com/cloudsync/internal/lowio"
 )
 
 // The rig uploads in tiny parts, so a "large" file has 1,600 bytes in these tests.
@@ -96,5 +98,56 @@ func TestHurryStartsHalfway(t *testing.T) {
 	h.Start()
 	if !cloud.HurryOf(ctx).Is() {
 		t.Fatal("not started")
+	}
+}
+
+// A background download goes to the drive piece by piece. Once MPC waits for it, it doesn't wait for the drive anymore, and
+// what the drive reports isn't lost.
+func TestGentleFile(t *testing.T) {
+	was := flush
+	defer func() { flush = was }()
+	f, err := os.Create(filepath.Join(t.TempDir(), "file"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	next, calls := int64(0), 0
+	var fail error
+	flush = func(g *os.File, off, n int64) error {
+		if g != f || off != next || n < lowio.WritePiece {
+			t.Errorf("flush %d bytes from %d; want at least %d from %d", n, off, lowio.WritePiece, next)
+		}
+		calls++
+		next = off + n
+		if fail == nil {
+			return was(g, off, n)
+		}
+		return fail
+	}
+	h := cloud.NewHurry(false)
+	g := &gentleFile{f: f, hurry: h}
+	b := make([]byte, 24<<10)
+	for range 12 { // 288 KB: 72 KB four times
+		if n, err := g.Write(b); n != len(b) || err != nil {
+			t.Fatal(n, err)
+		}
+	}
+	if calls != 4 || next != 288<<10 {
+		t.Fatalf("%d flushes, up to %d", calls, next)
+	}
+	fail = io.ErrShortWrite
+	g.Write(b)
+	g.Write(b)
+	if _, err := g.Write(b); err != fail {
+		t.Fatalf("the drive's error is lost: %v", err)
+	}
+	h.Start()
+	for range 12 {
+		if _, err := g.Write(b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if calls != 5 {
+		t.Fatalf("%d flushes after MPC opened the file", calls-5)
 	}
 }
