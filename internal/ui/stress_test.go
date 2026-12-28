@@ -48,7 +48,7 @@ func TestStress(t *testing.T) {
 	var waiting []vault.WaitingChange
 	for i := 0; i < 40; i++ {
 		waiting = append(waiting, vault.WaitingChange{Path: "Projects/" + long + "/" + long + " " + strconv.Itoa(i) + ".wav", Kind: "upload", Size: 4e9,
-			Why: "Waiting for the files ahead of it.", Now: i == 0, Done: 1e9, Total: 4e9, Held: i == 1})
+			Why: "Waiting for the files ahead of it.", Now: i < 12, Done: 1e9, Total: 4e9, Held: i == 12})
 	}
 	var confs []vault.Conflict
 	for i := 0; i < 60; i++ {

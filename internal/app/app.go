@@ -128,8 +128,9 @@ type App struct {
 	extra       *vault.Extra
 }
 
-// extraUploads is how many more small files upload at once, in all folders together.
-const extraUploads = 4
+// extraUploads is how many more small files upload at once, in all folders together. With 12 at once in one folder, they
+// were 4 to 5 times as fast as with 2, and MPC didn't notice. See TESTPLAN.md, 1.5.0.
+const extraUploads = 10
 
 func New(opt Options) (*App, error) {
 	if opt.PollEvery == 0 {

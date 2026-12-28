@@ -11,38 +11,62 @@ var PushWorkers = 2
 var smallUpload int64 = 1 << 20
 
 // Extra lets folders upload more small files at once. All folders share it, so that many folders don't add up to more
-// uploads than the clouds accept.
+// uploads than the MPC and the clouds can take. Folders that need it at the same time get equal shares. Otherwise the
+// folder with the fastest cloud would get nearly all of it.
 type Extra struct {
 	mu      sync.Mutex
 	n, used int
-	freed   chan struct{} // closed when one is given back; nil when nobody waits for that
+	held    map[*Root]int // the folders that need it, and how many each one has
+	changed chan struct{} // closed when it's worth another try; nil when nobody waits for that
 }
 
-func NewExtra(n int) *Extra { return &Extra{n: n} }
+func NewExtra(n int) *Extra { return &Extra{n: n, held: map[*Root]int{}} }
 
-// take reports whether there was one left. If not, freed is closed when it's worth another try. A nil Extra has none.
-func (x *Extra) take() (ok bool, freed <-chan struct{}) {
+// take reports whether r can start one more. If not, changed is closed when it's worth another try. A nil Extra has none.
+func (x *Extra) take(r *Root) (ok bool, changed <-chan struct{}) {
 	if x == nil {
 		return false, nil
 	}
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	if x.used < x.n {
+	x.held[r] += 0 // it needs some
+	share := (x.n + len(x.held) - 1) / len(x.held)
+	if x.used < x.n && x.held[r] < share {
 		x.used++
+		x.held[r]++
 		return true, nil
 	}
-	if x.freed == nil {
-		x.freed = make(chan struct{})
+	if x.changed == nil {
+		x.changed = make(chan struct{})
 	}
-	return false, x.freed
+	return false, x.changed
 }
 
-func (x *Extra) give() {
+// give returns one.
+func (x *Extra) give(r *Root) {
 	x.mu.Lock()
+	defer x.mu.Unlock()
 	x.used--
-	if x.freed != nil {
-		close(x.freed)
-		x.freed = nil
+	x.held[r]--
+	x.wakeLocked()
+}
+
+// leave notes that r has no more small files for now, so the others can have its share. It still gives back those it has.
+func (x *Extra) leave(r *Root) {
+	if x == nil {
+		return
 	}
-	x.mu.Unlock()
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	if n, ok := x.held[r]; ok && n == 0 {
+		delete(x.held, r)
+		x.wakeLocked()
+	}
+}
+
+func (x *Extra) wakeLocked() {
+	if x.changed != nil {
+		close(x.changed)
+		x.changed = nil
+	}
 }

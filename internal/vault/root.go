@@ -1297,6 +1297,7 @@ func (r *Root) Push(ctx context.Context) error {
 	var stop error
 	var failed []string // jobs that failed this push: not tried again until the next one
 	defer func() {
+		r.env.Extra.leave(r)
 		r.mu.Lock()
 		for _, k := range failed {
 			delete(r.claimed, k)
@@ -1304,20 +1305,21 @@ func (r *Root) Push(ctx context.Context) error {
 		r.mu.Unlock()
 	}()
 	for {
-		var freed <-chan struct{} // set when other folders have all the extra uploads
+		var freed <-chan struct{} // set when other folders have the extra uploads
 		for stop == nil && !alone {
 			extra := running-extras >= PushWorkers
 			if extra {
 				var ok bool
-				if ok, freed = r.env.Extra.take(); !ok {
+				if ok, freed = r.env.Extra.take(r); !ok {
 					break
 				}
 			}
 			j, ok := r.nextJob(running > 0, extra)
 			if !ok {
 				if extra {
-					r.env.Extra.give()
+					r.env.Extra.give(r)
 				}
+				r.env.Extra.leave(r)
 				break
 			}
 			running++
@@ -1339,7 +1341,7 @@ func (r *Root) Push(ctx context.Context) error {
 		running--
 		if d.extra {
 			extras--
-			r.env.Extra.give()
+			r.env.Extra.give(r)
 		}
 		if d.j.kind == "delete" || d.j.kind == "move" {
 			alone = false

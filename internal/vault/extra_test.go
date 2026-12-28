@@ -55,6 +55,48 @@ func (s sizedProv) Upload(ctx context.Context, parentID, name string, r io.Reade
 	return it, err
 }
 
+// Folders that need extra uploads at the same time get equal shares, and one that no longer needs them leaves its share.
+func TestExtraShares(t *testing.T) {
+	x, a, b := NewExtra(4), &Root{}, &Root{}
+	want := func(r *Root, want bool, why string) <-chan struct{} {
+		t.Helper()
+		ok, changed := x.take(r)
+		if ok != want || ok != (changed == nil) {
+			t.Fatalf("%s: got one: %v", why, ok)
+		}
+		return changed
+	}
+	for range 4 {
+		want(a, true, "a alone")
+	}
+	wait := want(b, false, "all are taken")
+	x.give(a)
+	select {
+	case <-wait:
+	default:
+		t.Fatal("b isn't told that one is free")
+	}
+	want(a, false, "a has more than half")
+	want(b, true, "b has none")
+	x.give(a)
+	want(a, false, "a has half")
+	want(b, true, "b has less than half")
+	x.give(b)
+	x.give(b)
+	wait = want(a, false, "b can still use its half")
+	x.leave(b)
+	select {
+	case <-wait:
+	default:
+		t.Fatal("a isn't told that b left")
+	}
+	want(a, true, "b left")
+	want(a, true, "b left")
+	if x.used != 4 {
+		t.Fatalf("%d in use", x.used)
+	}
+}
+
 // Two folders share the extra uploads. Large files never use them, and small files don't wait for the large ones.
 func TestExtraUploads(t *testing.T) {
 	was := smallUpload
@@ -109,7 +151,7 @@ func TestExtraUploads(t *testing.T) {
 	if n.mostLarge != 2*PushWorkers || n.mostAll > 2*PushWorkers+3 {
 		t.Errorf("at once: %d large, %d in all", n.mostLarge, n.mostAll)
 	}
-	if extra.used != 0 {
+	if extra.used != 0 || len(extra.held) != 0 {
 		t.Errorf("%d extra uploads are in use afterward", extra.used)
 	}
 	for i, r := range roots {
