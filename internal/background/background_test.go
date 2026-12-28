@@ -178,6 +178,7 @@ func TestRequests(t *testing.T) {
 		case "/moved":
 			http.Redirect(w, r, "/get", 302)
 		case "/get":
+			w.Header().Set("Content-Length", strconv.Itoa(len(content)))
 			w.Write(content)
 		case "/cut":
 			w.Header().Set("Content-Length", strconv.Itoa(len(content)))

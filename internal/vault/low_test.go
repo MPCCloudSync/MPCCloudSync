@@ -12,8 +12,16 @@ import (
 	"mpccloudsync.com/cloudsync/internal/cloud"
 )
 
+// The rig uploads in tiny parts, so a "large" file has 1,600 bytes in these tests.
+func smallLowSize(t *testing.T) {
+	was := lowSize
+	lowSize = 1600
+	t.Cleanup(func() { lowSize = was })
+}
+
 // Large files get their checksum at low priority before they upload, and never while the lock is held.
 func TestLargeChecksumsAreLow(t *testing.T) {
+	smallLowSize(t)
 	bothKinds(t, func(t *testing.T, q *quietRig) {
 		q.later(0)
 		var low []string
@@ -31,7 +39,7 @@ func TestLargeChecksumsAreLow(t *testing.T) {
 			}
 			return q.r.hashOf(f)
 		}
-		big := string(bytes.Repeat([]byte("0123456789abcdef"), lowSize/16))
+		big := string(bytes.Repeat([]byte("0123456789abcdef"), 100))
 		q.add("small.wav", "abc")
 		q.add("big.wav", big)
 		q.later(quiet)
@@ -51,9 +59,10 @@ func TestLargeChecksumsAreLow(t *testing.T) {
 
 // A download that MPC waits for is checked at normal priority, and one in the background isn't.
 func TestDownloadChecksumPriority(t *testing.T) {
+	smallLowSize(t)
 	q := newQuietRig(t, KindCloudBacked)
 	q.later(0)
-	big := string(bytes.Repeat([]byte("0123456789abcdef"), lowSize/16))
+	big := string(bytes.Repeat([]byte("0123456789abcdef"), 100))
 	q.add("big.wav", big)
 	q.later(quiet)
 	low := 0

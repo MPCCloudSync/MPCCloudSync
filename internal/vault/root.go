@@ -1159,7 +1159,7 @@ func (r *Root) hashOf(f io.Reader) (string, error) {
 }
 
 // lowSize is the smallest file whose checksum is worked out in the other program. Smaller ones take less time than handing them over.
-const lowSize = 4 << 20
+var lowSize int64 = 4 << 20
 
 // hashLow is hashOf for work that nobody waits for: at low priority if the file is large. It must never run with r.mu
 // held, or MPC could have to wait for it. If MPC starts to wait for the file (cloud.WithHurry), the rest is at normal
