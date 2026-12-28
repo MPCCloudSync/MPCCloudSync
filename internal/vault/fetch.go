@@ -240,10 +240,11 @@ func (p *progressWriter) Write(b []byte) (int, error) {
 // FetchAll downloads files that nobody waits for, several at once. each is called after each one, with how many are done.
 // If it returns false, no more are started.
 func (r *Root) FetchAll(ctx context.Context, paths []string, each func(n int, p string, err error) bool) {
-	r.fetchAll(ctx, paths, func() bool { return true }, each)
+	r.fetchAll(ctx, paths, func(string) (bool, bool) { return true, true }, each)
 }
 
-func (r *Root) fetchAll(ctx context.Context, paths []string, goOn func() bool, each func(n int, p string, err error) bool) {
+// fetchAll is FetchAll that asks before each file whether it's still wanted, and whether to go on at all.
+func (r *Root) fetchAll(ctx context.Context, paths []string, ask func(p string) (wanted, goOn bool), each func(n int, p string, err error) bool) {
 	var small, large []string // in the order of paths
 	at := make(map[string]int, len(paths))
 	r.mu.Lock()
@@ -258,16 +259,25 @@ func (r *Root) fetchAll(ctx context.Context, paths []string, goOn func() bool, e
 	r.mu.Unlock()
 	n, ended := 0, false
 	next := func(onlySmall bool) (string, bool) {
-		from := &small
-		if !onlySmall && len(large) > 0 && (len(small) == 0 || at[large[0]] < at[small[0]]) {
-			from = &large
+		for !ended && ctx.Err() == nil {
+			from := &small
+			if !onlySmall && len(large) > 0 && (len(small) == 0 || at[large[0]] < at[small[0]]) {
+				from = &large
+			}
+			if len(*from) == 0 {
+				break
+			}
+			p := (*from)[0]
+			wanted, goOn := ask(p)
+			if ended = !goOn; ended {
+				break
+			}
+			*from = (*from)[1:]
+			if wanted {
+				return p, true
+			}
 		}
-		if ended || len(*from) == 0 || ctx.Err() != nil || !goOn() {
-			return "", false
-		}
-		p := (*from)[0]
-		*from = (*from)[1:]
-		return p, true
+		return "", false
 	}
 	inParallel(r, next, func(p string) error { return r.Fetch(ctx, p) }, func(p string, err error) {
 		n++
@@ -283,10 +293,13 @@ func (r *Root) prefetch(ctx context.Context) (changes bool) {
 	if r.Spec.Kind == KindBackup {
 		return false
 	}
+	wanted := func(p string, e *Entry) bool {
+		return e != nil && !e.Dir && e.RID != "" && (!e.Local || e.Stale) && r.open[e] == 0 && (r.Spec.KeepLocal || e.Pin || r.pinnedDirLocked(p))
+	}
 	r.mu.Lock()
 	var want []string
 	for p, e := range r.ix.Entries {
-		if !e.Dir && e.RID != "" && (!e.Local || e.Stale) && r.open[e] == 0 && (r.Spec.KeepLocal || e.Pin || r.pinnedDirLocked(p)) {
+		if wanted(p, e) {
 			want = append(want, p)
 		}
 	}
@@ -294,13 +307,15 @@ func (r *Root) prefetch(ctx context.Context) (changes bool) {
 	sort.Strings(want)
 	// What can't be sent now, because it just failed, doesn't hold up the downloads.
 	failed, looked := r.hasJob(), time.Now()
-	goOn := func() bool {
+	ask := func(p string) (bool, bool) {
 		if !failed && !changes && time.Since(looked) > time.Second {
 			changes, looked = r.hasJob(), time.Now()
 		}
-		return !changes
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		return wanted(p, r.ix.get(p)), !changes && !r.Spec.Paused
 	}
-	r.fetchAll(ctx, want, goOn, func(_ int, p string, err error) bool {
+	r.fetchAll(ctx, want, ask, func(_ int, p string, err error) bool {
 		if err == nil {
 			return true
 		}

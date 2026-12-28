@@ -347,6 +347,7 @@ func (q *quietRig) openAndWrite(name, text string) (closeIt func()) {
 // A file gets shorter while it's being sent, so the cloud can't have all of it. That's not a problem with the connection.
 func TestShorterWhileUploading(t *testing.T) {
 	bothKinds(t, func(t *testing.T, q *quietRig) {
+		q.prov.Uploads = &cloud.Uploads{File: filepath.Join(t.TempDir(), "uploads.json")}
 		q.later(0)
 		q.add("take.wav", "a longer take")
 		q.onSend = func() {

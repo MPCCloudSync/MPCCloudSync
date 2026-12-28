@@ -235,6 +235,7 @@ func TestAllKindsAtOnce(t *testing.T) {
 // slowDown counts the downloads under way.
 type slowDown struct {
 	cloud.Provider
+	takes     time.Duration
 	mu        sync.Mutex
 	now, most int
 }
@@ -244,7 +245,7 @@ func (s *slowDown) Download(ctx context.Context, id string, offset int64, w io.W
 	s.now++
 	s.most = max(s.most, s.now)
 	s.mu.Unlock()
-	time.Sleep(10 * time.Millisecond)
+	time.Sleep(s.takes)
 	defer func() { s.mu.Lock(); s.now--; s.mu.Unlock() }()
 	return s.Provider.Download(ctx, id, offset, w)
 }
@@ -260,7 +261,7 @@ func TestDownloadsAtOnce(t *testing.T) {
 				g.fg.Put(confRemote+"/"+p, []byte(want[p]))
 			}
 			r := adopted(t, g, KindCloudBacked, nil)
-			s := &slowDown{Provider: g.prov}
+			s := &slowDown{Provider: g.prov, takes: 10 * time.Millisecond}
 			r.env.Provider = func() (cloud.Provider, error) { return s, nil }
 			r.env.Extra = NewExtra(10)
 			if how == "all at once" {
@@ -286,6 +287,33 @@ func TestDownloadsAtOnce(t *testing.T) {
 				t.Errorf("%d downloads at once", s.most)
 			}
 			g.both(r, want)
+		})
+	}
+}
+
+// Downloads stop when they're no longer wanted, when the folder is paused, and when there are changes to send.
+func TestDownloadsStop(t *testing.T) {
+	for how, stop := range map[string]func(m onMPC){
+		"not kept on the MPC": func(m onMPC) { m.r.UpdateSpec(func(s *Spec) { s.KeepLocal = false }) },
+		"paused":              func(m onMPC) { m.r.UpdateSpec(func(s *Spec) { s.Paused = true }) },
+		"a change to send":    func(m onMPC) { m.write("New.wav", "new") },
+	} {
+		t.Run(how, func(t *testing.T) {
+			g := newRig(t)
+			for f := range 200 {
+				g.fg.Put(fmt.Sprintf("%s/Hit %03d.wav", confRemote, f), []byte("hit"))
+			}
+			r := adopted(t, g, KindCloudBacked, nil)
+			s := &slowDown{Provider: g.prov, takes: 100 * time.Millisecond}
+			r.env.Provider = func() (cloud.Provider, error) { return s, nil }
+			r.Spec.KeepLocal = true
+			time.AfterFunc(200*time.Millisecond, func() { stop(onMPC{t: t, r: r}) })
+			if changes := r.prefetch(context.Background()); changes != (how == "a change to send") {
+				t.Errorf("changes to send: %v", changes)
+			}
+			if n := len(r.CloudOnlyPaths()); n < 100 {
+				t.Errorf("it went on: only %d files are left", n)
+			}
 		})
 	}
 }
