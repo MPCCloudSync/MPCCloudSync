@@ -125,7 +125,11 @@ type App struct {
 	checkedAt   time.Time
 	pingedAt    time.Time // last check-in sent
 	updWake     chan struct{}
+	extra       *vault.Extra
 }
+
+// extraUploads is how many more small files upload at once, in all folders together.
+const extraUploads = 4
 
 func New(opt Options) (*App, error) {
 	if opt.PollEvery == 0 {
@@ -135,7 +139,8 @@ func New(opt Options) (*App, error) {
 		opt.Logf = log.Printf
 	}
 	a := &App{opt: opt, cfg: defaultConfig(), accounts: map[string]*account{}, roots: map[string]*rootRT{},
-		waiting: map[string]vault.Spec{}, failed: map[string]failedRoot{}, changed: make(chan struct{}, 1), updWake: make(chan struct{}, 1)}
+		waiting: map[string]vault.Spec{}, failed: map[string]failedRoot{}, changed: make(chan struct{}, 1), updWake: make(chan struct{}, 1),
+		extra: vault.NewExtra(extraUploads)}
 	if err := loadJSON(filepath.Join(opt.Dir, "config.json"), &a.cfg); err != nil && !os.IsNotExist(err) {
 		return nil, fmt.Errorf("config.json: %w", err)
 	}
@@ -562,6 +567,7 @@ func (a *App) env(acct string) vault.Env {
 			return ac.prov.HashFile(r)
 		},
 		HashLow: a.hashLow(acct),
+		Extra:   a.extra,
 		FreeUpDays: func() int {
 			a.mu.Lock()
 			defer a.mu.Unlock()

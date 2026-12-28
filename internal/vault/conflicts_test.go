@@ -152,7 +152,7 @@ func TestResolveOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	time.Sleep(5 * time.Millisecond)
-	j, ok := r.nextJob(false)
+	j, ok := r.nextJob(false, false)
 	if !ok || j.kind != "move" || j.path == "Song.xpj" {
 		t.Fatalf("first: %+v", j)
 	}

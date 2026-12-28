@@ -105,6 +105,8 @@ type Env struct {
 	// HashLow is HashFile at low priority, in another program (internal/background). It reads all of f and can fail. Default:
 	// none, so HashFile does all of it.
 	HashLow func(ctx context.Context, f *os.File) (string, error)
+	// Extra is what this folder shares with the others for uploading more small files at once. Default: none.
+	Extra *Extra
 	// Connected reports whether the MPC is on a network at all; without it, nothing is downloaded. Default: always.
 	Connected func() bool
 }
@@ -1282,15 +1284,16 @@ func (r *Root) Push(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	// Up to PushWorkers uploads and new folders at once (thousands of small files are mostly waiting on the cloud);
+	// Up to PushWorkers uploads and new folders at once, and more small files if the folders' shared extra uploads allow it;
 	// deletes and moves change the tree, so they run alone. A failure that stops pushing (sign-in, network, ctx)
 	// lets the jobs already running finish, then returns.
 	type done struct {
-		j   job
-		err error
+		j     job
+		extra bool
+		err   error
 	}
 	results := make(chan done)
-	running, alone := 0, false
+	running, extras, alone := 0, 0, false // running includes the extra ones
 	var stop error
 	var failed []string // jobs that failed this push: not tried again until the next one
 	defer func() {
@@ -1301,20 +1304,34 @@ func (r *Root) Push(ctx context.Context) error {
 		r.mu.Unlock()
 	}()
 	for {
-		for stop == nil && !alone && running < PushWorkers {
-			j, ok := r.nextJob(running > 0)
+		for stop == nil && !alone {
+			extra := running-extras >= PushWorkers
+			if extra && !r.env.Extra.take() {
+				break
+			}
+			j, ok := r.nextJob(running > 0, extra)
 			if !ok {
+				if extra {
+					r.env.Extra.give()
+				}
 				break
 			}
 			running++
+			if extra {
+				extras++
+			}
 			alone = j.kind == "delete" || j.kind == "move"
-			go func(j job) { results <- done{j, r.runJob(ctx, p, j)} }(j)
+			go func() { results <- done{j, extra, r.runJob(ctx, p, j)} }()
 		}
 		if running == 0 {
 			break
 		}
 		d := <-results
 		running--
+		if d.extra {
+			extras--
+			r.env.Extra.give()
+		}
 		if d.j.kind == "delete" || d.j.kind == "move" {
 			alone = false
 		}
@@ -1458,11 +1475,6 @@ func depth(p string) int {
 	return strings.Count(p, "/") + 1
 }
 
-// nextJob picks the next piece of work, in a safe order.
-// PushWorkers is how many uploads (and new folders) run at once: 2 halves the waiting on the cloud for thousands of
-// small files without competing much with MPC for the SD card.
-var PushWorkers = 2
-
 // key identifies a job while it runs, so no other worker takes the same one.
 func (j job) key() string {
 	if j.kind == "delete" {
@@ -1472,8 +1484,9 @@ func (j job) key() string {
 }
 
 // nextJob picks the next job and claims it: deletes first, then new folders, moves and uploads, shallowest first.
-// With others running (parallel), it only gives uploads and new folders.
-func (r *Root) nextJob(parallel bool) (job, bool) {
+// With others running (parallel), it only gives uploads and new folders. For an extra upload (small), a large file isn't
+// considered.
+func (r *Root) nextJob(parallel, small bool) (job, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.Spec.Paused {
@@ -1500,6 +1513,9 @@ func (r *Root) nextJob(parallel bool) (job, bool) {
 		}
 		d := depth(p)
 		if !found || prio < bp || prio == bp && (d < bd || d == bd && p < best.path) {
+			if small && kind == "upload" && !r.small(p) {
+				return
+			}
 			found, bp, bd, best = true, prio, d, job{kind: kind, path: p, e: e}
 		}
 	}

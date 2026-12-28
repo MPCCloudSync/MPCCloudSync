@@ -49,5 +49,6 @@ func Bulk() *http.Client {
 		TLSHandshakeTimeout:   20 * time.Second,
 		ResponseHeaderTimeout: 60 * time.Second,
 		IdleConnTimeout:       90 * time.Second,
+		MaxIdleConnsPerHost:   8, // Go keeps only two, so each of several small uploads would need a new connection
 	}}
 }
