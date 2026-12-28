@@ -343,3 +343,23 @@ func (q *quietRig) openAndWrite(name, text string) (closeIt func()) {
 	q.r.env.OpenForWriting = func() map[FileID]bool { return map[FileID]bool{id: true} }
 	return func() { q.r.env.OpenForWriting = nil; q.r.noteClosed(name) }
 }
+
+// A file gets shorter while it's being sent, so the cloud can't have all of it. That's not a problem with the connection.
+func TestShorterWhileUploading(t *testing.T) {
+	bothKinds(t, func(t *testing.T, q *quietRig) {
+		q.later(0)
+		q.add("take.wav", "a longer take")
+		q.onSend = func() {
+			q.onSend = nil
+			if err := os.Truncate(filepath.Join(q.dir, "take.wav"), 4); err != nil {
+				t.Error(err)
+			}
+		}
+		q.later(quiet) // no error
+		q.want("while it changed", "take.wav", 1, "")
+		q.later(quiet)
+		q.later(quiet)
+		q.want("quiet again", "take.wav", 2, "a lo")
+		q.nothingLeft()
+	})
+}

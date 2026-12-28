@@ -88,6 +88,9 @@ Add `Cloud Sync test` as a Cloud Sync Folder. Run every test with OneDrive, and 
 | B15. Deleted while it uploads | Copy a file of at least 100 MB into the folder. When it's partly uploaded, delete it on the MPC. Then save a small file with the same name. | The upload stops within about 15 seconds, and the large file isn't in the cloud. The small file uploads once. |
 | B16. Moved right after an upload | Make a folder in the test folder, and save two files in it. As soon as the status is **Up to date**, move both files to another folder, and delete the folder they were in. Do it online, and again with the MPC disconnected before you move them. Connect again. | Both files are in their new folder, on the MPC and in the cloud. The old folder is gone from both. |
 | B17. Offline while a large file uploads | Copy a new file of at least 100 MB into the folder. When it's partly uploaded, disconnect the MPC for five minutes, and then connect it again. Do it once more, but restart Cloud Sync while the MPC is disconnected. | The upload continues where it stopped, instead of starting over. The file is in the cloud once, with the same checksum. |
+| B18. Many changes at once | Copy 300 files of about 60 KB into ten new folders. When they're uploaded, move them all to another folder, rename that folder, and then delete it all. Then tap **Free up space now** on 300 other files, and turn on **Keep all files on the MPC**. | Each step finishes with up to 12 changes at once. The cloud and the MPC have the same files. No conflicts, and nothing under Problems. |
+| B19. Changes that depend on each other | Replace a name three times: delete X3, rename X2 to X3, rename X1 to X2, and save a new X1. Move two files out of a folder, delete the folder, make it again, and move one file back. Rename a folder, and make a new one with the old name. | The cloud has the same files and folders as the MPC, with the same content. No conflicts. |
+| B20. A deleted folder that's in use in the cloud | Tap **Pause**. Delete a folder on the MPC. In the cloud, add a file to that folder. Tap **Resume**. | The folder and the new file are in the cloud and on the MPC. The other files in the folder are gone. **Recent activity** says why. |
 
 ## C. Backup Folder
 
@@ -104,6 +107,9 @@ Add `Cloud Sync test` as a Backup Folder. Run every test with OneDrive, and then
 | C7. Paused while writing | Start recording a sample to the folder, or start copying a large file to it with MPC's Browser. While it's being written, tap **Cloud Sync** and **Continue**. Leave Cloud Sync open for a minute, and then go back to MPC and let it finish. | While Cloud Sync is open, the file doesn't upload. It uploads once, after it's complete. |
 | C8. Deleted while it uploads | Back up a file. Replace it with one of at least 100 MB, and delete it on the MPC when the new one is partly uploaded. Do it with **Delete from the cloud too** off, and then on. | The upload stops within about 15 seconds. With the setting off, the first version is still in the cloud. With it on, the file is gone. |
 | C9. Offline while a large file uploads | The same as B17. | The same as B17. |
+| C10. Many changes at once | The same as B18 without the downloads, with **Delete from the cloud too** on. | The same as B18. |
+| C11. Changes that depend on each other | The same as B19, with **Delete from the cloud too** on. | The same as B19. |
+| C12. A deleted folder that's in use in the cloud | The same as B20, with **Delete from the cloud too** on. | The folder and the new file remain in the cloud. The MPC doesn't get them back. |
 
 ## D. A folder in the cloud and files that can't sync
 
@@ -158,6 +164,7 @@ tests. Don't use screen sharing or open Cloud Sync meanwhile. Use the same proje
 | I5. Loading a project | During I1, I2, and I3, read the folder of a project of at least 200 MB. | `/tmp/playback -load FOLDER` | It takes at most 15% longer in I2 and I3 than in I1. |
 | I6. Opened while it downloads | Do I4 again with a file of at least 100 MB, and open it on the MPC when it's partly downloaded. | None | It opens as soon as it's downloaded, and the download gets faster if the MPC is busy. |
 | I7. Many small files | Copy 300 files of about 60 KB into a folder for each cloud, at the same time. Measure about 6 seconds later, and then read the project's folder as in I5. | The commands of I1 and I5 | No dropouts. Both folders make progress. The slowest 1% of the waits for the card is under 25 ms. Reading the project's folder takes at most 15% longer than in I1. |
+| I8. Many deletes | Delete the 300 files of I7 for each cloud, at the same time. Measure right away, and then read the project's folder as in I5. | The commands of I1 and I5 | The same as I7 |
 
 ## E. Uninstall and restore
 

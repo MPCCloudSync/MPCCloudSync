@@ -1864,6 +1864,14 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 		r.Wake()
 		return nil
 	case err != nil:
+		if now, serr := f.Stat(); serr == nil && ctx.Err() == nil && !errors.Is(err, cloud.ErrAuth) {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			if r.looks[e].n != change || now.Size() != fi.Size() {
+				r.sawLocked(e, now)
+				return nil // it changed, so what was sent didn't fit: it's uploaded again when it's quiet
+			}
+		}
 		return err
 	}
 	same, bad := r.confirm(ctx, p, &it, f, hash)
