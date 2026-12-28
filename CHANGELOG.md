@@ -8,6 +8,8 @@ Cloud Sync now gives way to music.
 
 - Uploads, background downloads, and file checks now run at the lowest priority, so the MPC goes first when you play or load a project. They have no speed limit.
 - A file that you open on the MPC still downloads at normal priority. If it's already downloading in the background, Cloud Sync speeds it up.
+- Many small files now upload 4 to 5 times as fast, because up to 12 in a folder upload at once instead of 2.
+- While files upload, Cloud Sync no longer holds up the SD card when it saves its list of your files.
 
 ## 1.4.10
 

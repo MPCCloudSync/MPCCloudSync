@@ -157,6 +157,7 @@ tests. Don't use screen sharing or open Cloud Sync meanwhile. Use the same proje
 | I4. Downloading in the background | Tap **Free up space now**, and then turn on **Keep all files on the MPC**. | The same | No dropouts. The usual wait for the card is no more than 5 ms longer than in I1. |
 | I5. Loading a project | During I1, I2, and I3, read the folder of a project of at least 200 MB. | `/tmp/playback -load FOLDER` | It takes at most 15% longer in I2 and I3 than in I1. |
 | I6. Opened while it downloads | Do I4 again with a file of at least 100 MB, and open it on the MPC when it's partly downloaded. | None | It opens as soon as it's downloaded, and the download gets faster if the MPC is busy. |
+| I7. Many small files | Copy 300 files of about 60 KB into a folder for each cloud, at the same time. Measure about 6 seconds later, and then read the project's folder as in I5. | The commands of I1 and I5 | No dropouts. Both folders make progress. The slowest 1% of the waits for the card is under 25 ms. Reading the project's folder takes at most 15% longer than in I1. |
 
 ## E. Uninstall and restore
 
@@ -245,7 +246,7 @@ A project with six plug-in tracks played in a loop during all the measurements. 
 | B10. Free up and download | Passed | Passed |
 | B15. Deleted while it uploads | Passed. It stopped after 7 seconds. | Passed |
 | B17. Offline while a large file uploads | Passed, for 100 seconds only | Passed, in the same way |
-| 60 small files at once, a delete, and a move | Passed | Passed |
+| 60 small files, a delete, and a move | Passed | Passed |
 | I1 to I6 | Passed | Passed, with both folders at once |
 | H1. Nothing to do | 0.1%, 36 MB, with both accounts and both programs | The same measurement |
 
@@ -255,6 +256,33 @@ checksums matched.
 The measurements found that the low-priority program also had the synced folders' connections to Linux open. If the service
 had crashed during a transfer, a folder could have stopped responding until the transfer ended. The draft was built again
 with a fix, and only the automated tests and a short upload and download ran on that one.
+
+**More small files at once.** Later that day, the draft was built again. Up to 12 small files in a folder now upload at
+once instead of 2, and Cloud Sync's list of files is saved in small pieces. All automated tests passed on GitHub, and 118
+of them on the MPC. The same project played in a loop.
+
+| Files of 60 KB, one cloud at a time | OneDrive | Google Drive |
+| --- | --- | --- |
+| 60 files, 2 at once | 30 s | 42 to 45 s |
+| 60 files, 4 at once | 15 to 17 s | 22 to 23 s |
+| 60 files, 6 at once | 10 to 14 s | 14 to 19 s |
+| 60 files, 8 at once | 9 s | 12 to 16 s |
+| 60 files, 12 at once | 7 s | 9 s |
+| 300 files, 6 at once | 47 s | 68 s |
+| 300 files, 12 at once | 22 s | 52 s |
+
+| I7, with 300 files for each cloud | Nothing to do | 4 at once in all | 14 at once | 14 at once, list in small pieces |
+| --- | --- | --- | --- | --- |
+| Dropouts | 0 | 0 | 0 | 0 |
+| Waiting for the card, slowest 1% | 7.4 ms | 68 ms | 51 ms | 17 ms |
+| Waiting for the processor, slowest 1% | 1.3 ms | 1.8 ms | 2.4 ms | 2.4 ms |
+| Loading a project | 18.3 s | 20.5 s | 19.8 s | 20.4 and 20.9 s |
+| Cloud Sync's processor use | 0.2% | 17% | 47% | 47% |
+
+- Memory was 31 to 38 MB with every limit.
+- 2,582 files arrived in each cloud, and none was listed under Problems.
+- Loading takes about 12% longer during small uploads, with the old limit too.
+- Quick saves, a delete, a move, and a file deleted while it uploads passed again in both clouds.
 
 Not run on this draft: the other tests in sections A to E and H.
 

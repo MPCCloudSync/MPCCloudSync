@@ -355,6 +355,7 @@ remains readable. Open questions go at the end until they're settled.
   program at the lowest priority for the processor and the SD card, so MPC goes first. They also use the card in small
   pieces, because a card can't stop what it has started. There's no speed limit, because that would slow uploads down when
   the MPC has nothing else to do. The service itself remains at normal priority,
-  because MPC opens files through it. The plan is in
+  because MPC opens files through it. Up to 12 small files in a folder upload at once instead of 2. All folders share
+  the extra uploads equally, so many folders don't add up to more than the MPC and the clouds can take. The plan is in
   [plans/1.5-background-limits.md](plans/1.5-background-limits.md). 1.4.10 has none of this. (Dec 2026)
 - **Second-generation MPCs.** The 64-bit build is untested on a device.
