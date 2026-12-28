@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -77,7 +78,35 @@ func TestFlush(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if err := Sync(f, nil); err != nil {
+		t.Fatal(err)
+	}
 	if p := prio(); p != before || p>>13 == 3 {
 		t.Errorf("priority is %x, and was %x", p, before)
+	}
+}
+
+// Files are finished one after the other, but one that MPC waits for doesn't wait for its turn.
+func TestSyncInTurn(t *testing.T) {
+	f := file(t, []byte("x"))
+	defer f.Close()
+	turn <- struct{}{} // another one is at it
+	hurry, done := make(chan struct{}), make(chan error, 1)
+	go func() { done <- Sync(f, hurry) }()
+	select {
+	case <-done:
+		t.Fatal("it didn't wait")
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(hurry)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if err := Sync(f, hurry); err != nil { // from the start
+		t.Fatal(err)
+	}
+	<-turn
+	if err := Sync(f, nil); err != nil || len(turn) != 0 {
+		t.Fatal(err, len(turn))
 	}
 }

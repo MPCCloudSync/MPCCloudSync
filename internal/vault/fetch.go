@@ -115,7 +115,7 @@ func (r *Root) download(ctx context.Context, p string, e *Entry, rid string, siz
 		}
 	}
 	if err == nil {
-		err = f.Sync() // on the drive, not only in memory: the MPC can be turned off at any time
+		err = lowio.Sync(f, cloud.HurryOf(ctx).C()) // on the drive, not only in memory: the MPC can be turned off at any time
 	}
 	if cerr := f.Close(); err == nil {
 		err = cerr

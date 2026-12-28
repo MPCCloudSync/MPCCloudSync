@@ -390,7 +390,12 @@ func writeSynced(file string, b []byte, mode os.FileMode, gently bool) error {
 		f.Close()
 		return err
 	}
-	if err := f.Sync(); err != nil {
+	if gently {
+		err = lowio.Sync(f, nil)
+	} else {
+		err = f.Sync()
+	}
+	if err != nil {
 		f.Close()
 		return err
 	}

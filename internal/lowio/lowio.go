@@ -69,15 +69,44 @@ var _ io.ReaderAt = (*Reader)(nil)
 // Flush writes a part of f to the drive now, at the lowest priority, and waits for it. Without it, Linux collects what's
 // written, and writes it later in large pieces at a priority of its own.
 func Flush(f *os.File, off, n int64) error {
-	// only this thread, and only until the end of this function
+	var err error
+	idle(func() {
+		err = unix.SyncFileRange(int(f.Fd()), off, n, unix.SYNC_FILE_RANGE_WAIT_BEFORE|unix.SYNC_FILE_RANGE_WRITE|unix.SYNC_FILE_RANGE_WAIT_AFTER)
+	})
+	if err == unix.EINVAL || err == unix.ENOSYS || err == unix.ESPIPE {
+		return nil // this drive can't do it, so Linux writes it later
+	}
+	return err
+}
+
+// idle runs do at the lowest priority for the drive: only this thread, and only until do ends.
+func idle(do func()) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	if Set(Thread, 0, Idle) == nil {
 		defer Set(Thread, 0, 0) // 0: none of its own, as before
 	}
-	err := unix.SyncFileRange(int(f.Fd()), off, n, unix.SYNC_FILE_RANGE_WAIT_BEFORE|unix.SYNC_FILE_RANGE_WRITE|unix.SYNC_FILE_RANGE_WAIT_AFTER)
-	if err == unix.EINVAL || err == unix.ENOSYS || err == unix.ESPIPE {
-		return nil // this drive can't do it, so Linux writes it later
+	do()
+}
+
+var turn = make(chan struct{}, 1)
+
+// Sync is f.Sync for work that nobody waits for: at the lowest priority, and one file after the other. On an SD card, it
+// writes everything that waits for the card, not only this file, so with 12 small downloads at once, loading a project took
+// twice as long. Once hurry is closed, it no longer waits for its turn, and the priority is the usual one.
+func Sync(f *os.File, hurry <-chan struct{}) error {
+	select {
+	case <-hurry:
+		return f.Sync()
+	default:
 	}
+	select {
+	case <-hurry:
+		return f.Sync()
+	case turn <- struct{}{}:
+	}
+	defer func() { <-turn }()
+	var err error
+	idle(func() { err = f.Sync() })
 	return err
 }
