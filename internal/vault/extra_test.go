@@ -82,7 +82,8 @@ func TestExtraUploads(t *testing.T) {
 	}
 	var wg sync.WaitGroup
 	for _, r := range roots {
-		wg.Go(func() { g.sync(r) })
+		wg.Add(1)
+		go func() { defer wg.Done(); g.sync(r) }()
 	}
 	for end := time.Now().Add(20 * time.Second); ; time.Sleep(10 * time.Millisecond) {
 		n.mu.Lock()
