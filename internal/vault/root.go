@@ -148,11 +148,11 @@ type Root struct {
 	wake                  chan struct{}
 	saveTimer             *time.Timer
 	conflictN             int
-	unclaimed             []string             // files on the MPC to look at again (claim): they couldn't be renamed just now
-	matched               int                  // files found already in the cloud with the same content since the last summary
-	matchedBytes          int64                // and their size
-	deleted               map[string]time.Time // what Cloud Sync deleted in the cloud lately, by remote id (goneLocked)
-	moved                 map[string]sentMove  // and what it moved there (goneLocked)
+	unclaimed             []string              // files on the MPC to look at again (claim): they couldn't be renamed just now
+	matched               int                   // files found already in the cloud with the same content since the last summary
+	matchedBytes          int64                 // and their size
+	deleted               map[string]time.Time  // what Cloud Sync deleted in the cloud lately, by remote id (goneLocked)
+	moved                 map[string][]sentMove // and what it moved there (goneLocked)
 }
 
 func (r *Root) now() time.Time {
@@ -1024,7 +1024,7 @@ func (r *Root) knownElsewhereLocked(p string, e *Entry, it cloud.Item, parentRID
 		return false
 	}
 	if r.Spec.Kind == KindBackup {
-		r.forgetRemoteLocked(old) // the MPC's copy goes up again under its own name
+		r.uploadAgainLocked(old, it.ID) // under its own name
 		return false
 	}
 	if same && !r.ix.get(old).Moved {
@@ -1479,8 +1479,10 @@ func (r *Root) buriedLocked(rid string) bool {
 // goneLocked: a list that was asked for before Cloud Sync deleted the item (or right after, when the cloud may still
 // list it) has it as it was. It's gone, so it isn't new in the cloud.
 func (r *Root) goneLocked(it cloud.Item, asked time.Time) bool {
-	if m, ok := r.moved[it.ID]; ok && !it.Deleted && it.ParentID == m.in && it.Name == m.name && asked.Before(m.at.Add(10*time.Second)) {
-		return true // where it was before Cloud Sync moved it
+	for _, m := range r.moved[it.ID] {
+		if !it.Deleted && it.ParentID == m.in && it.Name == m.name && asked.Before(m.at.Add(10*time.Second)) {
+			return true // where it was before Cloud Sync moved it
+		}
 	}
 	t, ok := r.deleted[it.ID]
 	return ok && !it.Deleted && asked.Before(t.Add(10*time.Second))
@@ -1587,14 +1589,14 @@ func (r *Root) runJob(ctx context.Context, p cloud.Provider, j job) error {
 				r.conflictMoveLocked(j.path, j.e)
 			}
 			r.markDirty()
-		} else if made {
+		} else if made || it.Folder && !r.knownLocked(it.ID) && !r.buriedLocked(it.ID) { // it can be there because an answer was lost
 			r.madeLocked(j, it.ID, it.ETag)
 			r.markDirty()
 		}
 		r.mu.Unlock()
 		return nil
 	case "move":
-		if p.BadName(baseOf(j.path)) { // in the cloud, it keeps the name it has
+		if j.as == "" && p.BadName(j.name()) { // in the cloud, it keeps the name it has
 			r.badName(p, j, "Not renamed in the cloud because ")
 			return nil
 		}
@@ -1607,13 +1609,13 @@ func (r *Root) runJob(ctx context.Context, p cloud.Provider, j job) error {
 		parentRID, rid := j.in, j.e.RID
 		from, was := j.e.From, j.e.Was
 		r.mu.Unlock()
-		it, err := p.Move(ctx, rid, parentRID, baseOf(j.path), "")
-		if errors.Is(err, cloud.ErrConflict) {
+		it, err := p.Move(ctx, rid, parentRID, j.name(), "")
+		if errors.Is(err, cloud.ErrConflict) && j.as == "" {
 			r.mu.Lock()
 			if r.ix.get(j.path) != j.e {
 				// moved again meanwhile
 			} else if r.Spec.Kind == KindBackup {
-				r.placeTakenLocked(j.path, j.e, parentRID)
+				r.uploadAgainLocked(j.path, "") // the MPC's own folder is never changed, so the cloud's is
 			} else {
 				q := r.conflictName(j.path)
 				r.renameLocalLocked(j.path, q)
@@ -1636,22 +1638,22 @@ func (r *Root) runJob(ctx context.Context, p cloud.Provider, j job) error {
 			return err
 		}
 		r.mu.Lock()
-		if from != parentRID || was != baseOf(j.path) {
+		if from != parentRID || was != j.name() {
 			r.noteMovedLocked(rid, from, was)
 		}
-		if r.ix.get(j.path) == j.e {
+		if r.ix.get(j.path) == j.e && j.as == "" {
 			j.e.Moved = false
 			if r.Spec.Kind != KindBackup || sameContent(j.e, it) { // else someone changed it: it isn't replaced (upload)
 				j.e.ETag = it.ETag
 			}
 			r.markDirty()
 		} else if j.e.Moved && j.e.RID == rid {
-			j.e.From, j.e.Was = parentRID, baseOf(j.path) // moved again on the MPC meanwhile: this is where it is in the cloud now
+			j.e.From, j.e.Was = parentRID, j.name() // where it is in the cloud now: aside, or it was moved again on the MPC meanwhile
 			r.markDirty()
 		}
 		for i, t := range r.ix.Tomb {
 			if t.RID == rid { // and so if it was deleted meanwhile
-				r.ix.Tomb[i].Parent, r.ix.Tomb[i].Name = parentRID, baseOf(j.path)
+				r.ix.Tomb[i].Parent, r.ix.Tomb[i].Name = parentRID, j.name()
 				r.markDirty()
 			}
 		}

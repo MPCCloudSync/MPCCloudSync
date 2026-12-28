@@ -370,7 +370,7 @@ func TestBackupMoves(t *testing.T) {
 			if n := up.n.Load(); n != 0 {
 				t.Errorf("%d uploads", n)
 			}
-			// two files that change places, which can't both be renamed
+			// two files that change places
 			m.rename("B.wav", "x")
 			m.rename("Tom.wav", "B.wav")
 			m.rename("x", "Tom.wav")
@@ -380,6 +380,9 @@ func TestBackupMoves(t *testing.T) {
 			}
 			g.both(r, map[string]string{"B.wav": "tom", "Tom.wav": "b", "Drums/": "", "Drums/Sub/": "", "Drums/Hat.wav": "hat", "Drums/A.wav": "a"})
 			noConflicts(t, r)
+			if n := up.n.Load(); n != 0 {
+				t.Errorf("%d uploads", n)
+			}
 		})
 	}
 }
@@ -458,6 +461,37 @@ func TestNamesInOrder(t *testing.T) {
 		g.both(m.r, map[string]string{"A.wav": "new a", "B.wav": "a", "C.wav": "b", "Kit/": "", "Kit/Hat.wav": "new hat",
 			"Drums/": "", "Drums/Snare.wav": "snare"})
 		noConflicts(t, m.r)
+	})
+}
+
+// Changes that wait for each other. Nothing gets a conflict name, and nothing is uploaded again.
+func TestChangesInACircle(t *testing.T) {
+	files := map[string]string{"A.wav": "a", "B.wav": "b", "C.wav": "c", "Kit/Hat.wav": "hat", "Kit/Sub/Tom.wav": "tom", "Loops/1.wav": "1"}
+	ordered(t, files, func(t *testing.T, g *rig, m onMPC) {
+		up := &uploadCount{Provider: g.prov}
+		m.r.env.Provider = func() (cloud.Provider, error) { return up, nil }
+		// a folder goes into a new one that has its old name
+		m.rename("Kit", "Old kit")
+		m.mkdir("Kit")
+		m.rename("Old kit", "Kit/Old kit")
+		// three files change places
+		m.rename("A.wav", "x")
+		m.rename("B.wav", "A.wav")
+		m.rename("C.wav", "B.wav")
+		m.rename("x", "C.wav")
+		// and a folder with one that was in the other
+		m.rename("Loops", "y")
+		m.rename("Kit/Old kit/Sub", "Loops")
+		m.rename("y", "Loops/Sub")
+		for range 2 {
+			g.sync(m.r)
+		}
+		g.both(m.r, map[string]string{"A.wav": "b", "B.wav": "c", "C.wav": "a", "Kit/": "", "Kit/Old kit/": "", "Kit/Old kit/Hat.wav": "hat",
+			"Loops/": "", "Loops/Tom.wav": "tom", "Loops/Sub/": "", "Loops/Sub/1.wav": "1"})
+		noConflicts(t, m.r)
+		if n := up.n.Load(); n != 0 {
+			t.Errorf("%d uploads", n)
+		}
 	})
 }
 

@@ -292,42 +292,13 @@ func (r *Root) movedOnDrive(p, q string, dir bool) bool {
 	return true
 }
 
-// placeTakenLocked: the cloud refused to move e to p in a Backup Folder, because something there has the name. The MPC's own
-// folder is never changed, so the cloud's is.
-func (r *Root) placeTakenLocked(p string, e *Entry, in string) {
-	want := placeOf(in, baseOf(p))
-	for q, o := range r.ix.Entries {
-		if o == e || o.RID == "" || placeOf(r.cloudPlaceLocked(q, o)) != want {
-			continue
-		}
-		if o.Dir || e.Dir {
-			break
-		}
-		// Two files that changed places: each one replaces what's in its new place.
-		oin, oname := r.cloudPlaceLocked(q, o)
-		ein, ename := e.From, e.Was
-		erid, orid := e.RID, o.RID
-		r.ix.setRID(p, "")
-		r.ix.setRID(q, "")
-		r.ix.setRID(p, orid)
-		r.ix.setRID(q, erid)
-		e.ETag, o.ETag = o.ETag, e.ETag
-		e.Hash, o.Hash = o.Hash, e.Hash
-		at := func(x string, f *Entry, in, name string) {
-			f.From, f.Was, f.As, f.Dirty = in, name, "", true
-			d := r.ix.get(parentOf(x))
-			f.Moved = d == nil || d.RID != in || baseOf(x) != name
-		}
-		at(p, e, oin, oname)
-		at(q, o, ein, ename)
-		r.markDirty()
-		return
-	}
-	// Something else has the name. It's uploaded again, which finds out what that is.
+// uploadAgainLocked: what's at p in a Backup Folder is uploaded again, because its copy in the cloud can't get its name, or
+// has become something else (keep). With Delete from the cloud too, the earlier copies are deleted, all but keep.
+func (r *Root) uploadAgainLocked(p, keep string) {
 	if r.Spec.MirrorDeletes {
 		var in []string
-		for k := range r.ix.Entries {
-			if k == p || strings.HasPrefix(k, p+"/") {
+		for k, e := range r.ix.Entries {
+			if (k == p || strings.HasPrefix(k, p+"/")) && e.RID != keep {
 				in = append(in, k)
 			}
 		}

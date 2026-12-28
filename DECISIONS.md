@@ -189,6 +189,10 @@ remains readable. Open questions go at the end until they're settled.
   folders share. A change waits only for those that matter to it, such as the delete that frees its name. Those rules
   are all in `internal/vault/order.go`. Before, a delete or a move waited for everything else and ran alone.
   `TestRandomChanges` makes random changes while others are being sent, for both folder types. (Dec 2026)
+- **Changes that wait for each other are sorted out with a temporary name in the cloud.** A folder is renamed, a new one
+  gets its old name, and the old one is moved into it. Or two files change places. Neither can go first, so the cloud's
+  copy of one is called `name (moving date time)` for a moment. A conflict name, or uploading everything again, would be a
+  poor answer to a rename. (Dec 2026)
 - **A rename in a Backup Folder is a rename in the cloud.** Linux reports a move as two events that belong together, so the
   watcher tells the index (`movedOnDrive`), and the move is sent as in a Cloud Sync Folder. Nothing is uploaded again, no
   matter how large the folder is. This doesn't depend on **Delete from the cloud too**, because a rename deletes nothing.

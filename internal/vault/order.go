@@ -21,6 +21,9 @@ import (
 //   - A folder is moved when nothing is being sent into it, and what's in it waits for that. So a folder that's moved into
 //     one that was in it goes second.
 //   - There's never more than one change under way for one file or folder.
+//   - Changes can wait for each other: a folder is renamed, a new one gets its old name, and the old one is moved into the
+//     new one. Or two files change places. Then one of them gets a name in the cloud that nothing else has, for a moment
+//     (asideLocked).
 //
 // Of those that can go, deletes are first, then new folders, moves, and uploads, and the shallowest first.
 
@@ -31,6 +34,15 @@ type job struct {
 	e    *Entry
 	tomb Tombstone
 	in   string // all but deletes: the remote id of the folder it goes into
+	as   string // a move: the name it has for a moment, because something else waits for the one it has
+}
+
+// name is what the item is called in the cloud afterward.
+func (j job) name() string {
+	if j.as != "" {
+		return j.as
+	}
+	return baseOf(j.path)
 }
 
 // key identifies a job while it runs, so no other worker takes the same one.
@@ -222,7 +234,7 @@ func (r *Root) takenLocked() map[place]*Entry {
 	}
 	for _, j := range r.running {
 		if j.kind != "delete" {
-			take(placeOf(j.in, baseOf(j.path)), j.e)
+			take(placeOf(j.in, j.name()), j.e)
 		}
 	}
 	return taken
@@ -230,6 +242,7 @@ func (r *Root) takenLocked() map[place]*Entry {
 
 func (r *Root) pickChangeLocked(small bool) (job, bool) {
 	var best, stuck job // stuck: a change that waits only for its name
+	var has *Entry      // what has that name in the cloud, if it's one thing, and it's to be moved
 	var bp, bd, sp int
 	better := func(b job, prio int, p string) bool {
 		d := depth(p)
@@ -274,7 +287,7 @@ func (r *Root) pickChangeLocked(small bool) (job, bool) {
 			}
 			if o, ok := taken[placeOf(j.in, baseOf(p))]; ok && o != e {
 				if stuck.e == nil || prio < sp || prio == sp && p < stuck.path {
-					stuck, sp = j, prio
+					stuck, sp, has = j, prio, o
 				}
 				continue
 			}
@@ -282,11 +295,26 @@ func (r *Root) pickChangeLocked(small bool) (job, bool) {
 		best, bp, bd = j, prio, depth(p)
 	}
 	if best.e == nil && stuck.e != nil && len(r.claimed) == 0 && !small {
-		// Nothing runs, and nothing failed, so these wait for each other. For example, two files swapped names. One goes
-		// anyway, and the cloud refuses the name, so it gets a conflict name.
-		return stuck, true
+		// nothing runs, and nothing failed, so these wait for each other
+		if j, ok := r.asideLocked(has); ok {
+			return j, true
+		}
+		return stuck, true // the cloud refuses the name, and the answer to that sorts it out
 	}
 	return best, best.e != nil
+}
+
+// asideLocked gives e another name in the cloud, in the folder it's in there, so that something else can have the one it has.
+// Its move to where it belongs is still to come.
+func (r *Root) asideLocked(e *Entry) (job, bool) {
+	if e == nil {
+		return job{}, false
+	}
+	p, ok := r.ix.pathOfRID(e.RID)
+	if !ok {
+		return job{}, false
+	}
+	return job{kind: "move", path: p, e: e, in: e.From, as: baseOf(r.altName(p, "moving", r.now()))}, true
 }
 
 // movingAboveLocked: a folder that p is in has to be moved in the cloud first.
@@ -447,14 +475,14 @@ type sentMove struct {
 func (r *Root) noteMovedLocked(rid, in, name string) {
 	now := time.Now()
 	if r.moved == nil {
-		r.moved = map[string]sentMove{}
+		r.moved = map[string][]sentMove{}
 	}
-	for k, m := range r.moved {
-		if now.Sub(m.at) > time.Hour {
+	for k, all := range r.moved {
+		if now.Sub(all[len(all)-1].at) > time.Hour {
 			delete(r.moved, k)
 		}
 	}
-	r.moved[rid] = sentMove{in, name, now}
+	r.moved[rid] = append(r.moved[rid], sentMove{in, name, now})
 }
 
 // noteDeletedLocked: Cloud Sync deleted the item in the cloud just now.
