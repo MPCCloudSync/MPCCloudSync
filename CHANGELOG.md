@@ -9,7 +9,12 @@ Cloud Sync now gives way to music.
 - Uploads, background downloads, and file checks now run at the lowest priority, so the MPC goes first when you play or load a project. They have no speed limit.
 - A file that you open on the MPC still downloads at normal priority. If it's already downloading in the background, Cloud Sync speeds it up.
 - Many small files now upload 4 to 5 times as fast, because up to 12 in a folder upload at once instead of 2.
+- Deletes, moves, new folders, and background downloads now also run up to 12 at once. Before, they ran one at a time or two at a time.
+- Cloud Sync Folders and Backup Folders now send changes in the same way.
 - While files upload, Cloud Sync no longer holds up the SD card when it saves its list of your files.
+- Fixed: If you deleted a folder on the MPC while someone changed or added a file in it in the cloud, that file could be deleted with the folder. The folder and the file are now kept.
+- Fixed: In a Backup Folder with **Delete from the cloud too** on, a file that someone changed in the cloud was deleted when you deleted it on the MPC. It now remains in the cloud.
+- Fixed: In a Backup Folder with **Delete from the cloud too** on, the old copy of a file could remain in the cloud if you renamed the file just as a change to it was about to upload.
 
 ## 1.4.10
 

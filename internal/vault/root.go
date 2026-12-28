@@ -1671,15 +1671,8 @@ func (r *Root) setTransfer(p string, done, total int64, up bool) {
 func (r *Root) has(rel string, e *Entry) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.ix.get(rel) == e {
-		return true
-	}
-	for _, v := range r.ix.Entries {
-		if v == e {
-			return true
-		}
-	}
-	return false
+	_, ok := r.pathLocked(rel, e)
+	return ok
 }
 
 func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entry) error {
@@ -1876,43 +1869,20 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	same, bad := r.confirm(ctx, p, &it, f, hash)
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	cur := r.ix.get(rel)
-	if cur == nil || cur != e {
-		// renamed or deleted while uploading: look for it by entry
-		for k, v := range r.ix.Entries {
-			if v == e {
-				rel, cur = k, v
-				break
-			}
-		}
-		if cur == nil {
-			if r.Spec.Kind == KindBackup && !r.Spec.MirrorDeletes {
-				return nil // deleted meanwhile; a backup keeps what's in the cloud
-			}
-			if q, ok := r.ix.pathOfRID(it.ID); ok {
-				// a file saved over it has its place in the cloud now (Rename), so that one replaces what was just uploaded
-				o := r.ix.get(q)
-				o.ETag, o.Hash = it.ETag, it.Hash
-			} else {
-				// deleted meanwhile: what was uploaded has to go. An earlier note of that has the version before it.
-				r.dropTombLocked(it.ID)
-				r.ix.Tomb = append(r.ix.Tomb, Tombstone{RID: it.ID, ETag: it.ETag, Hash: it.Hash, Path: rel, Parent: parentRID, Name: name})
-			}
-			r.markDirty()
-			return nil
-		}
-		if parentOf(rel) != "" || baseOf(rel) != name {
-			if !cur.Moved {
-				cur.From, cur.Was = parentRID, name
-			}
-			cur.Moved = true
-		}
+	at, ok := r.pathLocked(rel, e)
+	if !ok || e.RID != rid && (e.RID != "" || r.knownLocked(it.ID)) {
+		r.surplusLocked(rel, parentRID, name, it)
+		return nil
+	}
+	rel = at
+	if d := r.ix.get(parentOf(rel)); (d == nil || d.RID != parentRID || baseOf(rel) != name) && !e.Moved {
+		e.Moved, e.From, e.Was = true, parentRID, name // renamed while uploading
 	}
 	r.ix.setRID(rel, it.ID)
-	cur.ETag, cur.Hash, cur.MTime = it.ETag, it.Hash, it.ModTime
-	r.sentLocked(rel, cur, fi, change, same, bad)
-	if !cur.Dirty {
-		cur.Size = fi.Size()
+	e.ETag, e.Hash, e.MTime = it.ETag, it.Hash, it.ModTime
+	r.sentLocked(rel, e, fi, change, same, bad)
+	if !e.Dirty {
+		e.Size = fi.Size()
 	}
 	r.markDirty()
 	if bad != nil {
@@ -1920,6 +1890,38 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	}
 	r.emit("upload", rel, "Uploaded", fi.Size())
 	return nil
+}
+
+// pathLocked is where e, which was at p, is now.
+func (r *Root) pathLocked(p string, e *Entry) (string, bool) {
+	if r.ix.get(p) == e {
+		return p, true
+	}
+	for q, v := range r.ix.Entries {
+		if v == e {
+			return q, true
+		}
+	}
+	return "", false
+}
+
+func (r *Root) knownLocked(rid string) bool {
+	_, ok := r.ix.pathOfRID(rid)
+	return ok
+}
+
+// surplusLocked: the file that was at p was deleted while it uploaded, or it stands for another one in the cloud by now,
+// because it was saved over that one. So what was just uploaded, it, isn't needed there.
+func (r *Root) surplusLocked(p, parentRID, name string, it cloud.Item) {
+	if q, ok := r.ix.pathOfRID(it.ID); ok {
+		// a file saved over it has its place in the cloud now (Rename), so that one replaces what was just uploaded
+		o := r.ix.get(q)
+		o.ETag, o.Hash = it.ETag, it.Hash
+	} else if r.Spec.Kind != KindBackup || r.Spec.MirrorDeletes { // else a backup keeps what's in the cloud
+		r.dropTombLocked(it.ID) // that one has the version before it
+		r.ix.Tomb = append(r.ix.Tomb, Tombstone{RID: it.ID, ETag: it.ETag, Hash: it.Hash, Path: p, Parent: parentRID, Name: name})
+	}
+	r.markDirty()
 }
 
 // beside uploads the MPC's version of a Backup Folder's file next to the cloud's, which someone changed or which was
@@ -1961,7 +1963,8 @@ func (r *Root) beside(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.ix.get(rel) != e {
-		return nil // deleted meanwhile; a backup keeps what's in the cloud
+		r.surplusLocked(rel, parentRID, it.Name, it) // deleted meanwhile
+		return nil
 	}
 	r.ix.setRID(rel, it.ID)
 	e.As, e.ETag, e.Hash = it.Name, it.ETag, it.Hash

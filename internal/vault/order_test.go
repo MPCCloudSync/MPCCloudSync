@@ -364,6 +364,42 @@ func TestDeletedFolderIsUsedInTheCloud(t *testing.T) {
 	}
 }
 
+// While a file uploads, it's deleted, and another one takes its name. That one is a file of its own.
+func TestNameTakenWhileUploading(t *testing.T) {
+	for name, take := range map[string]func(m onMPC){
+		"by a new file":  func(m onMPC) { m.remove("X.wav"); m.write("X.wav", "y") },
+		"by another one": func(m onMPC) { m.remove("X.wav"); m.rename("Y.wav", "X.wav") },
+		"saved over":     func(m onMPC) { m.write("Z.wav", "y"); m.rename("Z.wav", "X.wav") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			for _, file := range []string{"X.wav", "New.wav"} { // in the cloud already, or not
+				ordered(t, map[string]string{"X.wav": "x", "Y.wav": "y"}, func(t *testing.T, g *rig, m onMPC) {
+					q := &quietRig{rig: g}
+					m.r.env.Provider = func() (cloud.Provider, error) { return hookedProvider{g.prov, q}, nil }
+					want := map[string]string{"X.wav": "y"}
+					if name != "by another one" {
+						want["Y.wav"] = "y"
+					}
+					q.onUpload = func() {
+						q.onUpload = nil
+						if file != "X.wav" {
+							m.remove("X.wav")
+							m.rename(file, "X.wav") // the one that uploads
+						}
+						take(m)
+					}
+					m.write(file, "changed")
+					for range 3 {
+						g.sync(m.r)
+					}
+					g.both(m.r, want)
+					noConflicts(t, m.r)
+				})
+			}
+		})
+	}
+}
+
 // Random changes on the MPC, while others are being sent to a cloud that answers in any order. In the end, both have the
 // same, and nothing is lost.
 func TestRandomChanges(t *testing.T) {
