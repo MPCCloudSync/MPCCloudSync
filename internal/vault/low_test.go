@@ -41,6 +41,8 @@ func TestLargeChecksumsAreLow(t *testing.T) {
 		}
 		big := string(bytes.Repeat([]byte("0123456789abcdef"), 100))
 		q.add("small.wav", "abc")
+		q.later(quiet) // one at a time: the rig counts uploads
+		q.want("small", "small.wav", 1, "abc")
 		q.add("big.wav", big)
 		q.later(quiet)
 		q.want("large", "big.wav", 2, big)

@@ -116,7 +116,8 @@ Add `Cloud Sync test` as a Backup Folder. Run every test with OneDrive, and then
 ## H. Processor and memory use
 
 Cloud Sync works while you play, so it has to leave the MPC enough processor time and memory. These tests measure both at
-each stage with `testplan/usage.sh`, and compare them with a limit. A failed limit means that something changed for the
+each stage with `testplan/usage.sh`, and compare them with a limit. The script counts the service, its low-priority program, and the
+screens together. A failed limit means that something changed for the
 worse, even if everything still syncs.
 
 Copy `testplan/usage.sh` to the MPC's `/tmp`. For each test, start the stage, and then run the command while it's going

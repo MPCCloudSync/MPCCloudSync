@@ -8,7 +8,8 @@
 # Start the stage first, and then this. It only reads /proc, so it changes nothing and can't slow the MPC down.
 #
 # Processor use is in percent of one core. A first-generation MPC has four, and keeps two of them for sound and MIDI
-# (isolcpus), so Cloud Sync shares the other two with MPC's screens. Memory is what the program holds in RAM (VmRSS). The service and the screens' program are added up, because both are Cloud Sync.
+# (isolcpus), so Cloud Sync shares the other two with MPC's screens. Memory is what the program holds in RAM (VmRSS). The service, its low-priority program (which it starts for transfers and checksums, and ends again) and the
+# screens' program are added up, because all of them are Cloud Sync.
 # MPC's own use is shown to compare with, and has no limit.
 #
 # Uploading and downloading use more of the processor the faster the internet connection is, so their limit is for each
@@ -37,7 +38,10 @@ set -- $(echo "$LIMITS" | grep "^$STAGE ")
 [ -n "${4:-}" ] || { echo "There's no stage named $STAGE. The stages are:"; sh "$0" list; exit 2; }
 MAXCPU=$2 OF=$3 MAXMEM=$4
 
-pids() { echo "${USAGE_PIDS:-$(pidof mpccloudsyncd mpccloudsync-screen)}"; }  # USAGE_PIDS: for this script's own test
+# USAGE_PIDS: for this script's own test. On an MPC, Linux adds up the service with all that it starts.
+SERVICE=/sys/fs/cgroup/system.slice/mpccloudsync.service
+service() { [ -n "${USAGE_PIDS:-}" ] || systemctl show -p MainPID --value mpccloudsync | grep -v '^0$'; }
+screens() { echo "${USAGE_PIDS:-$(pidof mpccloudsync-screen)}"; }
 mpc() { [ -n "${USAGE_PIDS:-}" ] || pidof MPC; }
 # a program's processor time so far, in 1/100 s. Its name, in brackets, can have spaces, so what's after it is counted.
 ticks() {
@@ -48,28 +52,33 @@ ticks() {
     done
     echo $t
 }
+all() { # processor time of Cloud Sync, the same way
+    [ -n "${USAGE_PIDS:-}" ] && u=0 || u=$(sed -n 's/^usage_usec \([0-9]*\)[0-9]\{4\}$/\1/p' $SERVICE/cpu.stat)
+    echo $((${u:-0} + $(ticks "$(screens)")))
+}
 memory() {
     m=0
-    for p in $1; do m=$((m + $(sed -n 's/^VmRSS:[^0-9]*\([0-9]*\).*/\1/p' "/proc/$p/status" 2>/dev/null || echo 0) + 0)); done
+    for p in $(screens) $([ -n "${USAGE_PIDS:-}" ] || cat $SERVICE/cgroup.procs); do m=$((m + $(sed -n 's/^VmRSS:[^0-9]*\([0-9]*\).*/\1/p' "/proc/$p/status" 2>/dev/null || echo 0) + 0)); done
     echo $m
 }
 # KB received and sent so far, on every network connection
 network() { sed -n '/^ *lo:/d; s/^[^:]*: *//p' /proc/net/dev | { r=0 s=0; while read -r a b c d e f g h i _; do r=$((r + a / 1024)) s=$((s + i / 1024)); done; echo "$r $s"; }; }
 now() { cut -d' ' -f1 /proc/uptime | tr -d .; }  # 1/100 s, the same unit
 
-P=$(pids)
-[ -n "$P" ] || { echo "Cloud Sync isn't running."; exit 2; }
+P="$(service) $(screens)"
+[ -n "${P# }" ] || { echo "Cloud Sync isn't running."; exit 2; }
 net=$(network)
-start=$(now) first=$(ticks "$P") mfirst=$(ticks "$(mpc)")
+start=$(now) first=$(all) mfirst=$(ticks "$(mpc)")
 t=$start c=$first peak=0 mem=0 i=0
 while [ $i -lt "$SECONDS_" ]; do
     sleep 1
-    [ "$(pids)" = "$P" ] || { echo "Cloud Sync started or stopped a program meanwhile. Measure again."; exit 2; }
-    t2=$(now) c2=$(ticks "$P") r=$(memory "$P")
+    [ "$(screens)" = "${P#* }" ] || { echo "Cloud Sync's screens were opened or closed meanwhile. Measure again."; exit 2; }
+    t2=$(now) c2=$(all) r=$(memory)
     [ "$t2" -le "$t" ] || { u=$(((c2 - c) * 100 / (t2 - t))); [ $u -le $peak ] || peak=$u; }
     [ "$r" -le $mem ] || mem=$r
     t=$t2 c=$c2 i=$((i + 1))
 done
+[ "$(service) $(screens)" = "$P" ] || { echo "Cloud Sync started again meanwhile. Measure again."; exit 2; }
 tenths=$(((c - first) * 1000 / (t - start)))
 mb=$(((mem + 1023) / 1024))
 set -- $net $(network)
