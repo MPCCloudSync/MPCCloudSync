@@ -495,6 +495,33 @@ func TestChangesInACircle(t *testing.T) {
 	})
 }
 
+// Two new folders were on their way to the cloud, and on the MPC they became one. The other one is deleted in the cloud.
+func TestTwoNewFoldersBecomeOne(t *testing.T) {
+	ordered(t, map[string]string{"A.wav": "a"}, func(t *testing.T, g *rig, m onMPC) {
+		ctx := context.Background()
+		var js []job
+		for _, p := range []string{"Kit", "Drums"} {
+			m.mkdir(p)
+			j, ok := m.r.nextJob(false)
+			if !ok || j.kind != "mkdir" || j.path != p {
+				t.Fatalf("%+v", j)
+			}
+			js = append(js, j)
+		}
+		m.remove("Kit")
+		m.rename("Drums", "Kit")
+		for _, j := range js {
+			must(t, m.r.runJob(ctx, g.prov, j))
+			m.r.mu.Lock()
+			m.r.finishLocked(j, false)
+			m.r.mu.Unlock()
+		}
+		g.sync(m.r)
+		g.both(m.r, map[string]string{"A.wav": "a", "Kit/": ""})
+		noConflicts(t, m.r)
+	})
+}
+
 // A folder is deleted and made again, and a file goes from the old one to the new one. The delete waits for the file, the
 // file for the new folder, and the new folder for its name.
 func TestFolderMadeAgain(t *testing.T) {

@@ -452,14 +452,16 @@ func (r *Root) madeLocked(j job, id, etag string) {
 		return
 	}
 	for q, e := range r.ix.Entries {
-		if e == j.e {
-			if e.RID == "" {
-				r.ix.setRID(q, id)
-				e.ETag, e.Moved, e.From, e.Was = etag, true, j.in, name
-			}
+		if e == j.e && e.RID == "" {
+			r.ix.setRID(q, id)
+			e.ETag, e.Moved, e.From, e.Was = etag, true, j.in, name
+			return
+		}
+		if e.RID == id {
 			return
 		}
 	}
+	// deleted, or it was renamed to a place where Cloud Sync was just making a folder too, and it has that one
 	if r.Spec.Kind != KindBackup || r.Spec.MirrorDeletes {
 		r.ix.Tomb = append(r.ix.Tomb, Tombstone{RID: id, Path: j.path, Dir: true, Parent: j.in, Name: name})
 	}
