@@ -39,7 +39,7 @@ jobs:
         run: |
           mkdir -p pictures/screens pictures/stress pictures/site
           cp -r docs/assets/. pictures/site/
-          sudo env "PATH=$PATH" "STRESS=$PWD/pictures/stress" "SHOTS=$PWD/pictures/screens" "SITE=$PWD/pictures/site" \
+          sudo env "PATH=$PATH" "STRESS=$PWD/pictures/stress" "SHOTS=$PWD/pictures/screens" "SITE=$PWD/pictures/site" RANDOM_CHANGES=200 \
             go test -race -v ./... > test.log 2>&1 && code=0 || code=$?
           sudo chmod -R a+rX pictures
           grep -E '^(ok|FAIL|panic:)|^ *--- (FAIL|SKIP)|netclient_test.go' test.log || true

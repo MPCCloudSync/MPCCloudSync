@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -366,9 +367,9 @@ func TestDeletedFolderIsUsedInTheCloud(t *testing.T) {
 // Random changes on the MPC, while others are being sent to a cloud that answers in any order. In the end, both have the
 // same, and nothing is lost.
 func TestRandomChanges(t *testing.T) {
-	seeds := 40
-	if testing.Short() {
-		seeds = 5
+	seeds, _ := strconv.Atoi(os.Getenv("RANDOM_CHANGES")) // GitHub tries more
+	if seeds == 0 {
+		seeds = 20
 	}
 	for seed := range seeds {
 		t.Run(fmt.Sprint(seed), func(t *testing.T) {

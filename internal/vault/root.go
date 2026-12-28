@@ -1617,6 +1617,12 @@ func (r *Root) runJob(ctx context.Context, p cloud.Provider, j job) error {
 			j.e.From, j.e.Was = parentRID, baseOf(j.path) // moved again on the MPC meanwhile: this is where it is in the cloud now
 			r.markDirty()
 		}
+		for i, t := range r.ix.Tomb {
+			if t.RID == rid { // and so if it was deleted meanwhile
+				r.ix.Tomb[i].Parent, r.ix.Tomb[i].Name = parentRID, baseOf(j.path)
+				r.markDirty()
+			}
+		}
 		r.mu.Unlock()
 		return nil
 	case "upload":
@@ -1689,7 +1695,10 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	if err != nil {
 		r.mu.Lock()
 		if os.IsNotExist(err) && r.ix.get(rel) == e {
-			if r.Spec.Kind == KindBackup {
+			if r.Spec.Kind == KindBackup { // as Scan does
+				if r.Spec.MirrorDeletes {
+					r.buryLocked(rel, e)
+				}
 				r.ix.del(rel)
 			} else {
 				e.Local, e.Dirty = false, false
