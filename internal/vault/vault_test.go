@@ -1145,6 +1145,22 @@ func TestUploadBatchProgress(t *testing.T) {
 	}
 }
 
+// The screens open while a file is partly up: its progress counts from the beginning of the file.
+func TestUploadProgressAlreadyUnderWay(t *testing.T) {
+	g := newRig(t)
+	local := t.TempDir()
+	r := g.root(KindBackup, "/P", local)
+	g.sync(r)
+	os.WriteFile(filepath.Join(local, "a.wav"), bytes.Repeat([]byte("x"), 1000), 0o644)
+	r.Scan()
+	r.mu.Lock()
+	r.transfers["a.wav"] = &Progress{Path: "a.wav", Up: true, Done: 900, Total: 1000}
+	r.mu.Unlock()
+	if st := r.Status(); st.BatchTotal != 1000 || st.BatchDone != 900 {
+		t.Fatalf("%d of %d", st.BatchDone, st.BatchTotal)
+	}
+}
+
 // An upload cut off part way (Cloud Sync restarting, the connection dropping) carries on where it stopped, even
 // after a restart, instead of starting over under a name the unfinished upload still holds. A cut-off upload of an
 // older version of the file is cancelled, so it doesn't hold the name.

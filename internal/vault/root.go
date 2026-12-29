@@ -464,7 +464,7 @@ func (r *Root) Status() Status {
 	}
 	st.Pending += len(r.ix.Tomb)
 	// the batch: bytes still to upload now, against the most there was since nothing was waiting
-	var left int64
+	var left, sent int64
 	for p, e := range r.ix.Entries {
 		if p != "" && !e.Dir && e.Dirty && e.Local && e.Err == "" && !e.Left && !isAside(p) && !(len(outside) > 0 && underAny(p, outside)) {
 			left += e.Size
@@ -473,15 +473,15 @@ func (r *Root) Status() Status {
 	for _, t := range r.transfers {
 		st.Transfers = append(st.Transfers, *t)
 		if t.Up {
-			left -= min(t.Done, t.Total)
+			sent += min(t.Done, t.Total)
 		}
 	}
-	left = max(left, 0)
+	left = max(left-sent, 0)
 	switch {
 	case left == 0:
 		r.batchTotal = 0
 	case r.batchTotal == 0:
-		r.batchTotal = left
+		r.batchTotal = left + sent // nobody looks while the screens are closed, so a file can be partly up already
 	case left > r.batchLeft:
 		r.batchTotal += left - r.batchLeft // files joined the batch
 	}

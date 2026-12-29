@@ -25,6 +25,7 @@ Cloud Sync now gives way to music.
 - Fixed: If you deleted a file while it uploaded, and another file took its name, the other file's old copy could remain in the cloud.
 - Fixed: In a Backup Folder with **Delete from the cloud too** on, the old copy of a file could remain in the cloud if you renamed the file just as a change to it was about to upload.
 - Fixed: If you renamed a folder, made a new one with its old name, and moved the old one into it before it had synced, the folder could stop syncing. Two files that changed places could get a conflict copy.
+- Fixed: If you opened Cloud Sync during a large upload, the folder's percentage started at 0. It now shows how much is uploaded.
 - Fixed: If a program saved a file again just as its upload began, the upload could stand still for a minute.
 
 ## 1.4.10
