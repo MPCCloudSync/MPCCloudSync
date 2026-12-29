@@ -406,7 +406,7 @@ remained the same ones, and only the project file got a new version.
 | A1. Update with the draft | Passed. The draft was installed over an earlier build of the same day, over the network. |
 | A2. Ask before opening | Passed, with a project playing. Cloud Sync was opened by a script that does what the tile does. The question closed by itself after 34 seconds. |
 | A3. Open and return | Passed, in the same way, with **Settings**, **Recent activity**, a folder, and **Which account?**. The project was playing again afterward. |
-| A4. Restart | Not run |
+| A4. Restart | Passed on the last build, on December 29, with a restart instead of the power switch, and a Cloud Sync Folder on OneDrive. |
 | A5. Processor use when closed | Passed, 0.2% both times |
 | D0. Only what works is offered | Passed, except for a drive where nothing syncs, because the MPC had only one drive |
 | D1. A folder in the cloud, OneDrive only | Passed, with four files and 30.6 MB. Every checksum matched. |
@@ -446,7 +446,11 @@ On the last build, all automated tests passed on GitHub, and the percentage was 
   lowest priority for the card, and it expects the usual one. It passed when it was started in the usual way.
 - B14 and C6 on OneDrive, B23, C15, A5, H1, and H7 ran.
 
-The other tests ran on one of the four builds before those. Not run: A4, E1 to E3, a recording in MPC in C6, and I9 on
+A4 ran on the last build the next morning. Cloud Sync started by itself, and MPC showed all 242 files in the folder. A file
+saved right before the restart and one saved after it were both uploaded, without opening Cloud Sync. Their checksums
+matched.
+
+The other tests ran on one of the four builds before those. Not run: E1 to E3, a recording in MPC in C6, and I9 on
 OneDrive that evening. It passed on an earlier build of the same day.
 
 ### 1.4.10, December 26, 2026
