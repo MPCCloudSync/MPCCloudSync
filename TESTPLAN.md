@@ -336,7 +336,118 @@ Uploads include the 10 seconds that Cloud Sync waits after a file is closed.
 The tests of this part ran on several builds of the same day. On the last one, only the automated tests, the folder in
 use on Google Drive, I9, and H1 ran.
 
-Not run on this draft: the other tests in sections A to E and H.
+**The whole plan.** That evening and night, sections A to D, H, and I ran in all four test folders: a Cloud Sync Folder and
+a Backup Folder in each cloud. They found five problems, which are also in 1.4.10. Each one was fixed, the draft was
+built again, and the tests that the fix concerns ran again. The end of this part says what ran on the last builds.
+
+- A save waited until a large file in the same folder was uploaded or downloaded. It now goes next to it, and is in the
+  cloud after 12 to 18 seconds.
+- After a restart, a OneDrive upload that had begun more than 15 minutes before was forgotten. It started over, and
+  the name could remain taken for longer than an hour. It now continues where it stopped.
+- A file that was deleted while it downloaded in the background downloaded to the end, and a part of it remained on the
+  card. The download now stops within 2 seconds, and nothing remains.
+- MPC moves a project out of the way while it saves a new version. In a Backup Folder with **Delete from the cloud
+  too** off, a save that took more than 2 seconds became a conflict copy. In a Cloud Sync Folder, the project was deleted
+  and uploaded as a new file. A save is now a new version of the same file, in both folder types.
+- When someone opened Cloud Sync during a large upload, the home screen counted from 0%. It now shows how much is
+  uploaded, as **Recent activity** does.
+
+In OneDrive, every file's checksum was compared with the MPC's. In Google Drive, Cloud Sync's own comparison of the
+checksums after each upload counts.
+
+| Test | OneDrive | Google Drive |
+| --- | --- | --- |
+| B1. First sync | Passed | Passed |
+| B2. Quick saves | Passed | Passed |
+| B3. Delete right after an upload | Passed | Passed |
+| B4. Change in the cloud | Passed | Passed |
+| B5. Conflict | Passed, with six conflicts | Passed, with six conflicts |
+| B6. Use the MPC's version | Passed | Passed |
+| B7. Use the cloud's version | Passed | Passed |
+| B8. Resolve all | Passed, with the MPC's versions | Passed, with the cloud's versions |
+| B9. Renamed in the cloud | Passed | Passed |
+| B10. Free up and download | Passed | Passed |
+| B11. Offline | Passed | Passed |
+| B12. Moved while offline | Passed | Passed |
+| B13. Add again | Passed | Passed |
+| B14. A file that's still being written | Passed | Passed |
+| B15. Deleted while it uploads | Passed. It stopped after 13 seconds. | Passed, in the same way |
+| B16. Moved right after an upload | Passed, four times online and once offline | Passed, in the same way |
+| B17. Offline while a large file uploads | Passed, for five minutes, and with a restart while offline. After a fix, also with a restart 22 minutes into the upload. | Passed, for five minutes, and with a restart while offline |
+| B18. Many changes at once | Passed, with 120 files | Passed, with 120 files |
+| B19. Changes that depend on each other | Passed | Passed |
+| B20. A deleted folder that's in use in the cloud | Passed, earlier that day | Passed, earlier that day |
+| B21. Saved while a large file is on its way | Passed, after a fix | Passed, after a fix |
+| B22. Deleted while it downloads | Passed, after a fix | Passed, after a fix |
+| B23. A project saved again | Passed, after a fix, with a script that does what MPC does | Passed, after a fix, with two saves in MPC |
+| C1. First backup | Passed | Passed |
+| C2. Delete on the MPC | Passed | Passed |
+| C3. Add again, no changes | Passed | Passed |
+| C4. Add again, one change | Passed | Passed |
+| C5. Changed in the cloud, then saved | Passed | Passed |
+| C6. A file that's still being written | Passed, without recording in MPC | Passed, in the same way |
+| C7. Paused while writing | Passed, with a file from a script | Passed, in the same way |
+| C8. Deleted while it uploads | Passed, with the switch off and on. It stopped after 13 and 12 seconds. | Passed, in the same way |
+| C9. Offline while a large file uploads | Passed, like B17, without the last part | Passed, like B17 |
+| C10. Many changes at once | Passed, with 120 files | Passed, with 120 files |
+| C11. Changes that depend on each other | Passed | Passed |
+| C12. A deleted folder that's in use in the cloud | Passed, earlier that day | Passed, earlier that day |
+| C13. Renamed on the MPC | Passed | Passed |
+| C14. Saved while a large file uploads | Passed, after a fix | Passed, after a fix |
+| C15. A project saved again | Passed, after a fix, with a save in MPC and with the script | Passed, after a fix, with the script |
+
+In B17 and C9, one 110 MB file in each of the four folders went through both outages at the same time, and every upload
+kept its address. B11 and B12 ran with the network port off, and with the network on but no internet. In B12, one of the two
+files was only in the cloud. B23 and C15 used a project of 200 MB with 105 samples. All 107 files and folders in the cloud
+remained the same ones, and only the project file got a new version.
+
+| Test | Result |
+| --- | --- |
+| A1. Update with the draft | Passed. The draft was installed over an earlier build of the same day, over the network. |
+| A2. Ask before opening | Passed, with a project playing. Cloud Sync was opened by a script that does what the tile does. The question closed by itself after 34 seconds. |
+| A3. Open and return | Passed, in the same way, with **Settings**, **Recent activity**, a folder, and **Which account?**. The project was playing again afterward. |
+| A4. Restart | Not run |
+| A5. Processor use when closed | Passed, 0.2% both times |
+| D0. Only what works is offered | Passed, except for a drive where nothing syncs, because the MPC had only one drive |
+| D1. A folder in the cloud, OneDrive only | Passed, with four files and 30.6 MB. Every checksum matched. |
+| D2. A name OneDrive doesn't allow | Passed |
+| E1 to E3 | Not run. They remove Cloud Sync from an MPC that's in use. |
+
+| Processor and memory use | Result |
+| --- | --- |
+| H1. Nothing to do | 0.2%, 37 MB |
+| H2. Screens open | 7.5%, 72 MB |
+| H3. Writing | 6.9%, 60 MB, with all four folders at once |
+| H4. Checksum | 15.5%, 50 MB, with all four folders at once |
+| H5. Uploading | 14.2% at 0.8 MB/s, 38 MB, with both clouds at once |
+| H6. Downloading | 56.5% at 3.0 MB/s, which is 19% for each MB/s, 30 MB, with both clouds at once |
+| H7. Adding a folder | 50%, 48 MB, with 3,000 files as a Backup Folder on OneDrive. About 1,000 of them were in the cloud after 90 seconds. |
+
+| While a project played in a loop | Dropouts | Waiting for the card, usually and in the slowest 1% | Loading a project |
+| --- | --- | --- | --- |
+| I1. Nothing to do | 0 | 6.2 and 7.4 ms | 18.2 s |
+| I2. Checksum | 0 | 9.6 and 27 ms | 18.8 s |
+| I3. Uploading | 0 | 6.3 and 10 ms | 18.7 s |
+| I4. Downloading in the background, one large file for each folder | 0 | 9.8 and 44 ms | 19.6 s |
+| I4, with four large files at once | 0 | 11.3 and 55 ms | 21.4 s |
+| I7. Many small files | 0 | 6.4 and 12 ms | 19.7 s |
+| I8. Many deletes | 0 | 6.3 and 14 ms | 18.5 s |
+| I9. Many small downloads, Google Drive | 0 | 18 and 80 ms | 20.3 s |
+
+- I1 to I9 passed. With four large downloads at once, which is more than I4 asks for, the wait for
+  the card was 5.1 ms longer than in I1, just over the limit of 5 ms.
+- In one of the measurements for I3, the wait for the card was 70 ms. That didn't happen again, even with the same
+  files, and its cause isn't known.
+
+**What ran on the last builds.** The last build differs from the one before it only in the percentage on the home screen.
+On the last build, all automated tests passed on GitHub, and the percentage was checked on the MPC. On the one before it:
+
+- 135 automated tests passed on the MPC. One of them, `TestFlush`, failed at first, because the tests were started at the
+  lowest priority for the card, and it expects the usual one. It passed when it was started in the usual way.
+- B14 and C6 on OneDrive, B23, C15, A5, H1, and H7 ran.
+
+The other tests ran on one of the four builds before those. Not run: A4, E1 to E3, a recording in MPC in C6, and I9 on
+OneDrive that evening. It passed on an earlier build of the same day.
 
 ### 1.4.10, December 26, 2026
 
