@@ -199,6 +199,12 @@ remains readable. Open questions go at the end until they're settled.
   large files that already upload, and next to background downloads. No new background download starts until they're
   sent. Something that failed is tried again after 10 seconds, even if a large file is still uploading. Up to 1.4.10, a
   project that was saved while a 500 MB file uploaded waited for the whole file. (Dec 2026)
+- **A background download ends when nobody wants the file anymore.** That's when it's deleted, on the MPC or in the cloud,
+  when it gets a new version, when **Keep all files on the MPC** is turned off, and when the folder is paused. A program
+  that has the file open still gets it. If the file itself remains, what's downloaded is kept, and the next download
+  carries on from there. Everything else that's left of downloads is removed when Cloud Sync starts. The list of files to
+  download is made again when something changes, so new files don't wait for a large one. Up to 1.4.10, a deleted file
+  was downloaded to the end, the files after it waited for that, and a part of it could remain on the SD card. (Dec 2026)
 - **Changes that wait for each other are sorted out with a temporary name in the cloud.** A folder is renamed, a new one
   gets its old name, and the old one is moved into it. Or two files change places. Neither can go first, so the cloud's
   copy of one is called `name (moving date time)` for a moment. A conflict name, or uploading everything again, would be a

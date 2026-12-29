@@ -1245,6 +1245,7 @@ func (r *Root) noteLocalStat(p string, e *Entry) {
 func (r *Root) Run(ctx context.Context) {
 	tick := time.NewTicker(30 * time.Second)
 	defer tick.Stop()
+	r.cleanPartial()
 	backoff := time.Duration(0)
 	for {
 		r.mu.Lock()

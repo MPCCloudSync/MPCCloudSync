@@ -4,8 +4,10 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -171,6 +173,13 @@ func TestChangesDuringLargeDownloads(t *testing.T) {
 	go func() { done <- r.prefetch(context.Background()) }()
 	h.until(t, "the large downloads", h.holds(PushWorkers))
 	changesMeanwhile(t, g, onMPC{t: t, r: r}, h)
+	// files that are new in the cloud don't wait either
+	cloudFiles["New.wav"] = "new"
+	g.fg.Put(confRemote+"/New.wav", []byte("new"))
+	if err := r.Relist(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	h.until(t, "the download of a new file", func() bool { b, _ := os.ReadFile(r.local("New.wav")); return string(b) == "new" })
 	close(h.release)
 	if <-done {
 		t.Error("the changes couldn't be sent")
@@ -201,5 +210,127 @@ func TestDownloadsStopWithoutCloud(t *testing.T) {
 	}
 	if n := len(r.CloudOnlyPaths()); n < 50 {
 		t.Errorf("it went on: only %d files are left", n)
+	}
+}
+
+// slowLine is a cloud that sends 100 KB/s.
+type slowLine struct {
+	cloud.Provider
+	sent atomic.Int64
+}
+
+func (s *slowLine) Download(ctx context.Context, id string, offset int64, w io.Writer) error {
+	var all strings.Builder
+	if err := s.Provider.Download(ctx, id, offset, &all); err != nil {
+		return err
+	}
+	for left := all.String(); left != ""; {
+		n := min(len(left), 1000)
+		if _, err := io.WriteString(w, left[:n]); err != nil {
+			return err
+		}
+		s.sent.Add(int64(n))
+		left = left[n:]
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	return nil
+}
+
+// A background download ends early if nobody wants the file anymore. What's there is kept if the file still is, and the
+// next download carries on from there. A file that a program has opened is downloaded to the end.
+func TestDownloadEndsEarly(t *testing.T) {
+	const size = 300_000 // 3 seconds
+	text := strings.Repeat("0123456789", size/10)
+	off := func(m onMPC) { m.r.UpdateSpec(func(s *Spec) { s.KeepLocal = false }) }
+	for how, c := range map[string]struct {
+		do    func(m onMPC)
+		ends  bool
+		parts int // files left in the folder for downloads
+	}{
+		"deleted on the MPC":  {func(m onMPC) { m.remove("Long.wav") }, true, 0},
+		"not kept on the MPC": {off, true, 2},
+		"paused":              {func(m onMPC) { m.r.UpdateSpec(func(s *Spec) { s.Paused = true }) }, true, 2},
+		"renamed":             {func(m onMPC) { m.rename("Long.wav", "Longer.wav") }, false, 0},
+		"opened": {func(m onMPC) {
+			opened := make(chan error, 1)
+			go func() {
+				h, err := m.r.OpenFile(context.Background(), "Long.wav", os.O_RDONLY)
+				if err == nil {
+					h.Close()
+				}
+				opened <- err
+			}()
+			time.Sleep(100 * time.Millisecond)
+			off(m)
+			if err := <-opened; err != nil {
+				m.t.Errorf("opening it: %v", err)
+			}
+		}, false, 0},
+	} {
+		t.Run(how, func(t *testing.T) {
+			t.Parallel()
+			g := newRig(t)
+			g.fg.Put(confRemote+"/Long.wav", []byte(text))
+			r := adopted(t, g, KindCloudBacked, nil)
+			var problems atomic.Int32
+			event := r.env.Emit
+			r.env.Emit = func(e Event) {
+				if e.Kind == "error" {
+					problems.Add(1)
+				}
+				if event != nil {
+					event(e)
+				}
+			}
+			line := &slowLine{Provider: g.prov}
+			r.env.Provider = func() (cloud.Provider, error) { return line, nil }
+			r.UpdateSpec(func(s *Spec) { s.KeepLocal = true })
+			done := make(chan struct{})
+			go func() { defer close(done); r.prefetch(context.Background()) }()
+			for line.sent.Load() < size/10 {
+				time.Sleep(5 * time.Millisecond)
+			}
+			c.do(onMPC{t: t, r: r})
+			<-done
+			if sent := line.sent.Load(); (sent < size) != c.ends {
+				t.Errorf("%d of %d bytes were sent", sent, size)
+			}
+			if left, _ := os.ReadDir(r.partialDir()); len(left) != c.parts {
+				t.Errorf("%d files are left of the download", len(left))
+			}
+			if n := problems.Load(); n != 0 {
+				t.Errorf("%d problems", n)
+			}
+			if c.parts == 0 {
+				return
+			}
+			r.UpdateSpec(func(s *Spec) { s.KeepLocal, s.Paused = true, false })
+			r.cleanPartial() // as after a restart
+			r.prefetch(context.Background())
+			if b, _ := os.ReadFile(r.local("Long.wav")); string(b) != text || line.sent.Load() != size {
+				t.Errorf("%d of %d bytes are there, and %d were sent in all", len(b), size, line.sent.Load())
+			}
+		})
+	}
+}
+
+// What's left of a download is removed when nothing will carry on with it.
+func TestCleanPartial(t *testing.T) {
+	g := newRig(t)
+	g.fg.Put(confRemote+"/A.wav", []byte("a"))
+	r := adopted(t, g, KindCloudBacked, nil)
+	os.MkdirAll(r.partialDir(), 0o755)
+	keep := safeName(r.ix.get("A.wav").RID)
+	for _, n := range []string{keep, keep + ".etag", "gone", "gone.etag"} {
+		os.WriteFile(r.partialDir()+"/"+n, []byte("x"), 0o644)
+	}
+	r.cleanPartial()
+	left, _ := os.ReadDir(r.partialDir())
+	if len(left) != 2 || left[0].Name() != keep || left[1].Name() != keep+".etag" {
+		t.Fatalf("%v are left", left)
 	}
 }

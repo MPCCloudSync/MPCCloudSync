@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"mpccloudsync.com/cloudsync/internal/cloud"
@@ -50,6 +51,9 @@ func (r *Root) fetch(ctx context.Context, p string, hurry bool) error {
 		r.mu.Unlock()
 		select {
 		case <-op.done:
+			if errors.Is(op.err, errStopped) {
+				return r.fetch(ctx, p, hurry) // only whoever began it no longer wants it
+			}
 			return op.err
 		case <-ctx.Done():
 			return ctx.Err()
@@ -61,6 +65,9 @@ func (r *Root) fetch(ctx context.Context, p string, hurry bool) error {
 	r.mu.Unlock()
 
 	op.err = r.download(cloud.WithHurry(ctx, op.hurry), p, e, rid, size, hash, mtime)
+	if op.err != nil && context.Cause(ctx) == errStopped {
+		op.err = errStopped
+	}
 	r.mu.Lock()
 	delete(r.fetching, e)
 	r.mu.Unlock()
@@ -99,7 +106,24 @@ func (r *Root) download(ctx context.Context, p string, e *Entry, rid string, siz
 	}
 	r.setTransfer(p, off, size, false)
 	defer r.setTransfer(p, 0, -1, false)
-	pw := &progressWriter{w: &gentleFile{f: f, hurry: cloud.HurryOf(ctx), from: off, to: off}, n: off, report: func(n int64) { r.setTransfer(p, n, size, false) }}
+	// The rest of a file that's deleted meanwhile, or that got a new version, isn't downloaded.
+	sameLocked := func() bool { // a file that's renamed gets a new ETag, too
+		return e.RID == rid && (e.ETag == etag || hash != "" && e.Hash == hash) && !e.Dirty
+	}
+	same := func() bool {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		_, there := r.pathLocked(p, e)
+		return there && sameLocked()
+	}
+	ctx, stop := context.WithCancelCause(ctx)
+	defer stop(nil)
+	pw := &progressWriter{w: &gentleFile{f: f, hurry: cloud.HurryOf(ctx), from: off, to: off}, n: off, report: func(n int64) {
+		r.setTransfer(p, n, size, false)
+		if n < size && !same() {
+			stop(errChanged)
+		}
+	}}
 	for attempt := 0; ; attempt++ {
 		before := pw.n
 		err = prov.Download(ctx, rid, pw.n, pw)
@@ -121,6 +145,11 @@ func (r *Root) download(ctx context.Context, p string, e *Entry, rid string, siz
 		err = cerr
 	}
 	if err != nil {
+		if !same() { // the cloud can also be the one that says so
+			os.Remove(part)
+			os.Remove(tagFile)
+			return errChanged
+		}
 		return err
 	}
 	if pw.n != size {
@@ -128,7 +157,9 @@ func (r *Root) download(ctx context.Context, p string, e *Entry, rid string, siz
 		return fmt.Errorf("The download of %s stopped at %d of %d bytes.", p, pw.n, size)
 	}
 	if hash != "" {
-		if got := r.hashFileLow(ctx, part); got != hash {
+		if got := r.hashFileLow(ctx, part); ctx.Err() != nil {
+			return ctx.Err() // it's checked the next time
+		} else if got != hash {
 			os.Remove(part)
 			os.Remove(tagFile)
 			return fmt.Errorf("The download of %s failed its content check.", p)
@@ -165,7 +196,7 @@ func (r *Root) download(ctx context.Context, p string, e *Entry, rid string, siz
 			}
 		}
 	}
-	if cur == nil || cur.RID != rid || cur.ETag != etag || cur.Dirty {
+	if cur != e || !sameLocked() {
 		os.Remove(part)
 		os.Remove(tagFile)
 		return errChanged
@@ -184,6 +215,27 @@ func (r *Root) download(ctx context.Context, p string, e *Entry, rid string, siz
 	r.markDirty()
 	r.emit("download", p, "Downloaded", size)
 	return nil
+}
+
+// cleanPartial removes what's left of downloads that nothing will carry on with, because the file is gone or on the MPC.
+func (r *Root) cleanPartial() {
+	left, err := os.ReadDir(r.partialDir())
+	if err != nil {
+		return
+	}
+	r.mu.Lock()
+	keep := map[string]bool{}
+	for _, e := range r.ix.Entries {
+		if !e.Dir && e.RID != "" && (!e.Local || e.Stale) {
+			keep[safeName(e.RID)] = true
+		}
+	}
+	r.mu.Unlock()
+	for _, f := range left {
+		if !keep[strings.TrimSuffix(f.Name(), ".etag")] {
+			os.Remove(filepath.Join(r.partialDir(), f.Name()))
+		}
+	}
 }
 
 func safeName(s string) string {
@@ -242,37 +294,62 @@ func (p *progressWriter) Write(b []byte) (int, error) {
 // FetchAll downloads files that nobody waits for, several at once. each is called after each one, with how many are done.
 // If it returns false, no more are started.
 func (r *Root) FetchAll(ctx context.Context, paths []string, each func(n int, p string, err error) bool) {
-	r.fetchAll(ctx, paths, func(string) (bool, bool) { return true, true }, each, nil)
+	r.fetchAll(ctx, downloads{list: func() []string { return paths }, each: each})
 }
 
-// sending is the job of fetchAll that isn't a download, but sends the changes on the MPC.
-const sending = ""
+// downloads is what fetchAll does, and what it does about news. Only list and each are always there.
+type downloads struct {
+	list   func() []string                       // the files to download, in order
+	each   func(n int, p string, err error) bool // called after each one; false: start no more
+	wanted func(p string) (still, goOn bool)     // asked before each file starts: is it still wanted, and any at all
+	drop   func(p string) bool                   // whether p doesn't have to be downloaded to the end
+	send   func() error                          // sends the changes on the MPC
+}
 
-// fetchAll is FetchAll that asks before each file whether it's still wanted, and whether to go on at all. With send,
-// changes on the MPC go first: when there are any, it sends them, next to the downloads that already run, and no other
-// download starts until that's done. If it can't send them, no more downloads start, and that's what it returns.
-func (r *Root) fetchAll(ctx context.Context, paths []string, ask func(p string) (wanted, goOn bool), each func(n int, p string, err error) bool, send func() error) (failed error) {
-	var small, large []string // in the order of paths
-	at := make(map[string]int, len(paths))
-	r.mu.Lock()
-	for i, p := range paths {
-		at[p] = i
-		if e := r.ix.get(p); e != nil && e.Size > smallFile {
-			large = append(large, p)
-		} else {
-			small = append(small, p)
+// download is a job of fetchAll: one file, or with no path, sending the changes on the MPC.
+type download struct {
+	p    string
+	ctx  context.Context
+	stop context.CancelCauseFunc
+}
+
+// fetchAll is FetchAll. With send, it also hears of news while files download: changes on the MPC go first, next to the
+// downloads that already run, and no other download starts until they're sent. If they can't be sent, no more
+// downloads start, and that's what it returns. A download that's no longer wanted stops, and what it has is kept. New
+// files to download don't wait for the ones that run either, because a large one can take many minutes.
+func (r *Root) fetchAll(ctx context.Context, d downloads) (failed error) {
+	var small, large []string // in the order of the list
+	at := map[string]int{}
+	running := map[string]*download{}
+	tried := map[string]bool{} // failed ones, which aren't tried twice
+	sortOut := func() {
+		small, large = nil, nil
+		clear(at)
+		paths := d.list()
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		for i, p := range paths {
+			if running[p] != nil || tried[p] {
+				continue
+			}
+			at[p] = i
+			if e := r.ix.get(p); e != nil && e.Size > smallFile {
+				large = append(large, p)
+			} else {
+				small = append(small, p)
+			}
 		}
 	}
-	r.mu.Unlock()
+	sortOut()
 	n, ended := 0, false
-	look, busy := false, false // look for changes to send; sending them
-	next := func(onlySmall bool) (string, bool) {
+	look, busy, fresh := false, false, true // look for changes to send; sending them; the list has no news
+	next := func(onlySmall bool) (*download, bool) {
 		if busy {
-			return "", false
+			return nil, false
 		}
 		if look && !ended {
 			if look, busy = false, r.hasJob(); busy {
-				return sending, true
+				return &download{}, true
 			}
 		}
 		for !ended && ctx.Err() == nil {
@@ -281,41 +358,69 @@ func (r *Root) fetchAll(ctx context.Context, paths []string, ask func(p string) 
 				from = &large
 			}
 			if len(*from) == 0 {
-				break
+				if fresh {
+					break
+				}
+				fresh = true
+				sortOut()
+				continue
 			}
 			p := (*from)[0]
-			wanted, goOn := ask(p)
-			if ended = !goOn; ended {
-				break
+			still := true
+			if d.wanted != nil {
+				var goOn bool
+				if still, goOn = d.wanted(p); !goOn {
+					ended = true
+					break
+				}
 			}
 			*from = (*from)[1:]
-			if wanted {
-				return p, true
+			if still {
+				j := &download{p: p}
+				j.ctx, j.stop = context.WithCancelCause(ctx)
+				running[p] = j
+				return j, true
 			}
 		}
-		return "", false
+		return nil, false
 	}
 	var changes *news
-	if send != nil {
-		changes = &news{listen: func() bool { return !busy }, came: func() { look = true }} // send hears of the rest
+	if d.send != nil {
+		changes = &news{listen: func() bool { return !busy }, came: func() { // send hears of the rest
+			look, fresh = true, false
+			for p, j := range running {
+				if d.drop(p) {
+					j.stop(errStopped)
+				}
+			}
+		}}
 	}
-	inParallel(r, next, func(p string) error {
-		if p == sending {
-			return send()
+	inParallel(r, next, func(j *download) error {
+		if j.p == "" {
+			return d.send()
 		}
-		return r.fetchKept(ctx, p)
-	}, func(p string, err error) {
-		if p == sending {
+		return r.fetchKept(j.ctx, j.p)
+	}, func(j *download, err error) {
+		if j.p == "" {
 			busy, failed, ended = false, err, ended || err != nil
 			return
 		}
+		j.stop(nil)
+		delete(running, j.p)
+		if errors.Is(err, errStopped) {
+			return
+		}
+		tried[j.p] = err != nil
 		n++
-		if !each(n, p, err) {
+		if !d.each(n, j.p, err) {
 			ended = true
 		}
 	}, changes)
 	return failed
 }
+
+// errStopped is the end of a download that's no longer wanted. It carries on from there if it's wanted again.
+var errStopped = errors.New("The download was stopped.")
 
 // errChanged is the end of a download whose file was deleted or got a new version meanwhile.
 var errChanged = errors.New("The file changed while it was downloading. Try again.")
@@ -349,24 +454,34 @@ func (r *Root) prefetch(ctx context.Context) (changes bool) {
 	if r.Spec.Kind == KindBackup {
 		return false
 	}
+	kept := func(p string, e *Entry) bool { return r.Spec.KeepLocal || e.Pin || r.pinnedDirLocked(p) }
 	wanted := func(p string, e *Entry) bool {
-		return e != nil && !e.Dir && e.RID != "" && (!e.Local || e.Stale) && r.open[e] == 0 && (r.Spec.KeepLocal || e.Pin || r.pinnedDirLocked(p))
+		return e != nil && !e.Dir && e.RID != "" && (!e.Local || e.Stale) && r.open[e] == 0 && kept(p, e)
 	}
-	r.mu.Lock()
-	var want []string
-	for p, e := range r.ix.Entries {
-		if wanted(p, e) {
-			want = append(want, p)
+	list := func() (want []string) {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		for p, e := range r.ix.Entries {
+			if wanted(p, e) && r.fetching[e] == nil {
+				want = append(want, p)
+			}
 		}
+		sort.Strings(want)
+		return want
 	}
-	r.mu.Unlock()
-	sort.Strings(want)
-	ask := func(p string) (bool, bool) {
+	still := func(p string) (bool, bool) {
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		return wanted(p, r.ix.get(p)), !r.Spec.Paused
 	}
-	return r.fetchAll(ctx, want, ask, func(_ int, p string, err error) bool {
+	// One that MPC waits for goes on, and one whose file is gone or renamed finds that out itself (download).
+	drop := func(p string) bool {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		e := r.ix.get(p)
+		return e != nil && r.open[e] == 0 && (r.Spec.Paused || !kept(p, e))
+	}
+	return r.fetchAll(ctx, downloads{list: list, wanted: still, drop: drop, send: func() error { return r.Push(ctx) }, each: func(_ int, p string, err error) bool {
 		if err == nil {
 			return true
 		}
@@ -375,7 +490,7 @@ func (r *Root) prefetch(ctx context.Context) (changes bool) {
 		}
 		r.emit("error", p, "Download failed. Open the file to try again. Details: "+err.Error(), 0)
 		return true
-	}, func() error { return r.Push(ctx) }) != nil
+	}}) != nil
 }
 
 // pinnedDirLocked: a folder above p is pinned.
