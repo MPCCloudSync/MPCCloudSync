@@ -214,6 +214,14 @@ remains readable. Open questions go at the end until they're settled.
   matter how large the folder is. This doesn't depend on **Delete from the cloud too**, because a rename deletes nothing.
   Up to 1.4.10, a renamed folder was a deleted one and a new one. That's still so for a rename that Linux doesn't report,
   for example one made in a computer. (Dec 2026)
+- **A project that MPC saves again is a new version of the same file.** MPC first moves the old project into a hidden
+  folder, `.MPC_tmp_backups`, writes the new one, and then deletes the hidden folder. For a large project, that takes
+  10 seconds or more. What's in that folder is only set aside: nothing is deleted or moved in the cloud until MPC is
+  done, and what takes its place takes over its file in the cloud. So the version history carries on, and the cloud has
+  the whole project at any time, even if the MPC is turned off during the save. The folder itself isn't uploaded. Up to
+  1.4.10, a Backup Folder took the old project for deleted. If **Delete from the cloud too** was off, each save that took
+  more than 2 seconds became another conflict copy. A Cloud Sync Folder sent every step to the cloud. It's in
+  `internal/vault/aside.go`, for both folder types. (Dec 2026)
 - **Offline is shown from what's known, not from what failed.** A request is tried again for up to several minutes, which is
   right for syncing in the background, but too long for a status or for someone who opens a file. The status is
   Offline as soon as the MPC has no network address, or when an account's cloud hasn't answered for 10 seconds

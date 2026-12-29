@@ -255,7 +255,7 @@ func (r *Root) pickChangeLocked(small bool) (job, bool) {
 	var taken map[place]*Entry
 	now := r.now()
 	for p, e := range r.ix.Entries {
-		if p == "" || e.Err != "" || e.Left || r.claimed[p] || busy[e] || now.Before(r.held[e]) {
+		if p == "" || e.Err != "" || e.Left || r.claimed[p] || busy[e] || now.Before(r.held[e]) || isAside(p) {
 			continue
 		}
 		kind, prio := "", 0

@@ -107,7 +107,7 @@ func (r *Root) nextDue() (time.Duration, bool) {
 	}
 	now, next, found := r.now(), r.env.QuietPeriod, false
 	for p, e := range r.ix.Entries {
-		if !e.Dirty || e.Dir || e.Err != "" || e.Left || r.openLocked(p, e) || now.Before(r.held[e]) {
+		if !e.Dirty || e.Dir || e.Err != "" || e.Left || r.openLocked(p, e) || now.Before(r.held[e]) || isAside(p) {
 			continue
 		}
 		found = true

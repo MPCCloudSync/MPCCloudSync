@@ -226,6 +226,9 @@ func (r *Root) watched(w *watcher, ev watchEvent) (scan, folder bool) {
 		}
 		return true, false
 	}
+	if ev.name == asideName && ev.mask&(unix.IN_DELETE|unix.IN_MOVED_FROM) != 0 {
+		return true, false // MPC finished saving: what didn't come back is deleted
+	}
 	if ev.name == "" || skipName(ev.name) {
 		return false, false
 	}

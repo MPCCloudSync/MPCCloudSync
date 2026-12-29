@@ -76,7 +76,7 @@ func (r *Root) Scan() error {
 	// gone from the folder: what's in a folder first, as when it's deleted in a Cloud Sync Folder
 	var gone []string
 	for p, e := range r.ix.Entries {
-		if s, ok := seen[p]; p != "" && (!ok || s.dir != e.Dir) {
+		if s, ok := seen[p]; p != "" && (!ok && !r.isAsideOnDrive(p) || ok && s.dir != e.Dir) {
 			gone = append(gone, p)
 		}
 	}

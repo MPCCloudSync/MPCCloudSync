@@ -16,6 +16,8 @@ Cloud Sync now gives way to music.
 - Fixed: If you deleted a folder on the MPC while someone changed or added a file in it in the cloud, that file could be deleted with the folder. The folder and the file are now kept.
 - Fixed: In a Backup Folder with **Delete from the cloud too** on, a file that someone changed in the cloud was deleted when you deleted it on the MPC. It now remains in the cloud.
 - Fixed: When you saved a project while a large file uploaded from the same folder, the project waited until the large file was done. It now uploads next to it.
+- Fixed: In a Backup Folder with **Delete from the cloud too** off, saving a larger project again left the old version under the project's name in the cloud. The new version was beside it as a conflict copy, with one more for each save. A save now updates the project in the cloud.
+- When you save a project again, the cloud now gets a new version of the same file, so its version history carries on. Before, the project was deleted and uploaded as a new file.
 - Fixed: Changes on the MPC waited until all background downloads in the folder were done. They now go first, even while a large file downloads. Turning off **Keep all files on the MPC**, or tapping **Pause**, now also stops the downloads.
 - Fixed: If you deleted a file while it downloaded in the background, Cloud Sync downloaded the rest of it anyway, and other files waited for that. A part of the file could also remain on the SD card.
 - Fixed: If the MPC restarted during a OneDrive upload that had already taken more than 15 minutes, the upload started over, and could wait another 30 minutes before that. It now continues where it stopped.

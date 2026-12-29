@@ -410,7 +410,7 @@ func (r *Root) Status() Status {
 		st.State = "paused"
 	}
 	// folders whose name the cloud refuses (or left on the MPC before they reached the cloud): what's inside them
-	// isn't waiting, it stays on the MPC with them
+	// isn't waiting, it stays on the MPC with them. Neither is what MPC has set aside while it saves.
 	var outside []string
 	for p, e := range r.ix.Entries {
 		if e.Dir && (IsNameProblem(e.Err) || e.Left && e.RID == "") {
@@ -421,7 +421,7 @@ func (r *Root) Status() Status {
 		if p == "" {
 			continue
 		}
-		if len(outside) > 0 && underAny(p, outside) {
+		if isAside(p) || len(outside) > 0 && underAny(p, outside) {
 			if e.Dir {
 				st.Folders++
 			} else {
@@ -466,7 +466,7 @@ func (r *Root) Status() Status {
 	// the batch: bytes still to upload now, against the most there was since nothing was waiting
 	var left int64
 	for p, e := range r.ix.Entries {
-		if p != "" && !e.Dir && e.Dirty && e.Local && e.Err == "" && !e.Left && !(len(outside) > 0 && underAny(p, outside)) {
+		if p != "" && !e.Dir && e.Dirty && e.Local && e.Err == "" && !e.Left && !isAside(p) && !(len(outside) > 0 && underAny(p, outside)) {
 			left += e.Size
 		}
 	}
@@ -1733,7 +1733,9 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	if err != nil {
 		r.mu.Lock()
 		if os.IsNotExist(err) && r.ix.get(rel) == e {
-			if r.Spec.Kind == KindBackup { // as Scan does
+			if r.Spec.Kind == KindBackup && r.isAsideOnDrive(rel) {
+				r.wroteLocked(e) // MPC is saving over it: the new one gets its turn
+			} else if r.Spec.Kind == KindBackup { // as Scan does
 				if r.Spec.MirrorDeletes {
 					r.buryLocked(rel, e)
 				}
@@ -1933,6 +1935,9 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	}
 	r.ix.setRID(rel, it.ID)
 	e.ETag, e.Hash, e.MTime = it.ETag, it.Hash, it.ModTime
+	if d, ok := r.ix.pathOfRID(parentRID); ok && isAside(rel) {
+		defer r.takePlaceLocked(join(d, name)) // set aside while it uploaded, and there can be a new one already
+	}
 	r.sentLocked(rel, e, fi, change, same, bad)
 	if !e.Dirty {
 		e.Size = fi.Size()

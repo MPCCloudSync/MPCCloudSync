@@ -93,6 +93,7 @@ Add `Cloud Sync test` as a Cloud Sync Folder. Run every test with OneDrive, and 
 | B20. A deleted folder that's in use in the cloud | Tap **Pause**. Delete a folder on the MPC. In the cloud, add a file to that folder. Tap **Resume**. | The folder and the new file are in the cloud and on the MPC. The other files in the folder are gone. **Recent activity** says why. |
 | B21. Saved while a large file is on its way | Copy a file of 500 MB into the folder. When the folder shows **Uploading**, save a project in the folder, make a folder with files in it, and rename and delete files. When everything is uploaded, tap **Free up space now**, turn on **Keep all files on the MPC**, and do the same while the large file downloads. | Each change is in the cloud within about 30 seconds, while the large file is still on its way. |
 | B22. Deleted while it downloads | Copy a file of 500 MB and 20 small files into the folder. When they're uploaded, tap **Free up space now**, and turn on **Keep all files on the MPC**. When the large file is partly downloaded, delete it on the MPC, and add a small file in the cloud. | The download stops within a few seconds, and nothing is listed under **Problems**. The new file is on the MPC soon after the next check of the cloud. |
+| B23. A project saved again | Save a project with at least 100 samples in the folder. When it's uploaded, change it in MPC, and save it again, twice. | In the cloud, the project file has a version history, and its samples have the dates of the first upload. There's no conflict copy, no second project, and no folder named `.MPC_tmp_backups`. |
 
 ## C. Backup Folder
 
@@ -114,6 +115,7 @@ Add `Cloud Sync test` as a Backup Folder. Run every test with OneDrive, and then
 | C12. A deleted folder that's in use in the cloud | The same as B20, with **Delete from the cloud too** on. | The folder and the new file remain in the cloud. The MPC doesn't get them back. |
 | C13. Renamed on the MPC | With **Delete from the cloud too** off, rename a folder with 100 files in it, and move one file to another folder. | In a few seconds, the cloud has the new names. Nothing uploads again, and nothing has the old names. |
 | C14. Saved while a large file uploads | The same as B21 without the download, with **Delete from the cloud too** on. | The same as B21. |
+| C15. A project saved again | The same as B23, once with **Delete from the cloud too** off, and once with it on. | The same as B23. |
 
 ## D. A folder in the cloud and files that can't sync
 

@@ -675,7 +675,7 @@ func (r *Root) WaitingChanges(most int) (out []WaitingChange, n int) {
 	now := r.now()
 	paused := r.Spec.Paused
 	for p, e := range r.ix.Entries {
-		if p == "" || e.Left || e.Err != "" || len(outside) > 0 && underAny(p, outside) {
+		if p == "" || e.Left || e.Err != "" || isAside(p) || len(outside) > 0 && underAny(p, outside) {
 			continue
 		}
 		w := WaitingChange{Path: p, Size: e.Size}
