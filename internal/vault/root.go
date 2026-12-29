@@ -653,7 +653,7 @@ func (r *Root) walk(ctx context.Context, p cloud.Provider, rid string, seen map[
 		}
 		r.hashed = nil
 		r.mu.Unlock()
-	})
+	}, nil)
 	return failed
 }
 
@@ -1278,11 +1278,9 @@ func (r *Root) Run(ctx context.Context) {
 				r.FreeUp(false)
 			}
 		}
-		wait := 30 * time.Second
-		if backoff > 0 {
-			wait = backoff
-		} else if due, ok := r.nextDue(); ok && due < wait {
-			wait = due + 10*time.Millisecond
+		wait := backoff
+		if wait == 0 {
+			wait = r.untilDue()
 		}
 		t := time.NewTimer(wait)
 		select {
@@ -1314,14 +1312,25 @@ func (r *Root) Push(ctx context.Context) error {
 	// Several changes at once (order.go). A failure that stops pushing (sign-in, network, ctx) lets the jobs already
 	// running finish, then returns.
 	var stop error
-	var failed []string // jobs that failed this push: not tried again until the next one
-	defer func() {
+	var failed []string    // jobs that failed: not tried again until the next push, or for a while if this one goes on
+	var failedAt time.Time // when the last one did
+	release := func() {
 		r.mu.Lock()
 		for _, k := range failed {
 			delete(r.claimed, k)
 		}
 		r.mu.Unlock()
-	}()
+		failed = nil
+	}
+	defer func() { release() }()
+	// Changes made meanwhile are sent too, next to a large file that takes long. What failed gets another try, as it
+	// would if this push had ended.
+	later := news{listen: func() bool { return stop == nil || cloud.Temporary(stop) }, came: func() {
+		if ctx.Err() == nil && r.now().Sub(failedAt) >= r.env.QuietPeriod {
+			stop = nil
+			release()
+		}
+	}}
 	next := func(small bool) (job, bool) {
 		if stop != nil {
 			return job{}, false
@@ -1336,6 +1345,7 @@ func (r *Root) Push(ctx context.Context) error {
 		if err == nil {
 			return
 		}
+		failedAt = r.now()
 		if stops {
 			if stop == nil {
 				stop = err
@@ -1373,7 +1383,7 @@ func (r *Root) Push(ctx context.Context) error {
 		}
 		r.markDirty()
 		r.mu.Unlock()
-	})
+	}, &later)
 	if stop != nil {
 		return stop
 	}

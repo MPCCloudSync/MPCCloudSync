@@ -189,6 +189,11 @@ remains readable. Open questions go at the end until they're settled.
   folders share. A change waits only for those that matter to it, such as the delete that frees its name. Those rules
   are all in `internal/vault/order.go`. Before, a delete or a move waited for everything else and ran alone.
   `TestRandomChanges` makes random changes while others are being sent, for both folder types. (Dec 2026)
+- **A save never waits for a large file.** A large file can upload or download for many minutes. So `inParallel` looks for
+  new work whenever something changes and when a file's 10 seconds are over, not only when a job ends. Changes go next to
+  large files that already upload, and next to background downloads. No new background download starts until they're
+  sent. Something that failed is tried again after 10 seconds, even if a large file is still uploading. Up to 1.4.10, a
+  project that was saved while a 500 MB file uploaded waited for the whole file. (Dec 2026)
 - **Changes that wait for each other are sorted out with a temporary name in the cloud.** A folder is renamed, a new one
   gets its old name, and the old one is moved into it. Or two files change places. Neither can go first, so the cloud's
   copy of one is called `name (moving date time)` for a moment. A conflict name, or uploading everything again, would be a

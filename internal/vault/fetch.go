@@ -242,11 +242,16 @@ func (p *progressWriter) Write(b []byte) (int, error) {
 // FetchAll downloads files that nobody waits for, several at once. each is called after each one, with how many are done.
 // If it returns false, no more are started.
 func (r *Root) FetchAll(ctx context.Context, paths []string, each func(n int, p string, err error) bool) {
-	r.fetchAll(ctx, paths, func(string) (bool, bool) { return true, true }, each)
+	r.fetchAll(ctx, paths, func(string) (bool, bool) { return true, true }, each, nil)
 }
 
-// fetchAll is FetchAll that asks before each file whether it's still wanted, and whether to go on at all.
-func (r *Root) fetchAll(ctx context.Context, paths []string, ask func(p string) (wanted, goOn bool), each func(n int, p string, err error) bool) {
+// sending is the job of fetchAll that isn't a download, but sends the changes on the MPC.
+const sending = ""
+
+// fetchAll is FetchAll that asks before each file whether it's still wanted, and whether to go on at all. With send,
+// changes on the MPC go first: when there are any, it sends them, next to the downloads that already run, and no other
+// download starts until that's done. If it can't send them, no more downloads start, and that's what it returns.
+func (r *Root) fetchAll(ctx context.Context, paths []string, ask func(p string) (wanted, goOn bool), each func(n int, p string, err error) bool, send func() error) (failed error) {
 	var small, large []string // in the order of paths
 	at := make(map[string]int, len(paths))
 	r.mu.Lock()
@@ -260,7 +265,16 @@ func (r *Root) fetchAll(ctx context.Context, paths []string, ask func(p string) 
 	}
 	r.mu.Unlock()
 	n, ended := 0, false
+	look, busy := false, false // look for changes to send; sending them
 	next := func(onlySmall bool) (string, bool) {
+		if busy {
+			return "", false
+		}
+		if look && !ended {
+			if look, busy = false, r.hasJob(); busy {
+				return sending, true
+			}
+		}
 		for !ended && ctx.Err() == nil {
 			from := &small
 			if !onlySmall && len(large) > 0 && (len(small) == 0 || at[large[0]] < at[small[0]]) {
@@ -281,12 +295,26 @@ func (r *Root) fetchAll(ctx context.Context, paths []string, ask func(p string) 
 		}
 		return "", false
 	}
-	inParallel(r, next, func(p string) error { return r.fetchKept(ctx, p) }, func(p string, err error) {
+	var changes *news
+	if send != nil {
+		changes = &news{listen: func() bool { return !busy }, came: func() { look = true }} // send hears of the rest
+	}
+	inParallel(r, next, func(p string) error {
+		if p == sending {
+			return send()
+		}
+		return r.fetchKept(ctx, p)
+	}, func(p string, err error) {
+		if p == sending {
+			busy, failed, ended = false, err, ended || err != nil
+			return
+		}
 		n++
 		if !each(n, p, err) {
 			ended = true
 		}
-	})
+	}, changes)
+	return failed
 }
 
 // errChanged is the end of a download whose file was deleted or got a new version meanwhile.
@@ -316,7 +344,7 @@ func (r *Root) fetchKept(ctx context.Context, p string) error {
 }
 
 // prefetch downloads the cloud-only files of a root (or pinned files) that should be kept on the MPC. Changes on the MPC go
-// first: when there are any to send, it stops and returns true.
+// first (fetchAll). If they can't be sent, it stops and returns true, so that Run finds out why.
 func (r *Root) prefetch(ctx context.Context) (changes bool) {
 	if r.Spec.Kind == KindBackup {
 		return false
@@ -333,17 +361,12 @@ func (r *Root) prefetch(ctx context.Context) (changes bool) {
 	}
 	r.mu.Unlock()
 	sort.Strings(want)
-	// What can't be sent now, because it just failed, doesn't hold up the downloads.
-	failed, looked := r.hasJob(), time.Now()
 	ask := func(p string) (bool, bool) {
-		if !failed && !changes && time.Since(looked) > time.Second {
-			changes, looked = r.hasJob(), time.Now()
-		}
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		return wanted(p, r.ix.get(p)), !changes && !r.Spec.Paused
+		return wanted(p, r.ix.get(p)), !r.Spec.Paused
 	}
-	r.fetchAll(ctx, want, ask, func(_ int, p string, err error) bool {
+	return r.fetchAll(ctx, want, ask, func(_ int, p string, err error) bool {
 		if err == nil {
 			return true
 		}
@@ -352,8 +375,7 @@ func (r *Root) prefetch(ctx context.Context) (changes bool) {
 		}
 		r.emit("error", p, "Download failed. Open the file to try again. Details: "+err.Error(), 0)
 		return true
-	})
-	return changes
+	}, func() error { return r.Push(ctx) }) != nil
 }
 
 // pinnedDirLocked: a folder above p is pinned.

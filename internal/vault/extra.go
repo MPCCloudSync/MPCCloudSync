@@ -1,6 +1,9 @@
 package vault
 
-import "sync"
+import (
+	"sync"
+	"time"
+)
 
 // PushWorkers is how many jobs each folder can always run at once, whatever their size. Two large files already use most of
 // a connection.
@@ -71,13 +74,21 @@ func (x *Extra) wakeLocked() {
 	}
 }
 
+// news lets inParallel hear of new work while its jobs run, not only when one of them ends. A large file can take many
+// minutes, and a project that's saved meanwhile mustn't wait for it.
+type news struct {
+	listen func() bool // whether to wait for some now
+	came   func()      // there's some, so next is asked again after this
+}
+
 // inParallel runs jobs of r several at once: up to PushWorkers of any size, and more small ones while the extra ones that
 // all folders share allow it. Everything that has to do with the cloud and isn't waited for goes through here: changes
 // (Push), downloads (FetchAll), and reading the cloud folder (Relist).
 //
 // next gives a job that can start now, or none. It's asked again after each job, and inParallel returns when it has none
-// and nothing runs. With small, it may only give a small one. next and done are never called at the same time.
-func inParallel[J any](r *Root, next func(small bool) (J, bool), run func(J) error, done func(J, error)) {
+// and nothing runs. With small, it may only give a small one. With more, it's also asked when something wakes the folder's
+// worker, and when a waiting file's turn comes. None of these functions are called at the same time.
+func inParallel[J any](r *Root, next func(small bool) (J, bool), run func(J) error, done func(J, error), more *news) {
 	type result struct {
 		j     J
 		extra bool
@@ -86,6 +97,20 @@ func inParallel[J any](r *Root, next func(small bool) (J, bool), run func(J) err
 	x, results := r.env.Extra, make(chan result)
 	running, extras := 0, 0 // running includes the extra ones
 	defer x.leave(r)
+	var turn *time.Timer // when the next waiting file's turn comes; nil when that has to be worked out
+	noTurn := func() {
+		if turn != nil {
+			turn.Stop()
+			turn = nil
+		}
+	}
+	defer noTurn()
+	woken := false
+	defer func() {
+		if woken {
+			r.Wake() // Run may have more to do about it than next has
+		}
+	}()
 	for {
 		var changed <-chan struct{} // set when other folders have the extra ones
 		for {
@@ -113,7 +138,22 @@ func inParallel[J any](r *Root, next func(small bool) (J, bool), run func(J) err
 		if running == 0 {
 			return
 		}
+		var wake <-chan struct{}
+		var due <-chan time.Time
+		if more != nil && more.listen() {
+			if turn == nil {
+				turn = time.NewTimer(r.untilDue())
+			}
+			wake, due = r.wake, turn.C
+		}
 		select {
+		case <-wake:
+			woken = true
+			noTurn()
+			more.came()
+		case <-due:
+			noTurn()
+			more.came()
 		case d := <-results:
 			running--
 			if d.extra {

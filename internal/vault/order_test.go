@@ -293,12 +293,11 @@ func TestDownloadsAtOnce(t *testing.T) {
 	}
 }
 
-// Downloads stop when they're no longer wanted, when the folder is paused, and when there are changes to send.
+// Downloads stop when they're no longer wanted, and when the folder is paused.
 func TestDownloadsStop(t *testing.T) {
 	for how, stop := range map[string]func(m onMPC){
 		"not kept on the MPC": func(m onMPC) { m.r.UpdateSpec(func(s *Spec) { s.KeepLocal = false }) },
 		"paused":              func(m onMPC) { m.r.UpdateSpec(func(s *Spec) { s.Paused = true }) },
-		"a change to send":    func(m onMPC) { m.write("New.wav", "new") },
 	} {
 		t.Run(how, func(t *testing.T) {
 			g := newRig(t)
@@ -310,8 +309,8 @@ func TestDownloadsStop(t *testing.T) {
 			r.env.Provider = func() (cloud.Provider, error) { return s, nil }
 			r.Spec.KeepLocal = true
 			time.AfterFunc(200*time.Millisecond, func() { stop(onMPC{t: t, r: r}) })
-			if changes := r.prefetch(context.Background()); changes != (how == "a change to send") {
-				t.Errorf("changes to send: %v", changes)
+			if r.prefetch(context.Background()) {
+				t.Error("changes that can't be sent")
 			}
 			if n := len(r.CloudOnlyPaths()); n < 100 {
 				t.Errorf("it went on: only %d files are left", n)

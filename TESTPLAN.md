@@ -91,6 +91,7 @@ Add `Cloud Sync test` as a Cloud Sync Folder. Run every test with OneDrive, and 
 | B18. Many changes at once | Copy 300 files of about 60 KB into ten new folders. When they're uploaded, move them all to another folder, rename that folder, and then delete it all. Then tap **Free up space now** on 300 other files, and turn on **Keep all files on the MPC**. | Each step finishes with up to 12 changes at once. The cloud and the MPC have the same files. No conflicts, and nothing under Problems. |
 | B19. Changes that depend on each other | Replace a name three times: delete X3, rename X2 to X3, rename X1 to X2, and save a new X1. Move two files out of a folder, delete the folder, make it again, and move one file back. Rename a folder, and make a new one with the old name. Rename another folder, make a new one with the old name, and move the first one into it. | The cloud has the same files and folders as the MPC, with the same content. No conflicts. |
 | B20. A deleted folder that's in use in the cloud | Tap **Pause**. Delete a folder on the MPC. In the cloud, add a file to that folder. Tap **Resume**. | The folder and the new file are in the cloud and on the MPC. The other files in the folder are gone. **Recent activity** says why. |
+| B21. Saved while a large file is on its way | Copy a file of 500 MB into the folder. When the folder shows **Uploading**, save a project in the folder, make a folder with files in it, and rename and delete files. When everything is uploaded, tap **Free up space now**, turn on **Keep all files on the MPC**, and do the same while the large file downloads. | Each change is in the cloud within about 30 seconds, while the large file is still on its way. |
 
 ## C. Backup Folder
 
@@ -111,6 +112,7 @@ Add `Cloud Sync test` as a Backup Folder. Run every test with OneDrive, and then
 | C11. Changes that depend on each other | The same as B19, with **Delete from the cloud too** on. | The same as B19. |
 | C12. A deleted folder that's in use in the cloud | The same as B20, with **Delete from the cloud too** on. | The folder and the new file remain in the cloud. The MPC doesn't get them back. |
 | C13. Renamed on the MPC | With **Delete from the cloud too** off, rename a folder with 100 files in it, and move one file to another folder. | In a few seconds, the cloud has the new names. Nothing uploads again, and nothing has the old names. |
+| C14. Saved while a large file uploads | The same as B21 without the download, with **Delete from the cloud too** on. | The same as B21. |
 
 ## D. A folder in the cloud and files that can't sync
 
