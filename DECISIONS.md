@@ -69,6 +69,11 @@ remains readable. Open questions go at the end until they're settled.
   long outage, or a restart without a connection, then started a OneDrive upload over, and the forgotten upload held a
   new file's name. The same goes for an upload that has to be cancelled first, because the file
   changed. The rule is the same for both clouds, and `internal/testnet` cuts the connection in the tests. (Dec 2026)
+- **The time when an upload expires isn't a reason to forget it.** OneDrive's uploads expire after 15 minutes, but every
+  part that arrives makes that later. Up to 1.4.10, Cloud Sync kept only the first time. After a restart, it forgot any
+  upload that had begun more than 15 minutes before, started over, and waited because the forgotten one held the name.
+  OneDrive is now always asked. An address that nothing asks for is removed a week after that time
+  (`internal/cloud/uploads.go`). (Dec 2026)
 - **Deleting a file while it uploads is the same as deleting it just before.** The upload stops between two parts, never
   during one, because only then is it certain that the cloud doesn't have the whole file. The unfinished upload is
   cancelled in the cloud too, so it doesn't hold the name. If all of the file has arrived already, the folder's own rule

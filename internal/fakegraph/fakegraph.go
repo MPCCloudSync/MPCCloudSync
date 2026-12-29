@@ -65,6 +65,7 @@ type Server struct {
 	DocumentsName string // the Documents folder's name (default "Documents"; "Dokumente" in German)
 	UserEmail     string
 	// Hooks for tests.
+	SessionLife time.Duration // how long an upload session lasts after it began, or after its last part (0 = a day)
 	FailNext   map[string]int // request path prefix -> status to return once
 	Throttle   time.Duration  // pause per 16 KB of file data sent or received (demos: transfers you can watch)
 	Requests   []string       // "METHOD path" log
@@ -757,8 +758,15 @@ func (s *Server) newSession(w http.ResponseWriter, r *http.Request, parent, name
 		ss.mtime = body.Item.FS.LastModifiedDateTime
 	}
 	s.sessions[sid] = ss
-	writeJSON(w, 200, map[string]any{"uploadUrl": "http://" + r.Host + "/upload/" + sid,
-		"expirationDateTime": time.Now().Add(24 * time.Hour).UTC().Format(time.RFC3339)})
+	writeJSON(w, 200, map[string]any{"uploadUrl": "http://" + r.Host + "/upload/" + sid, "expirationDateTime": s.sessionEnd()})
+}
+
+func (s *Server) sessionEnd() string {
+	life := s.SessionLife
+	if life == 0 {
+		life = 24 * time.Hour
+	}
+	return time.Now().Add(life).UTC().Format(time.RFC3339Nano)
 }
 
 func (s *Server) uploadFragment(w http.ResponseWriter, r *http.Request) {
@@ -782,7 +790,7 @@ func (s *Server) uploadFragment(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == "GET" { // where an unfinished upload carries on
 		writeJSON(w, 200, map[string]any{"nextExpectedRanges": []string{fmt.Sprintf("%d-", ss.got)},
-			"expirationDateTime": time.Now().Add(24 * time.Hour).UTC().Format(time.RFC3339)})
+			"expirationDateTime": s.sessionEnd()})
 		return
 	}
 	if r.Header.Get("Authorization") != "" {
@@ -808,7 +816,7 @@ func (s *Server) uploadFragment(w http.ResponseWriter, r *http.Request) {
 	ss.got += int64(len(data))
 	ss.size = total
 	if ss.got < total {
-		writeJSON(w, 202, map[string]any{"nextExpectedRanges": []string{fmt.Sprintf("%d-", ss.got)}})
+		writeJSON(w, 202, map[string]any{"nextExpectedRanges": []string{fmt.Sprintf("%d-", ss.got)}, "expirationDateTime": s.sessionEnd()})
 		return
 	}
 	delete(s.sessions, sid)

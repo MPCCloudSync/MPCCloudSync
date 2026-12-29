@@ -13,6 +13,9 @@ import (
 // dropped connection carries on where it stopped instead of starting over. With OneDrive, starting over isn't only
 // slower: an unfinished session holds the file's name ("A file with the same name is currently being uploaded")
 // until it expires, so a fresh session for the same name fails.
+//
+// Only the cloud knows whether an upload is gone, so it's asked, however old the upload is. OneDrive's sessions expire
+// after 15 minutes, but each part that arrives makes that later, and the MPC's clock can be wrong.
 type Uploads struct {
 	File string
 
@@ -27,8 +30,11 @@ type SavedUpload struct {
 	Size    int64     `json:"size"`
 	MTime   int64     `json:"mtime"` // UnixNano of the file's modification time
 	IfMatch string    `json:"ifMatch,omitempty"`
-	Expires time.Time `json:"expires,omitempty"`
+	Expires time.Time `json:"expires,omitempty"` // as the cloud said when it began; see forgetAfter
 }
+
+// forgetAfter is how long after that an upload is kept that nothing asked for again, such as one of a file that's gone.
+const forgetAfter = 7 * 24 * time.Hour
 
 // UploadKey names an upload: the file it replaces, or the name in its folder.
 func UploadKey(parentID, name, existingID string) string {
@@ -49,7 +55,7 @@ func (u *Uploads) load() {
 	}
 	now := time.Now()
 	for k, s := range u.m {
-		if !s.Expires.IsZero() && now.After(s.Expires) {
+		if !s.Expires.IsZero() && now.After(s.Expires.Add(forgetAfter)) {
 			delete(u.m, k)
 		}
 	}
@@ -95,11 +101,6 @@ func (u *Uploads) Get(key string) (SavedUpload, bool) {
 	defer u.mu.Unlock()
 	u.load()
 	s, ok := u.m[key]
-	if ok && !s.Expires.IsZero() && time.Now().After(s.Expires) {
-		delete(u.m, key)
-		u.save()
-		return SavedUpload{}, false
-	}
 	return s, ok
 }
 
