@@ -453,6 +453,15 @@ matched.
 The other tests ran on one of the four builds before those. Not run: E1 to E3, a recording in MPC in C6, and I9 on
 OneDrive that evening. It passed on an earlier build of the same day.
 
+**After publishing**, on December 29:
+
+| Test | Result |
+| --- | --- |
+| G1. Public download | Passed |
+| G2. Website | Passed |
+| G3. Update now | Not run. The MPC already had 1.5.0. |
+| G4. Install command | Passed, over the installed 1.5.0. MPC kept running. |
+
 ### 1.4.10, December 26, 2026
 
 First-generation MPC One, MPC 3.11.0. Everything here ran on the draft release. The automated tests for both clouds
