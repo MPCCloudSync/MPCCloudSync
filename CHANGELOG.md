@@ -2,6 +2,32 @@
 
 What changed in each version of MPC Cloud Sync, newest first. To install or update, see the [user manual](https://mpccloudsync.com/manual.html#install).
 
+## 1.5.0
+
+Cloud Sync now gives way to music.
+
+- Uploads, background downloads, and file checks now run at the lowest priority, so the MPC goes first when you play or load a project. They have no speed limit.
+- A file that you open on the MPC still downloads at normal priority. If it's already downloading in the background, Cloud Sync speeds it up.
+- Many small files now upload 4 to 5 times as fast, because up to 12 in a folder upload at once instead of 2.
+- Deletes, moves, new folders, and background downloads now also run up to 12 at once. Before, they ran one at a time or two at a time.
+- Cloud Sync Folders and Backup Folders now send changes in the same way.
+- When you rename or move a file or folder in a Backup Folder, it's now renamed or moved in the cloud too. Before, everything in it uploaded again, and unless **Delete from the cloud too** was on, the old copy remained in the cloud as well.
+- While files upload, Cloud Sync no longer holds up the SD card when it saves its list of your files.
+- Fixed: If you deleted a folder on the MPC while someone changed or added a file in it in the cloud, that file could be deleted with the folder. The folder and the file are now kept.
+- Fixed: In a Backup Folder with **Delete from the cloud too** on, a file that someone changed in the cloud was deleted when you deleted it on the MPC. It now remains in the cloud.
+- Fixed: When you saved a project while a large file uploaded from the same folder, the project waited until the large file was done. It now uploads next to it.
+- Fixed: In a Backup Folder with **Delete from the cloud too** off, saving a larger project again left the old version under the project's name in the cloud. The new version was beside it as a conflict copy, with one more for each save. A save now updates the project in the cloud.
+- When you save a project again, the cloud now gets a new version of the same file, so its version history carries on. Before, the project was deleted and uploaded as a new file.
+- Fixed: Changes on the MPC waited until all background downloads in the folder were done. They now go first, even while a large file downloads. Turning off **Keep all files on the MPC**, or tapping **Pause**, now also stops the downloads.
+- Fixed: If you deleted a file while it downloaded in the background, Cloud Sync downloaded the rest of it anyway, and other files waited for that. A part of the file could also remain on the SD card.
+- Fixed: If the MPC restarted during a OneDrive upload that had already taken more than 15 minutes, the upload started over, and could wait another 30 minutes before that. It now continues where it stopped.
+- Fixed: If you deleted a file while it downloaded, it was listed as a failed download. In **Stop syncing**, the whole folder's download stopped with an error.
+- Fixed: If you deleted a file while it uploaded, and another file took its name, the other file's old copy could remain in the cloud.
+- Fixed: In a Backup Folder with **Delete from the cloud too** on, the old copy of a file could remain in the cloud if you renamed the file just as a change to it was about to upload.
+- Fixed: If you renamed a folder, made a new one with its old name, and moved the old one into it before it had synced, the folder could stop syncing. Two files that changed places could get a conflict copy.
+- Fixed: If you opened Cloud Sync during a large upload, the folder's percentage started at 0. It now shows how much is uploaded.
+- Fixed: If a program saved a file again just as its upload began, the upload could stand still for a minute.
+
 ## 1.4.10
 
 Large uploads now continue after a longer outage.

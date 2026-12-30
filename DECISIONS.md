@@ -69,6 +69,11 @@ remains readable. Open questions go at the end until they're settled.
   long outage, or a restart without a connection, then started a OneDrive upload over, and the forgotten upload held a
   new file's name. The same goes for an upload that has to be cancelled first, because the file
   changed. The rule is the same for both clouds, and `internal/testnet` cuts the connection in the tests. (Dec 2026)
+- **The time when an upload expires isn't a reason to forget it.** OneDrive's uploads expire after 15 minutes, but every
+  part that arrives makes that later. Up to 1.4.10, Cloud Sync kept only the first time. After a restart, it forgot any
+  upload that had begun more than 15 minutes before, started over, and waited because the forgotten one held the name.
+  OneDrive is now always asked. An address that nothing asks for is removed a week after that time
+  (`internal/cloud/uploads.go`). (Dec 2026)
 - **Deleting a file while it uploads is the same as deleting it just before.** The upload stops between two parts, never
   during one, because only then is it certain that the cloud doesn't have the whole file. The unfinished upload is
   cancelled in the cloud too, so it doesn't hold the name. If all of the file has arrived already, the folder's own rule
@@ -173,11 +178,50 @@ remains readable. Open questions go at the end until they're settled.
   delete removed it too. If the item changed in the cloud, the delete finds out and the cloud's version comes back. A
   delete is also dropped if something on the MPC is that very item. (Dec 2026)
 - **A folder is deleted in the cloud only after everything that was moved out of it has been moved there too**
-  (`nextTombLocked`). Deleting it first deleted those files. The cloud's list of changes can still have those files in
+  (`inFoldersLocked`). Deleting it first deleted those files. The cloud's list of changes can still have those files in
   the deleted folder, for example because they were uploaded to it a moment before. That says where they were, and isn't
   someone moving them out of the synced folder (`applyLocked`). Up to 1.4.8, Cloud Sync took it for that, removed the
   files from the MPC, and forgot to move them in the cloud, so the folder's delete took them along. In the same way, a
   file that was moved on the MPC into a folder that someone deletes in the cloud stays. (Dec 2026)
+- **A folder is deleted in the cloud only when it's empty there.** What was in it on the MPC is deleted first, one by one,
+  and then Cloud Sync looks into the folder (`keepsFolder`). If someone changed a file in it or added one, the folder is
+  kept. A Cloud Sync Folder gets it back, and a Backup Folder leaves it in the cloud. Up to 1.4.10, a changed file could
+  be deleted with its folder, and a Backup Folder with **Delete from the cloud too** didn't look at all. In Google Drive,
+  Cloud Sync can't see what someone else added, but Google refuses to delete a folder that has it, so that's kept too.
+  (Dec 2026)
+- **Every kind of change runs several at once, in the same way in both folder types.** That's uploads, new folders, moves,
+  deletes, background downloads, and reading a cloud folder. They all go through `inParallel`, with one limit that all
+  folders share. A change waits only for those that matter to it, such as the delete that frees its name. Those rules
+  are all in `internal/vault/order.go`. Before, a delete or a move waited for everything else and ran alone.
+  `TestRandomChanges` makes random changes while others are being sent, for both folder types. (Dec 2026)
+- **A save never waits for a large file.** A large file can upload or download for many minutes. So `inParallel` looks for
+  new work whenever something changes and when a file's 10 seconds are over, not only when a job ends. Changes go next to
+  large files that already upload, and next to background downloads. No new background download starts until they're
+  sent. Something that failed is tried again after 10 seconds, even if a large file is still uploading. Up to 1.4.10, a
+  project that was saved while a 500 MB file uploaded waited for the whole file. (Dec 2026)
+- **A background download ends when nobody wants the file anymore.** That's when it's deleted, on the MPC or in the cloud,
+  when it gets a new version, when **Keep all files on the MPC** is turned off, and when the folder is paused. A program
+  that has the file open still gets it. If the file itself remains, what's downloaded is kept, and the next download
+  carries on from there. Everything else that's left of downloads is removed when Cloud Sync starts. The list of files to
+  download is made again when something changes, so new files don't wait for a large one. Up to 1.4.10, a deleted file
+  was downloaded to the end, the files after it waited for that, and a part of it could remain on the SD card. (Dec 2026)
+- **Changes that wait for each other are sorted out with a temporary name in the cloud.** A folder is renamed, a new one
+  gets its old name, and the old one is moved into it. Or two files change places. Neither can go first, so the cloud's
+  copy of one is called `name (moving date time)` for a moment. A conflict name, or uploading everything again, would be a
+  poor answer to a rename. (Dec 2026)
+- **A rename in a Backup Folder is a rename in the cloud.** Linux reports a move as two events that belong together, so the
+  watcher tells the index (`movedOnDrive`), and the move is sent as in a Cloud Sync Folder. Nothing is uploaded again, no
+  matter how large the folder is. This doesn't depend on **Delete from the cloud too**, because a rename deletes nothing.
+  Up to 1.4.10, a renamed folder was a deleted one and a new one. That's still so for a rename that Linux doesn't report,
+  for example one made in a computer. (Dec 2026)
+- **A project that MPC saves again is a new version of the same file.** MPC first moves the old project into a hidden
+  folder, `.MPC_tmp_backups`, writes the new one, and then deletes the hidden folder. For a large project, that takes
+  10 seconds or more. What's in that folder is only set aside: nothing is deleted or moved in the cloud until MPC is
+  done, and what takes its place takes over its file in the cloud. So the version history carries on, and the cloud has
+  the whole project at any time, even if the MPC is turned off during the save. The folder itself isn't uploaded. Up to
+  1.4.10, a Backup Folder took the old project for deleted. If **Delete from the cloud too** was off, each save that took
+  more than 2 seconds became another conflict copy. A Cloud Sync Folder sent every step to the cloud. It's in
+  `internal/vault/aside.go`, for both folder types. (Dec 2026)
 - **Offline is shown from what's known, not from what failed.** A request is tried again for up to several minutes, which is
   right for syncing in the background, but too long for a status or for someone who opens a file. The status is
   Offline as soon as the MPC has no network address, or when an account's cloud hasn't answered for 10 seconds
@@ -351,8 +395,11 @@ remains readable. Open questions go at the end until they're settled.
 
 ## Open questions
 
-- **Limits for background work, planned for 1.5.** Cloud Sync has no limits today, and nobody has shown yet that it affects
-  playback. The plan is in [plans/1.5-background-limits.md](plans/1.5-background-limits.md): measure with a project
-  playing first, then give checksums low priority and background transfers a speed limit. 1.4.10 has only the upload fix.
-  (Dec 2026)
+- **Background work at low priority, for 1.5.** Uploads, checksums, and downloads that nobody waits for run in a second
+  program at the lowest priority for the processor and the SD card, so MPC goes first. They also use the card in small
+  pieces, because a card can't stop what it has started. There's no speed limit, because that would slow uploads down when
+  the MPC has nothing else to do. The service itself remains at normal priority,
+  because MPC opens files through it. Up to 12 small jobs in a folder run at once instead of 2. All folders share
+  the extra ones equally, so many folders don't add up to more than the MPC and the clouds can take. The plan is in
+  [plans/1.5-background-limits.md](plans/1.5-background-limits.md). 1.4.10 has none of this. (Dec 2026)
 - **Second-generation MPCs.** The 64-bit build is untested on a device.

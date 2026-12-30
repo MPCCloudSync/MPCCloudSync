@@ -102,6 +102,11 @@ type Env struct {
 	OpenForWriting func() map[FileID]bool
 	// HashFile is the provider's content hash (cloud.Item.Hash's form); default OneDrive's QuickXorHash.
 	HashFile func(io.Reader) (string, error)
+	// HashLow is HashFile at low priority, in another program (internal/background). It reads all of f and can fail. Default:
+	// none, so HashFile does all of it.
+	HashLow func(ctx context.Context, f *os.File) (string, error)
+	// Extra is what this folder shares with the others for uploading more small files at once. Default: none.
+	Extra *Extra
 	// Connected reports whether the MPC is on a network at all; without it, nothing is downloaded. Default: always.
 	Connected func() bool
 }
@@ -132,7 +137,8 @@ type Root struct {
 	watching              bool            // Linux reports on the whole folder
 	fetching              map[*Entry]*fetchOp
 	transfers             map[string]*Progress
-	claimed               map[string]bool // jobs running now (Push)
+	claimed               map[string]bool // jobs running now, or that failed in this push (Push)
+	running               map[string]job  // jobs running now, by key (order.go)
 	state                 string
 	detail                string
 	tech                  string // Status.Tech
@@ -142,10 +148,11 @@ type Root struct {
 	wake                  chan struct{}
 	saveTimer             *time.Timer
 	conflictN             int
-	unclaimed             []string             // files on the MPC to look at again (claim): they couldn't be renamed just now
-	matched               int                  // files found already in the cloud with the same content since the last summary
-	matchedBytes          int64                // and their size
-	deleted               map[string]time.Time // what Cloud Sync deleted in the cloud lately, by remote id (goneLocked)
+	unclaimed             []string              // files on the MPC to look at again (claim): they couldn't be renamed just now
+	matched               int                   // files found already in the cloud with the same content since the last summary
+	matchedBytes          int64                 // and their size
+	deleted               map[string]time.Time  // what Cloud Sync deleted in the cloud lately, by remote id (goneLocked)
+	moved                 map[string][]sentMove // and what it moved there (goneLocked)
 }
 
 func (r *Root) now() time.Time {
@@ -222,12 +229,16 @@ func (r *Root) Wake() {
 func (r *Root) markDirty() {
 	r.dirtyIx = true
 	if r.saveTimer == nil {
-		r.saveTimer = time.AfterFunc(2*time.Second, func() { r.Save() })
+		r.saveTimer = time.AfterFunc(2*time.Second, func() { r.save(true) })
 	}
 }
 
 // Save writes the index now.
-func (r *Root) Save() error {
+func (r *Root) Save() error { return r.save(false) }
+
+// save writes the index, gently if nobody waits for it. It's written every 2 seconds while files upload, and can be several
+// megabytes. In one piece, MPC would wait that long for the card each time.
+func (r *Root) save(gently bool) error {
 	r.saveMu.Lock()
 	defer r.saveMu.Unlock()
 	r.mu.Lock()
@@ -240,7 +251,7 @@ func (r *Root) Save() error {
 	b, err := marshalIndex(r.ix)
 	r.mu.Unlock()
 	if err == nil {
-		err = saveIndexFile(filepath.Join(r.Spec.StoreDir, "index.json"), b)
+		err = saveIndexFile(filepath.Join(r.Spec.StoreDir, "index.json"), b, gently)
 	}
 	if err != nil {
 		r.mu.Lock()
@@ -399,7 +410,7 @@ func (r *Root) Status() Status {
 		st.State = "paused"
 	}
 	// folders whose name the cloud refuses (or left on the MPC before they reached the cloud): what's inside them
-	// isn't waiting, it stays on the MPC with them
+	// isn't waiting, it stays on the MPC with them. Neither is what MPC has set aside while it saves.
 	var outside []string
 	for p, e := range r.ix.Entries {
 		if e.Dir && (IsNameProblem(e.Err) || e.Left && e.RID == "") {
@@ -410,7 +421,7 @@ func (r *Root) Status() Status {
 		if p == "" {
 			continue
 		}
-		if len(outside) > 0 && underAny(p, outside) {
+		if isAside(p) || len(outside) > 0 && underAny(p, outside) {
 			if e.Dir {
 				st.Folders++
 			} else {
@@ -453,24 +464,24 @@ func (r *Root) Status() Status {
 	}
 	st.Pending += len(r.ix.Tomb)
 	// the batch: bytes still to upload now, against the most there was since nothing was waiting
-	var left int64
+	var left, sent int64
 	for p, e := range r.ix.Entries {
-		if p != "" && !e.Dir && e.Dirty && e.Local && e.Err == "" && !e.Left && !(len(outside) > 0 && underAny(p, outside)) {
+		if p != "" && !e.Dir && e.Dirty && e.Local && e.Err == "" && !e.Left && !isAside(p) && !(len(outside) > 0 && underAny(p, outside)) {
 			left += e.Size
 		}
 	}
 	for _, t := range r.transfers {
 		st.Transfers = append(st.Transfers, *t)
 		if t.Up {
-			left -= min(t.Done, t.Total)
+			sent += min(t.Done, t.Total)
 		}
 	}
-	left = max(left, 0)
+	left = max(left-sent, 0)
 	switch {
 	case left == 0:
 		r.batchTotal = 0
 	case r.batchTotal == 0:
-		r.batchTotal = left
+		r.batchTotal = left + sent // nobody looks while the screens are closed, so a file can be partly up already
 	case left > r.batchLeft:
 		r.batchTotal += left - r.batchLeft // files joined the batch
 	}
@@ -572,36 +583,7 @@ func (r *Root) Relist(ctx context.Context) error {
 	}
 	r.mu.Unlock()
 	seen := map[string]bool{rid: true}
-	var walk func(dirRID string) error
-	walk = func(dirRID string) error {
-		asked := time.Now()
-		kids, err := p.Children(ctx, dirRID)
-		if err != nil {
-			return err
-		}
-		for i := range kids {
-			kids[i].ParentID = dirRID
-		}
-		r.prehash(kids)
-		r.mu.Lock()
-		for _, it := range kids {
-			seen[it.ID] = true
-			if !r.goneLocked(it, asked) {
-				r.applyLocked(it, true)
-			}
-		}
-		r.hashed = nil
-		r.mu.Unlock()
-		for _, it := range kids {
-			if it.Folder {
-				if err := walk(it.ID); err != nil {
-					return err
-				}
-			}
-		}
-		return nil
-	}
-	if err := walk(rid); err != nil {
+	if err := r.walk(ctx, p, rid, seen); err != nil {
 		return err
 	}
 	// Whatever the index has a remote id for and the walk didn't see is gone from the cloud.
@@ -625,6 +607,54 @@ func (r *Root) Relist(ctx context.Context) error {
 	r.mu.Unlock()
 	r.Wake()
 	return nil
+}
+
+// walk reads the cloud folder rid and all folders in it, several at once, and applies what's there. It adds the remote ids
+// to seen.
+func (r *Root) walk(ctx context.Context, p cloud.Provider, rid string, seen map[string]bool) error {
+	type listing struct {
+		dir   string // remote id
+		asked time.Time
+		kids  []cloud.Item
+	}
+	dirs, failed := []string{rid}, error(nil)
+	next := func(bool) (*listing, bool) {
+		if len(dirs) == 0 || failed != nil {
+			return nil, false
+		}
+		l := &listing{dir: dirs[0]}
+		dirs = dirs[1:]
+		return l, true
+	}
+	inParallel(r, next, func(l *listing) (err error) {
+		l.asked = time.Now()
+		l.kids, err = p.Children(ctx, l.dir)
+		return err
+	}, func(l *listing, err error) {
+		if failed != nil {
+			return
+		}
+		if failed = err; err != nil {
+			return
+		}
+		for i := range l.kids {
+			l.kids[i].ParentID = l.dir
+		}
+		r.prehash(ctx, l.kids)
+		r.mu.Lock()
+		for _, it := range l.kids {
+			seen[it.ID] = true
+			if !r.goneLocked(it, l.asked) {
+				r.applyLocked(it, true)
+			}
+			if it.Folder {
+				dirs = append(dirs, it.ID) // after its own folder, so that its place is known
+			}
+		}
+		r.hashed = nil
+		r.mu.Unlock()
+	}, nil)
+	return failed
 }
 
 // Ready reports whether the root has been listed at least once.
@@ -670,7 +700,7 @@ func (r *Root) Owns(it cloud.Item) bool {
 
 // ApplyChanges takes items from the account's change feed, in feed order. asked is when the feed was asked for them.
 func (r *Root) ApplyChanges(items []cloud.Item, asked time.Time) {
-	r.prehash(items)
+	r.prehash(context.Background(), items)
 	r.mu.Lock()
 	for _, it := range items {
 		if !r.goneLocked(it, asked) {
@@ -702,7 +732,7 @@ func (r *Root) applyLocked(it cloud.Item, listing bool) {
 		return
 	}
 	parentPath, parentKnown := r.ix.pathOfRID(it.ParentID)
-	if known && !parentKnown && !it.Deleted && r.Spec.Kind != KindBackup {
+	if known && !parentKnown && !it.Deleted {
 		// In a folder that was deleted on the MPC. Its files were moved out of it first, so this isn't someone moving the
 		// item out of this root. It must keep its place on the MPC, and get out of that folder before the delete is sent.
 		if _, done := r.deleted[it.ParentID]; done {
@@ -710,9 +740,14 @@ func (r *Root) applyLocked(it cloud.Item, listing bool) {
 		}
 		if r.buriedLocked(it.ParentID) {
 			e := r.ix.get(oldPath)
-			e.Moved, e.From = true, it.ParentID
-			r.takeLocked(it, e)
+			e.Moved, e.From, e.Was = true, it.ParentID, it.Name
+			if r.Spec.Kind != KindBackup {
+				r.takeLocked(it, e)
+			}
 			return
+		}
+		if e := r.ix.get(oldPath); r.Spec.Kind == KindBackup && e.Moved && e.From == it.ParentID {
+			return // a folder that was deleted on the MPC only
 		}
 	}
 	if it.Deleted || (known && !parentKnown && it.ParentID != "") {
@@ -748,7 +783,7 @@ func (r *Root) applyLocked(it cloud.Item, listing bool) {
 	}
 	e := r.ix.get(oldPath)
 	if e.Moved {
-		e.From = it.ParentID
+		e.From, e.Was = it.ParentID, it.Name
 	}
 	if oldPath != newPath && !e.Moved {
 		if other := r.ix.get(newPath); other != nil {
@@ -946,7 +981,10 @@ func (r *Root) applyBackupLocked(it cloud.Item, known bool, oldPath, newPath str
 		return
 	}
 	e := r.ix.get(oldPath)
-	if e.As != "" && newPath == oldPath {
+	if e.Moved { // on the MPC, and not in the cloud yet: this is where it is there
+		e.From, e.Was = it.ParentID, it.Name
+		newPath = oldPath
+	} else if e.As != "" && newPath == oldPath {
 		e.As = "" // the MPC's version got the file's own name in the cloud: nothing is beside it anymore
 	}
 	if as := e.As; as != "" && newPath == join(parentOf(oldPath), as) {
@@ -986,7 +1024,7 @@ func (r *Root) knownElsewhereLocked(p string, e *Entry, it cloud.Item, parentRID
 		return false
 	}
 	if r.Spec.Kind == KindBackup {
-		r.forgetRemoteLocked(old) // the MPC's copy goes up again under its own name
+		r.uploadAgainLocked(old, it.ID) // under its own name
 		return false
 	}
 	if same && !r.ix.get(old).Moved {
@@ -1071,6 +1109,7 @@ func (r *Root) renameLocalLocked(p, q string) error {
 	return os.Rename(from, to)
 }
 
+// localHash runs with r.mu held, so MPC may be waiting for it: never at low priority.
 func (r *Root) localHash(p string) string {
 	file := r.local(p)
 	if m, ok := r.hashed[file]; ok {
@@ -1090,7 +1129,7 @@ type hashMemo struct {
 // prehash hashes, without holding r.mu, the files on the MPC that applying items will compare with the cloud's
 // copies (files the index has no cloud identity for yet, as after a rebuild). Hashing under r.mu held up everything
 // else (the browser, the Cloud Sync screen) for as long as a folder's files took to read.
-func (r *Root) prehash(items []cloud.Item) {
+func (r *Root) prehash(ctx context.Context, items []cloud.Item) {
 	r.mu.Lock()
 	var files []string
 	for _, it := range items {
@@ -1119,7 +1158,7 @@ func (r *Root) prehash(items []cloud.Item) {
 		if err != nil {
 			continue
 		}
-		if h := r.hashFile(f); h != "" {
+		if h := r.hashFileLow(ctx, f); h != "" {
 			memo[f] = hashMemo{fi.Size(), fi.ModTime(), h}
 		}
 	}
@@ -1154,6 +1193,46 @@ func (r *Root) hashOf(f io.Reader) (string, error) {
 	return qxhash.Base64(h), nil
 }
 
+// lowSize is the smallest file whose checksum is worked out in the other program. Smaller ones take less time than handing them over.
+var lowSize int64 = 4 << 20
+
+// hashLow is hashOf for work that nobody waits for: at low priority if the file is large. It must never run with r.mu
+// held, or MPC could have to wait for it. If MPC starts to wait for the file (cloud.WithHurry), the rest is at normal
+// priority. The checksum is never skipped: if the other program fails, it's worked out here.
+func (r *Root) hashLow(ctx context.Context, f *os.File) (string, error) {
+	if fi, err := f.Stat(); r.env.HashLow != nil && !cloud.HurryOf(ctx).Is() && err == nil && fi.Size() >= lowSize {
+		h, err := r.env.HashLow(ctx, f)
+		if err == nil && h != "" {
+			return h, nil
+		}
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return "", err
+	}
+	return r.hashOf(f)
+}
+
+// hashFileLow is hashFile the same way.
+func (r *Root) hashFileLow(ctx context.Context, file string) string {
+	f, err := os.Open(file)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	h, err := r.hashLow(ctx, f)
+	if err != nil {
+		return ""
+	}
+	return h
+}
+
+func (r *Root) lowHash(ctx context.Context) func(string) string {
+	return func(file string) string { return r.hashFileLow(ctx, file) }
+}
+
 func (r *Root) noteLocalStat(p string, e *Entry) {
 	if fi, err := os.Stat(r.local(p)); err == nil {
 		e.LSize, e.LMTime = fi.Size(), fi.ModTime()
@@ -1166,13 +1245,14 @@ func (r *Root) noteLocalStat(p string, e *Entry) {
 func (r *Root) Run(ctx context.Context) {
 	tick := time.NewTicker(30 * time.Second)
 	defer tick.Stop()
+	r.cleanPartial()
 	backoff := time.Duration(0)
 	for {
 		r.mu.Lock()
 		again := r.unclaimed
 		r.unclaimed = nil
 		r.mu.Unlock()
-		r.claim(again)
+		r.claim(again, r.lowHash(ctx))
 		if !r.Paused() {
 			err := r.Push(ctx)
 			switch {
@@ -1193,15 +1273,15 @@ func (r *Root) Run(ctx context.Context) {
 				r.setError(err)
 			}
 			if err == nil {
-				r.prefetch(ctx)
+				if r.prefetch(ctx) {
+					continue // changes to send came up
+				}
 				r.FreeUp(false)
 			}
 		}
-		wait := 30 * time.Second
-		if backoff > 0 {
-			wait = backoff
-		} else if due, ok := r.nextDue(); ok && due < wait {
-			wait = due + 10*time.Millisecond
+		wait := backoff
+		if wait == 0 {
+			wait = r.untilDue()
 		}
 		t := time.NewTimer(wait)
 		select {
@@ -1214,14 +1294,6 @@ func (r *Root) Run(ctx context.Context) {
 		}
 		t.Stop()
 	}
-}
-
-
-type job struct {
-	kind string // "delete", "mkdir", "move", "upload"
-	path string
-	e    *Entry
-	tomb Tombstone
 }
 
 // Push sends every local change it can to the cloud: deletes, new folders, moves, then files.
@@ -1238,89 +1310,81 @@ func (r *Root) Push(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	// Up to PushWorkers uploads and new folders at once (thousands of small files are mostly waiting on the cloud);
-	// deletes and moves change the tree, so they run alone. A failure that stops pushing (sign-in, network, ctx)
-	// lets the jobs already running finish, then returns.
-	type done struct {
-		j   job
-		err error
-	}
-	results := make(chan done)
-	running, alone := 0, false
+	// Several changes at once (order.go). A failure that stops pushing (sign-in, network, ctx) lets the jobs already
+	// running finish, then returns.
 	var stop error
-	var failed []string // jobs that failed this push: not tried again until the next one
-	defer func() {
+	var failed []string    // jobs that failed: not tried again until the next push, or for a while if this one goes on
+	var failedAt time.Time // when the last one did
+	release := func() {
 		r.mu.Lock()
 		for _, k := range failed {
 			delete(r.claimed, k)
 		}
 		r.mu.Unlock()
-	}()
-	for {
-		for stop == nil && !alone && running < PushWorkers {
-			j, ok := r.nextJob(running > 0)
-			if !ok {
-				break
-			}
-			running++
-			alone = j.kind == "delete" || j.kind == "move"
-			go func(j job) { results <- done{j, r.runJob(ctx, p, j)} }(j)
+		failed = nil
+	}
+	defer func() { release() }()
+	// Changes made meanwhile are sent too, next to a large file that takes long. What failed gets another try, as it
+	// would if this push had ended.
+	later := news{listen: func() bool { return stop == nil || cloud.Temporary(stop) }, came: func() {
+		if ctx.Err() == nil && r.now().Sub(failedAt) >= r.env.QuietPeriod {
+			stop = nil
+			release()
 		}
-		if running == 0 {
-			break
+	}}
+	next := func(small bool) (job, bool) {
+		if stop != nil {
+			return job{}, false
 		}
-		d := <-results
-		running--
-		if d.j.kind == "delete" || d.j.kind == "move" {
-			alone = false
-		}
+		return r.nextJob(small)
+	}
+	inParallel(r, next, func(j job) error { return r.runJob(ctx, p, j) }, func(j job, err error) {
+		stops := err != nil && (errors.Is(err, cloud.ErrAuth) || cloud.Temporary(err) || ctx.Err() != nil)
 		r.mu.Lock()
-		if d.err != nil && !errors.Is(d.err, cloud.ErrAuth) && !cloud.Temporary(d.err) && ctx.Err() == nil {
-			failed = append(failed, d.j.key()) // stays claimed for the rest of this push
-		} else {
-			delete(r.claimed, d.j.key())
-		}
+		r.finishLocked(j, err != nil && !stops) // a failed one stays claimed for the rest of this push
 		r.mu.Unlock()
-		if d.err == nil {
-			continue
+		if err == nil {
+			return
 		}
-		if errors.Is(d.err, cloud.ErrAuth) || cloud.Temporary(d.err) || ctx.Err() != nil {
+		failedAt = r.now()
+		if stops {
 			if stop == nil {
-				stop = d.err
+				stop = err
 			}
-			continue
+			return
 		}
-		if errors.Is(d.err, errNameHeld) {
+		failed = append(failed, j.key())
+		if errors.Is(err, errNameHeld) {
 			r.mu.Lock()
 			if r.held == nil {
 				r.held = map[*Entry]time.Time{}
 			}
-			r.held[d.j.e] = r.now().Add(HeldRetry)
+			r.held[j.e] = r.now().Add(HeldRetry)
 			r.mu.Unlock()
-			r.emit("info", d.j.path, "OneDrive is still holding this name for an earlier upload that didn't finish. "+
+			r.emit("info", j.path, "OneDrive is still holding this name for an earlier upload that didn't finish. "+
 				"Cloud Sync tries again in 30 minutes.", 0)
-			continue
+			return
 		}
-		r.emit("error", d.j.path, d.err.Error(), 0)
+		r.emit("error", j.path, err.Error(), 0)
 		r.mu.Lock()
-		if d.j.e != nil && r.ix.get(d.j.path) == d.j.e {
+		if j.e != nil && r.ix.get(j.path) == j.e {
 			// a file is only set aside (shown as can't sync) after failing 3 times in a row; Sync now and the next
 			// start try it again
 			if r.fails == nil {
 				r.fails = map[*Entry]int{}
 			}
-			r.fails[d.j.e]++
-			if r.fails[d.j.e] >= 3 {
-				d.j.e.Err, d.j.e.Tech = shortErr(d.err), d.err.Error()
-				delete(r.fails, d.j.e)
+			r.fails[j.e]++
+			if r.fails[j.e] >= 3 {
+				j.e.Err, j.e.Tech = shortErr(err), err.Error()
+				delete(r.fails, j.e)
 			}
 		}
-		if d.j.kind == "delete" {
-			r.dropTombLocked(d.j.tomb.RID)
+		if j.kind == "delete" {
+			r.dropTombLocked(j.tomb.RID)
 		}
 		r.markDirty()
 		r.mu.Unlock()
-	}
+	}, &later)
 	if stop != nil {
 		return stop
 	}
@@ -1414,114 +1478,6 @@ func depth(p string) int {
 	return strings.Count(p, "/") + 1
 }
 
-// nextJob picks the next piece of work, in a safe order.
-// PushWorkers is how many uploads (and new folders) run at once: 2 halves the waiting on the cloud for thousands of
-// small files without competing much with MPC for the SD card.
-var PushWorkers = 2
-
-// key identifies a job while it runs, so no other worker takes the same one.
-func (j job) key() string {
-	if j.kind == "delete" {
-		return "\x00" + j.tomb.RID
-	}
-	return j.path
-}
-
-// nextJob picks the next job and claims it: deletes first, then new folders, moves and uploads, shallowest first.
-// With others running (parallel), it only gives uploads and new folders.
-func (r *Root) nextJob(parallel bool) (job, bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.Spec.Paused {
-		return job{}, false // Pause stops new uploads at once; the ones running finish
-	}
-	if r.claimed == nil {
-		r.claimed = map[string]bool{}
-	}
-	t, some, waiting := r.nextTombLocked()
-	if some {
-		if parallel {
-			return job{}, false // a delete waits for the running jobs, then runs alone
-		}
-		j := job{kind: "delete", path: t.Path, tomb: t}
-		r.claimed[j.key()] = true
-		return j, true
-	}
-	var best job
-	found := false
-	var bp, bd int
-	consider := func(kind, p string, e *Entry, prio int) {
-		if parallel && kind == "move" {
-			return
-		}
-		d := depth(p)
-		if !found || prio < bp || prio == bp && (d < bd || d == bd && p < best.path) {
-			found, bp, bd, best = true, prio, d, job{kind: kind, path: p, e: e}
-		}
-	}
-	now := r.now()
-	for p, e := range r.ix.Entries {
-		if p == "" || e.Err != "" || e.Left || r.claimed[p] || now.Before(r.held[e]) {
-			continue
-		}
-		parent := r.ix.get(parentOf(p))
-		if parent == nil || parent.RID == "" {
-			continue // its folder isn't in the cloud yet
-		}
-		if r.waitsLocked(e) || waiting[p] {
-			continue
-		}
-		switch {
-		case e.Dir && e.RID == "":
-			consider("mkdir", p, e, 1)
-		case e.Moved && e.RID != "":
-			consider("move", p, e, 2)
-		case !e.Dir && e.Dirty && e.Local:
-			if r.settledLocked(p, e) {
-				consider("upload", p, e, 3)
-			}
-		}
-	}
-	if found {
-		r.claimed[best.key()] = true
-	}
-	return best, found
-}
-
-// buryLocked notes that e, at p, was deleted on the MPC, so that it's deleted in the cloud too.
-func (r *Root) buryLocked(p string, e *Entry) {
-	if e.RID == "" {
-		return
-	}
-	t := Tombstone{RID: e.RID, ETag: e.ETag, Hash: e.Hash, Path: p, Dir: e.Dir, Parent: r.cloudFolderLocked(p, e)}
-	if e.Dir {
-		t.ETag = "" // a folder's version can change with what's in it
-	}
-	r.ix.Tomb = append(r.ix.Tomb, t)
-}
-
-// cloudFolderLocked is the remote id of the folder that e, at p, is in, in the cloud.
-func (r *Root) cloudFolderLocked(p string, e *Entry) string {
-	if e.Moved {
-		return e.From
-	}
-	if d := r.ix.get(parentOf(p)); d != nil {
-		return d.RID
-	}
-	return ""
-}
-
-// movedLocked notes that e leaves p for another name or folder. It's called before the index has the new name. In the
-// cloud, it's where it was until the move is sent.
-func (r *Root) movedLocked(p string, e *Entry) {
-	if e.RID == "" {
-		e.Moved = false
-		return
-	}
-	e.From = r.cloudFolderLocked(p, e)
-	e.Moved = true
-}
-
 func (r *Root) buriedLocked(rid string) bool {
 	for _, t := range r.ix.Tomb {
 		if t.RID == rid {
@@ -1531,69 +1487,14 @@ func (r *Root) buriedLocked(rid string) bool {
 	return false
 }
 
-// nextTombLocked gives the next delete that can be sent; some is false if there is none. A folder can't be deleted in the
-// cloud while something that was moved out of it on the MPC is still in it there, because that would be deleted too.
-// waiting has the paths of those folders: nothing else can have their names in the cloud yet.
-func (r *Root) nextTombLocked() (t Tombstone, some bool, waiting map[string]bool) {
-	var used map[string]bool // folders that something has to be moved out of first
-	for i := 0; i < len(r.ix.Tomb); i++ {
-		t := r.ix.Tomb[i]
-		if _, ok := r.ix.pathOfRID(t.RID); ok {
-			// something on the MPC is this very item: it must not be deleted
-			r.ix.Tomb = append(r.ix.Tomb[:i], r.ix.Tomb[i+1:]...)
-			r.markDirty()
-			i--
-			continue
-		}
-		if t.Dir && used == nil {
-			used = map[string]bool{}
-			for _, e := range r.ix.Entries {
-				if e.Moved && e.RID != "" && e.From != "" {
-					used[e.From] = true
-				}
-			}
-		}
-		if !t.Dir || !used[t.RID] {
-			return t, true, nil
-		}
-		used[t.Parent] = true // this one is in it
-		if waiting == nil {
-			waiting = map[string]bool{}
-		}
-		waiting[t.Path] = true
-	}
-	// A folder made again under the same name is the one in the cloud. The last one deleted comes first: it's the folder
-	// that the others are in.
-	for i := len(r.ix.Tomb) - 1; i >= 0; i-- {
-		t := r.ix.Tomb[i]
-		e, d := r.ix.get(t.Path), r.ix.get(parentOf(t.Path))
-		if e != nil && e.Dir && e.RID == "" && !r.claimed[t.Path] && d != nil && d.RID != "" && d.RID == t.Parent {
-			r.ix.setRID(t.Path, t.RID)
-			r.ix.Tomb = append(r.ix.Tomb[:i], r.ix.Tomb[i+1:]...)
-			delete(waiting, t.Path)
-			r.markDirty()
-		}
-	}
-	return Tombstone{}, false, waiting
-}
-
-// noteDeletedLocked: Cloud Sync deleted the item in the cloud just now.
-func (r *Root) noteDeletedLocked(rid string) {
-	now := time.Now()
-	if r.deleted == nil {
-		r.deleted = map[string]time.Time{}
-	}
-	for k, t := range r.deleted {
-		if now.Sub(t) > time.Hour {
-			delete(r.deleted, k)
-		}
-	}
-	r.deleted[rid] = now
-}
-
 // goneLocked: a list that was asked for before Cloud Sync deleted the item (or right after, when the cloud may still
 // list it) has it as it was. It's gone, so it isn't new in the cloud.
 func (r *Root) goneLocked(it cloud.Item, asked time.Time) bool {
+	for _, m := range r.moved[it.ID] {
+		if !it.Deleted && it.ParentID == m.in && it.Name == m.name && asked.Before(m.at.Add(10*time.Second)) {
+			return true // where it was before Cloud Sync moved it
+		}
+	}
 	t, ok := r.deleted[it.ID]
 	return ok && !it.Deleted && asked.Before(t.Add(10*time.Second))
 }
@@ -1607,9 +1508,26 @@ func (r *Root) dropTombLocked(rid string) {
 	}
 }
 
+// badName notes that the cloud doesn't allow the name of j's file or folder.
+func (r *Root) badName(p cloud.Provider, j job, what string) {
+	why := p.NameProblem(baseOf(j.path))
+	r.mu.Lock()
+	if r.ix.get(j.path) == j.e {
+		j.e.Err = NameNotAllowed + ": " + why
+		r.markDirty()
+	}
+	r.mu.Unlock()
+	r.emit("error", j.path, what+why+".", 0)
+}
+
 func (r *Root) runJob(ctx context.Context, p cloud.Provider, j job) error {
 	switch j.kind {
 	case "delete":
+		if j.tomb.Dir {
+			if kept, err := r.keepsFolder(ctx, p, j.tomb); kept || err != nil {
+				return err
+			}
+		}
 		err := p.Delete(ctx, j.tomb.RID, j.tomb.ETag)
 		if errors.Is(err, cloud.ErrPrecondition) && j.tomb.Hash != "" {
 			// a cloud can give a file a new version without a new content (see upload): it's still what the MPC deleted
@@ -1633,6 +1551,7 @@ func (r *Root) runJob(ctx context.Context, p cloud.Provider, j job) error {
 			if ierr == nil && !now.Deleted {
 				r.mu.Lock()
 				r.dropTombLocked(j.tomb.RID)
+				r.keepFolderLocked(now.ParentID) // or it would be deleted with its folder
 				r.applyLocked(now, false)
 				r.markDirty()
 				r.mu.Unlock()
@@ -1653,19 +1572,12 @@ func (r *Root) runJob(ctx context.Context, p cloud.Provider, j job) error {
 	case "mkdir":
 		name := baseOf(j.path)
 		if p.BadName(name) { // the folder, and everything in it, stays on the MPC only
-			r.mu.Lock()
-			if r.ix.get(j.path) == j.e {
-				j.e.Err = NameNotAllowed + ": " + p.NameProblem(name)
-				r.markDirty()
-			}
-			r.mu.Unlock()
-			r.emit("error", j.path, "Folder not uploaded because "+p.NameProblem(name)+".", 0)
+			r.badName(p, j, "Folder not uploaded because ")
 			return nil
 		}
-		r.mu.Lock()
-		parentRID := r.ix.get(parentOf(j.path)).RID
-		r.mu.Unlock()
+		parentRID := j.in
 		it, err := p.Mkdir(ctx, parentRID, name)
+		made := err == nil
 		if errors.Is(err, cloud.ErrConflict) {
 			it, err = findChild(ctx, p, parentRID, name)
 		}
@@ -1688,23 +1600,34 @@ func (r *Root) runJob(ctx context.Context, p cloud.Provider, j job) error {
 				r.conflictMoveLocked(j.path, j.e)
 			}
 			r.markDirty()
+		} else if made || it.Folder && !r.knownLocked(it.ID) && !r.buriedLocked(it.ID) { // it can be there because an answer was lost
+			r.madeLocked(j, it.ID, it.ETag)
+			r.markDirty()
 		}
 		r.mu.Unlock()
 		return nil
 	case "move":
+		if j.as == "" && p.BadName(j.name()) { // in the cloud, it keeps the name it has
+			r.badName(p, j, "Not renamed in the cloud because ")
+			return nil
+		}
 		r.mu.Lock()
 		cur := r.ix.get(j.path)
 		if cur != j.e {
 			r.mu.Unlock()
 			return nil
 		}
-		parentRID := r.ix.get(parentOf(j.path)).RID
-		rid := j.e.RID
+		parentRID, rid := j.in, j.e.RID
+		from, was := j.e.From, j.e.Was
 		r.mu.Unlock()
-		it, err := p.Move(ctx, rid, parentRID, baseOf(j.path), "")
-		if errors.Is(err, cloud.ErrConflict) && r.Spec.Kind != KindBackup {
+		it, err := p.Move(ctx, rid, parentRID, j.name(), "")
+		if errors.Is(err, cloud.ErrConflict) && j.as == "" {
 			r.mu.Lock()
-			if r.ix.get(j.path) == j.e {
+			if r.ix.get(j.path) != j.e {
+				// moved again meanwhile
+			} else if r.Spec.Kind == KindBackup {
+				r.uploadAgainLocked(j.path, "") // the MPC's own folder is never changed, so the cloud's is
+			} else {
 				q := r.conflictName(j.path)
 				r.renameLocalLocked(j.path, q)
 				r.ix.move(j.path, q)
@@ -1726,13 +1649,24 @@ func (r *Root) runJob(ctx context.Context, p cloud.Provider, j job) error {
 			return err
 		}
 		r.mu.Lock()
-		if r.ix.get(j.path) == j.e {
+		if from != parentRID || was != j.name() {
+			r.noteMovedLocked(rid, from, was)
+		}
+		if r.ix.get(j.path) == j.e && j.as == "" {
 			j.e.Moved = false
-			j.e.ETag = it.ETag
+			if r.Spec.Kind != KindBackup || sameContent(j.e, it) { // else someone changed it: it isn't replaced (upload)
+				j.e.ETag = it.ETag
+			}
 			r.markDirty()
 		} else if j.e.Moved && j.e.RID == rid {
-			j.e.From = parentRID // moved again on the MPC meanwhile: this is where it is in the cloud now
+			j.e.From, j.e.Was = parentRID, j.name() // where it is in the cloud now: aside, or it was moved again on the MPC meanwhile
 			r.markDirty()
+		}
+		for i, t := range r.ix.Tomb {
+			if t.RID == rid { // and so if it was deleted meanwhile
+				r.ix.Tomb[i].Parent, r.ix.Tomb[i].Name = parentRID, j.name()
+				r.markDirty()
+			}
 		}
 		r.mu.Unlock()
 		return nil
@@ -1782,15 +1716,8 @@ func (r *Root) setTransfer(p string, done, total int64, up bool) {
 func (r *Root) has(rel string, e *Entry) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.ix.get(rel) == e {
-		return true
-	}
-	for _, v := range r.ix.Entries {
-		if v == e {
-			return true
-		}
-	}
-	return false
+	_, ok := r.pathLocked(rel, e)
+	return ok
 }
 
 func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entry) error {
@@ -1806,7 +1733,12 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	if err != nil {
 		r.mu.Lock()
 		if os.IsNotExist(err) && r.ix.get(rel) == e {
-			if r.Spec.Kind == KindBackup {
+			if r.Spec.Kind == KindBackup && r.isAsideOnDrive(rel) {
+				r.wroteLocked(e) // MPC is saving over it: the new one gets its turn
+			} else if r.Spec.Kind == KindBackup { // as Scan does
+				if r.Spec.MirrorDeletes {
+					r.buryLocked(rel, e)
+				}
 				r.ix.del(rel)
 			} else {
 				e.Local, e.Dirty = false, false
@@ -1830,7 +1762,7 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	if !same {
 		return nil // still being written: its quiet period starts again
 	}
-	hash, err := r.hashOf(f)
+	hash, err := r.hashLow(ctx, f)
 	if err != nil {
 		return err
 	}
@@ -1897,9 +1829,16 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 		// went away part way (try again later)
 		if _, perr := p.Item(ctx, parentRID); errors.Is(perr, cloud.ErrNotFound) && parentOf(rel) != "" {
 			r.mu.Lock()
-			r.forgetRemoteSubtreeLocked(parentOf(rel))
-			r.markDirty()
+			d := r.ix.get(parentOf(rel))
+			first := d != nil && d.RID == parentRID // not another upload into it that found out, too
+			if first {
+				r.forgetRemoteSubtreeLocked(parentOf(rel))
+				r.markDirty()
+			}
 			r.mu.Unlock()
+			if !first {
+				return nil
+			}
 			r.emit("info", parentOf(rel), "The folder was missing in the cloud. Cloud Sync is creating it again.", 0)
 			return nil
 		}
@@ -1972,48 +1911,36 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 		r.Wake()
 		return nil
 	case err != nil:
+		if now, serr := f.Stat(); serr == nil && ctx.Err() == nil && !errors.Is(err, cloud.ErrAuth) {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			if r.looks[e].n != change || now.Size() != fi.Size() {
+				r.sawLocked(e, now)
+				return nil // it changed, so what was sent didn't fit: it's uploaded again when it's quiet
+			}
+		}
 		return err
 	}
 	same, bad := r.confirm(ctx, p, &it, f, hash)
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	cur := r.ix.get(rel)
-	if cur == nil || cur != e {
-		// renamed or deleted while uploading: look for it by entry
-		for k, v := range r.ix.Entries {
-			if v == e {
-				rel, cur = k, v
-				break
-			}
-		}
-		if cur == nil {
-			if r.Spec.Kind == KindBackup && !r.Spec.MirrorDeletes {
-				return nil // deleted meanwhile; a backup keeps what's in the cloud
-			}
-			if q, ok := r.ix.pathOfRID(it.ID); ok {
-				// a file saved over it has its place in the cloud now (Rename), so that one replaces what was just uploaded
-				o := r.ix.get(q)
-				o.ETag, o.Hash = it.ETag, it.Hash
-			} else {
-				// deleted meanwhile: what was uploaded has to go. An earlier note of that has the version before it.
-				r.dropTombLocked(it.ID)
-				r.ix.Tomb = append(r.ix.Tomb, Tombstone{RID: it.ID, ETag: it.ETag, Hash: it.Hash, Path: rel, Parent: parentRID})
-			}
-			r.markDirty()
-			return nil
-		}
-		if parentOf(rel) != "" || baseOf(rel) != name {
-			if !cur.Moved {
-				cur.From = parentRID
-			}
-			cur.Moved = true
-		}
+	at, ok := r.pathLocked(rel, e)
+	if !ok || e.RID != rid && (e.RID != "" || r.knownLocked(it.ID)) {
+		r.surplusLocked(rel, parentRID, name, it)
+		return nil
+	}
+	rel = at
+	if d := r.ix.get(parentOf(rel)); (d == nil || d.RID != parentRID || baseOf(rel) != name) && !e.Moved {
+		e.Moved, e.From, e.Was = true, parentRID, name // renamed while uploading
 	}
 	r.ix.setRID(rel, it.ID)
-	cur.ETag, cur.Hash, cur.MTime = it.ETag, it.Hash, it.ModTime
-	r.sentLocked(rel, cur, fi, change, same, bad)
-	if !cur.Dirty {
-		cur.Size = fi.Size()
+	e.ETag, e.Hash, e.MTime = it.ETag, it.Hash, it.ModTime
+	if d, ok := r.ix.pathOfRID(parentRID); ok && isAside(rel) {
+		defer r.takePlaceLocked(join(d, name)) // set aside while it uploaded, and there can be a new one already
+	}
+	r.sentLocked(rel, e, fi, change, same, bad)
+	if !e.Dirty {
+		e.Size = fi.Size()
 	}
 	r.markDirty()
 	if bad != nil {
@@ -2021,6 +1948,38 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	}
 	r.emit("upload", rel, "Uploaded", fi.Size())
 	return nil
+}
+
+// pathLocked is where e, which was at p, is now.
+func (r *Root) pathLocked(p string, e *Entry) (string, bool) {
+	if r.ix.get(p) == e {
+		return p, true
+	}
+	for q, v := range r.ix.Entries {
+		if v == e {
+			return q, true
+		}
+	}
+	return "", false
+}
+
+func (r *Root) knownLocked(rid string) bool {
+	_, ok := r.ix.pathOfRID(rid)
+	return ok
+}
+
+// surplusLocked: the file that was at p was deleted while it uploaded, or it stands for another one in the cloud by now,
+// because it was saved over that one. So what was just uploaded, it, isn't needed there.
+func (r *Root) surplusLocked(p, parentRID, name string, it cloud.Item) {
+	if q, ok := r.ix.pathOfRID(it.ID); ok {
+		// a file saved over it has its place in the cloud now (Rename), so that one replaces what was just uploaded
+		o := r.ix.get(q)
+		o.ETag, o.Hash = it.ETag, it.Hash
+	} else if r.Spec.Kind != KindBackup || r.Spec.MirrorDeletes { // else a backup keeps what's in the cloud
+		r.dropTombLocked(it.ID) // that one has the version before it
+		r.ix.Tomb = append(r.ix.Tomb, Tombstone{RID: it.ID, ETag: it.ETag, Hash: it.Hash, Path: p, Parent: parentRID, Name: name})
+	}
+	r.markDirty()
 }
 
 // beside uploads the MPC's version of a Backup Folder's file next to the cloud's, which someone changed or which was
@@ -2062,7 +2021,8 @@ func (r *Root) beside(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.ix.get(rel) != e {
-		return nil // deleted meanwhile; a backup keeps what's in the cloud
+		r.surplusLocked(rel, parentRID, it.Name, it) // deleted meanwhile
+		return nil
 	}
 	r.ix.setRID(rel, it.ID)
 	e.As, e.ETag, e.Hash = it.Name, it.ETag, it.Hash

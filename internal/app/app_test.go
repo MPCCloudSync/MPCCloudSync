@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"mpccloudsync.com/cloudsync/internal/background"
 	"mpccloudsync.com/cloudsync/internal/device"
 	"mpccloudsync.com/cloudsync/internal/fakegdrive"
 	"mpccloudsync.com/cloudsync/internal/fakegraph"
@@ -31,7 +32,9 @@ func waitFor(t *testing.T, what string, f func() bool) {
 }
 
 func newApp(t *testing.T, fg *fakegraph.Server, dir, drives string) (*App, context.CancelFunc) {
-	a, err := New(Options{Dir: dir, ClientID: "test", Authority: fg.URL(), Graph: fg.URL() + "/v1.0",
+	bg := &background.Helper{Logf: t.Logf}
+	t.Cleanup(bg.Close)
+	a, err := New(Options{Dir: dir, ClientID: "test", Authority: fg.URL(), Graph: fg.URL() + "/v1.0", Background: bg,
 		PollEvery: 100 * time.Millisecond, Logf: t.Logf, MountRoot: func(string) string { return drives }})
 	if err != nil {
 		t.Fatal(err)

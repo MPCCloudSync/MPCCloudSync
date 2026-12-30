@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"mpccloudsync.com/cloudsync/internal/app"
+	"mpccloudsync.com/cloudsync/internal/background"
 	"mpccloudsync.com/cloudsync/internal/netclient"
 	"mpccloudsync.com/cloudsync/internal/ui"
 )
@@ -31,6 +32,10 @@ var (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == background.Arg {
+		background.Main() // the low-priority program that the service starts for uploads, downloads and checksums
+		return
+	}
 	exe, _ := os.Executable()
 	exeDir := filepath.Dir(exe)
 	dir := flag.String("dir", exeDir, "Cloud Sync's folder: config.json, accounts/")
@@ -48,6 +53,9 @@ func main() {
 
 	opt := app.Options{Dir: *dir, ClientID: clientID, GoogleID: googleID, GoogleSecret: googleSecret, Version: version, NSHelper: filepath.Join(exeDir, "mpccloudsync-nsmount"),
 		Connected: netclient.Connected, Releasing: *restore}
+	if !*restore {
+		opt.Background = &background.Helper{Logf: log.Printf}
+	}
 	if *demo {
 		if err := demoSetup(&opt); err != nil {
 			log.Fatal(err)

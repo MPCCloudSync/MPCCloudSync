@@ -293,6 +293,9 @@ func (c *Client) do(ctx context.Context, r request) (*http.Response, error) {
 		herr := readError(resp)
 		resp.Body.Close()
 		rateLimited := resp.StatusCode == http.StatusForbidden && (herr.Code == "rateLimitExceeded" || herr.Code == "userRateLimitExceeded")
+		if rateLimited {
+			herr.Status = http.StatusTooManyRequests // what it means: later, not never
+		}
 		switch {
 		case resp.StatusCode == http.StatusUnauthorized && r.auth && !refreshed:
 			c.Tokens.Invalidate()
@@ -302,7 +305,7 @@ func (c *Client) do(ctx context.Context, r request) (*http.Response, error) {
 			return nil, fmt.Errorf("%w: %v", cloud.ErrAuth, herr)
 		case resp.StatusCode == http.StatusNotFound:
 			return nil, fmt.Errorf("%w: %v", cloud.ErrNotFound, herr)
-		case (cloud.Temporary(herr) || rateLimited) && attempt < retries:
+		case cloud.Temporary(herr) && attempt < retries:
 			wait := backoff(attempt)
 			if ra := resp.Header.Get("Retry-After"); ra != "" {
 				if s, err := strconv.Atoi(ra); err == nil && s >= 0 && s < 3600 {
@@ -697,7 +700,7 @@ func (c *Client) uploadResumable(ctx context.Context, key string, want cloud.Sav
 	realign := 0
 	for {
 		end := min(off+chunk, size)
-		part := io.NewSectionReader(r, off, end-off)
+		part := cloud.NewPart(r, off, end-off)
 		cr := fmt.Sprintf("bytes %d-%d/%d", off, end-1, size)
 		if size == 0 {
 			cr = "bytes */0"
@@ -875,7 +878,12 @@ func (c *Client) Delete(ctx context.Context, id, ifMatch string) error {
 	if err := c.checkVersion(ctx, id, ifMatch); err != nil {
 		return err
 	}
-	return c.sendJSON(ctx, "PATCH", "/drive/v3/files/"+url.PathEscape(id)+"?fields=id", map[string]any{"trashed": true}, nil)
+	err := c.sendJSON(ctx, "PATCH", "/drive/v3/files/"+url.PathEscape(id)+"?fields=id", map[string]any{"trashed": true}, nil)
+	// A folder with something in it that Cloud Sync didn't add. It can't see what that is, and Google doesn't let it delete it.
+	if he := (*cloud.HTTPError)(nil); errors.As(err, &he) && he.Code == "appNotAuthorizedToChild" {
+		return fmt.Errorf("%w: something else is in the folder", cloud.ErrPrecondition)
+	}
+	return err
 }
 
 var _ cloud.Provider = (*Client)(nil)

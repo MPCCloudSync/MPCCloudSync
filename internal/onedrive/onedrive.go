@@ -591,7 +591,7 @@ func (c *Client) uploadSmall(ctx context.Context, parentID, name string, r io.Re
 	} else {
 		u = "/me/drive/items/" + url.PathEscape(parentID) + ":/" + url.PathEscape(name) + ":/content?@microsoft.graph.conflictBehavior=fail"
 	}
-	resp, err := c.do(ctx, request{method: "PUT", url: u, raw: io.NewSectionReader(r, 0, size), rawLen: size, headers: h, auth: true, bulk: true})
+	resp, err := c.do(ctx, request{method: "PUT", url: u, raw: cloud.NewPart(r, 0, size), rawLen: size, headers: h, auth: true, bulk: true})
 	if err != nil {
 		return cloud.Item{}, err
 	}
@@ -710,7 +710,7 @@ func (c *Client) uploadSession(ctx context.Context, parentID, name string, r io.
 		if size-off < n {
 			n = size - off
 		}
-		resp, err := c.do(ctx, request{method: "PUT", url: sessURL, raw: io.NewSectionReader(r, off, n), rawLen: n, bulk: true,
+		resp, err := c.do(ctx, request{method: "PUT", url: sessURL, raw: cloud.NewPart(r, off, n), rawLen: n, bulk: true,
 			headers: map[string]string{"Content-Range": fmt.Sprintf("bytes %d-%d/%d", off, off+n-1, size)}})
 		if err != nil {
 			// OneDrive can keep a fragment it got in full just as the connection dropped; ask where to carry on.

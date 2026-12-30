@@ -292,6 +292,33 @@ func TestWatchReplaced(t *testing.T) {
 	}
 }
 
+// What's renamed or moved on the MPC is renamed or moved in the cloud, and isn't uploaded again.
+func TestWatchMoved(t *testing.T) {
+	t.Parallel()
+	w := newWatchRig(t)
+	at := func(p string) string { return filepath.Join(w.dir, filepath.FromSlash(p)) }
+	must(t, os.MkdirAll(at("Kit/Sub"), 0o755))
+	must(t, os.WriteFile(at("Kit/hat.wav"), []byte("hat"), 0o644))
+	must(t, os.WriteFile(at("Kit/Sub/tom.wav"), []byte("tom"), 0o644))
+	w.start()
+	w.once("hat.wav", "Kit/hat.wav", "hat")
+	w.once("tom.wav", "Kit/Sub/tom.wav", "tom")
+	must(t, os.Rename(at("Kit"), at("Drums")))
+	must(t, os.MkdirAll(at("New/Folder"), 0o755))
+	time.Sleep(500 * time.Millisecond) // it's watched, but no scan has seen it yet
+	must(t, os.Rename(at("Drums/Sub/tom.wav"), at("New/Folder/tom.wav")))
+	w.once("hat.wav", "Drums/hat.wav", "hat")
+	w.once("tom.wav", "New/Folder/tom.wav", "tom")
+	time.Sleep(3 * time.Second) // the scan that follows
+	w.once("hat.wav", "Drums/hat.wav", "hat")
+	w.once("tom.wav", "New/Folder/tom.wav", "tom")
+	for _, old := range []string{"Kit", "Drums/Sub/tom.wav"} {
+		if w.fg.Exists("/P/" + old) {
+			t.Errorf("%s is still in the cloud", old)
+		}
+	}
+}
+
 // So much happens at once that Linux drops events. One of those lost can be that a program opened and wrote a file.
 func TestWatchLostEvents(t *testing.T) {
 	t.Parallel()
@@ -317,11 +344,11 @@ func TestWatchLostEvents(t *testing.T) {
 }
 
 func TestParseEvents(t *testing.T) {
-	b := []byte{1, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 16, 0, 0, 0}
+	b := []byte{1, 0, 0, 0, 8, 0, 0, 0, 7, 0, 0, 0, 16, 0, 0, 0}
 	b = append(b, append([]byte("take 1.wav"), 0, 0, 0, 0, 0, 0)...)
 	b = append(b, 2, 0, 0, 0, 0, 0x80, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 	evs := parseEvents(b)
-	if len(evs) != 2 || evs[0] != (watchEvent{1, 8, "take 1.wav"}) || evs[1] != (watchEvent{2, 0x8000, ""}) {
+	if len(evs) != 2 || evs[0] != (watchEvent{1, 8, 7, "take 1.wav"}) || evs[1] != (watchEvent{2, 0x8000, 0, ""}) {
 		t.Fatalf("%+v", evs)
 	}
 }

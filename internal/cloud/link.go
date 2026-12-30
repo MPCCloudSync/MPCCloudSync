@@ -3,7 +3,6 @@ package cloud
 import (
 	"context"
 	"sync"
-	"sync/atomic"
 	"time"
 )
 
@@ -51,21 +50,56 @@ func (l *Link) Down() bool {
 
 type hurryKey struct{}
 
-// WithHurry marks requests that someone may be waiting for, such as a file that MPC opens: while h is true, a request
-// that gets no answer fails in seconds, and isn't retried for minutes.
-func WithHurry(ctx context.Context, h *atomic.Bool) context.Context {
+// Hurry says whether MPC is waiting for a piece of work. It can start halfway, when MPC opens a file that's already
+// downloading in the background, and it doesn't end before the work does. A nil Hurry never starts.
+type Hurry struct {
+	once sync.Once
+	c    chan struct{}
+}
+
+func NewHurry(now bool) *Hurry {
+	h := &Hurry{c: make(chan struct{})}
+	if now {
+		h.Start()
+	}
+	return h
+}
+
+func (h *Hurry) Start() { h.once.Do(func() { close(h.c) }) }
+
+// C is closed once MPC is waiting.
+func (h *Hurry) C() <-chan struct{} {
+	if h == nil {
+		return nil
+	}
+	return h.c
+}
+
+func (h *Hurry) Is() bool {
+	select {
+	case <-h.C():
+		return true
+	default:
+		return false
+	}
+}
+
+// WithHurry marks work that someone may be waiting for, such as a file that MPC opens: once h starts, a request that gets no
+// answer fails in seconds and isn't retried for minutes, and nothing is done at low priority (internal/background).
+func WithHurry(ctx context.Context, h *Hurry) context.Context {
 	return context.WithValue(ctx, hurryKey{}, h)
 }
 
-func hurry(ctx context.Context) bool {
-	h, _ := ctx.Value(hurryKey{}).(*atomic.Bool)
-	return h != nil && h.Load()
+// HurryOf is the Hurry that ctx came with, or nil.
+func HurryOf(ctx context.Context) *Hurry {
+	h, _ := ctx.Value(hurryKey{}).(*Hurry)
+	return h
 }
 
 // AnswerWithin is how long a request may take to start answering; 0 means that the client's own limits apply.
 func (l *Link) AnswerWithin(ctx context.Context) time.Duration {
 	switch {
-	case !hurry(ctx):
+	case !HurryOf(ctx).Is():
 		return 0
 	case l.Down():
 		return 5 * time.Second
@@ -75,5 +109,5 @@ func (l *Link) AnswerWithin(ctx context.Context) time.Duration {
 
 // Retry reports whether to send a request again that got no answer. began is when it was first sent.
 func (l *Link) Retry(ctx context.Context, began time.Time) bool {
-	return !hurry(ctx) || !l.Down() && time.Since(began) < 5*time.Second
+	return !HurryOf(ctx).Is() || !l.Down() && time.Since(began) < 5*time.Second
 }

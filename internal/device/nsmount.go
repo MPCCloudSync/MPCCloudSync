@@ -28,7 +28,7 @@ func NSMount(helper string, pid int, dir string) (int, error) {
 	}
 	buf := make([]byte, 1)
 	oob := make([]byte, unix.CmsgSpace(4))
-	_, oobn, _, _, err := unix.Recvmsg(pair[0], buf, oob, 0)
+	_, oobn, _, _, err := unix.Recvmsg(pair[0], buf, oob, unix.MSG_CMSG_CLOEXEC) // no program that Cloud Sync starts gets it
 	unix.Close(pair[0])
 	if err != nil {
 		return -1, err

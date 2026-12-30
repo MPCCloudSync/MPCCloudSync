@@ -87,7 +87,13 @@ Add `Cloud Sync test` as a Cloud Sync Folder. Run every test with OneDrive, and 
 | B14. A file that's still being written | Copy a file of at least 500 MB into the folder. While it copies, save a project in the folder. | The project uploads while the large file is still copying. The large file uploads once, about 10 seconds after it's complete. |
 | B15. Deleted while it uploads | Copy a file of at least 100 MB into the folder. When it's partly uploaded, delete it on the MPC. Then save a small file with the same name. | The upload stops within about 15 seconds, and the large file isn't in the cloud. The small file uploads once. |
 | B16. Moved right after an upload | Make a folder in the test folder, and save two files in it. As soon as the status is **Up to date**, move both files to another folder, and delete the folder they were in. Do it online, and again with the MPC disconnected before you move them. Connect again. | Both files are in their new folder, on the MPC and in the cloud. The old folder is gone from both. |
-| B17. Offline while a large file uploads | Copy a new file of at least 100 MB into the folder. When it's partly uploaded, disconnect the MPC for five minutes, and then connect it again. Do it once more, but restart Cloud Sync while the MPC is disconnected. | The upload continues where it stopped, instead of starting over. The file is in the cloud once, with the same checksum. |
+| B17. Offline while a large file uploads | Copy a new file of at least 100 MB into the folder. When it's partly uploaded, disconnect the MPC for five minutes, and then connect it again. Do it once more, but restart Cloud Sync while the MPC is disconnected. With OneDrive, also restart Cloud Sync when a file has been uploading for more than 15 minutes. | The upload continues where it stopped, instead of starting over. The file is in the cloud once, with the same checksum. |
+| B18. Many changes at once | Copy 300 files of about 60 KB into ten new folders. When they're uploaded, move them all to another folder, rename that folder, and then delete it all. Then tap **Free up space now** on 300 other files, and turn on **Keep all files on the MPC**. | Each step finishes with up to 12 changes at once. The cloud and the MPC have the same files. No conflicts, and nothing under Problems. |
+| B19. Changes that depend on each other | Replace a name three times: delete X3, rename X2 to X3, rename X1 to X2, and save a new X1. Move two files out of a folder, delete the folder, make it again, and move one file back. Rename a folder, and make a new one with the old name. Rename another folder, make a new one with the old name, and move the first one into it. | The cloud has the same files and folders as the MPC, with the same content. No conflicts. |
+| B20. A deleted folder that's in use in the cloud | Tap **Pause**. Delete a folder on the MPC. In the cloud, add a file to that folder. Tap **Resume**. | The folder and the new file are in the cloud and on the MPC. The other files in the folder are gone. **Recent activity** says why. |
+| B21. Saved while a large file is on its way | Copy a file of 500 MB into the folder. When the folder shows **Uploading**, save a project in the folder, make a folder with files in it, and rename and delete files. When everything is uploaded, tap **Free up space now**, turn on **Keep all files on the MPC**, and do the same while the large file downloads. | Each change is in the cloud within about 30 seconds, while the large file is still on its way. |
+| B22. Deleted while it downloads | Copy a file of 500 MB and 20 small files into the folder. When they're uploaded, tap **Free up space now**, and turn on **Keep all files on the MPC**. When the large file is partly downloaded, delete it on the MPC, and add a small file in the cloud. | The download stops within a few seconds, and nothing is listed under **Problems**. The new file is on the MPC soon after the next check of the cloud. |
+| B23. A project saved again | Save a project with at least 100 samples in the folder. When it's uploaded, change it in MPC, and save it again, twice. | In the cloud, the project file has a version history, and its samples have the dates of the first upload. There's no conflict copy, no second project, and no folder named `.MPC_tmp_backups`. |
 
 ## C. Backup Folder
 
@@ -104,6 +110,12 @@ Add `Cloud Sync test` as a Backup Folder. Run every test with OneDrive, and then
 | C7. Paused while writing | Start recording a sample to the folder, or start copying a large file to it with MPC's Browser. While it's being written, tap **Cloud Sync** and **Continue**. Leave Cloud Sync open for a minute, and then go back to MPC and let it finish. | While Cloud Sync is open, the file doesn't upload. It uploads once, after it's complete. |
 | C8. Deleted while it uploads | Back up a file. Replace it with one of at least 100 MB, and delete it on the MPC when the new one is partly uploaded. Do it with **Delete from the cloud too** off, and then on. | The upload stops within about 15 seconds. With the setting off, the first version is still in the cloud. With it on, the file is gone. |
 | C9. Offline while a large file uploads | The same as B17. | The same as B17. |
+| C10. Many changes at once | The same as B18 without the downloads, with **Delete from the cloud too** on. | The same as B18. |
+| C11. Changes that depend on each other | The same as B19, with **Delete from the cloud too** on. | The same as B19. |
+| C12. A deleted folder that's in use in the cloud | The same as B20, with **Delete from the cloud too** on. | The folder and the new file remain in the cloud. The MPC doesn't get them back. |
+| C13. Renamed on the MPC | With **Delete from the cloud too** off, rename a folder with 100 files in it, and move one file to another folder. | In a few seconds, the cloud has the new names. Nothing uploads again, and nothing has the old names. |
+| C14. Saved while a large file uploads | The same as B21 without the download, with **Delete from the cloud too** on. | The same as B21. |
+| C15. A project saved again | The same as B23, once with **Delete from the cloud too** off, and once with it on. | The same as B23. |
 
 ## D. A folder in the cloud and files that can't sync
 
@@ -116,8 +128,9 @@ Add `Cloud Sync test` as a Backup Folder. Run every test with OneDrive, and then
 ## H. Processor and memory use
 
 Cloud Sync works while you play, so it has to leave the MPC enough processor time and memory. These tests measure both at
-each stage with `testplan/usage.sh`, and compare them with a limit. A failed limit means that something changed for the
-worse, even if everything still syncs.
+each stage with `testplan/usage.sh`, and compare them with a limit. The script counts the service, its low-priority
+program, and the screens together. A failed limit means that something changed for the worse, even if everything still
+syncs.
 
 Copy `testplan/usage.sh` to the MPC's `/tmp`. For each test, start the stage, and then run the command while it's going
 on. The script only reads, prints **Passed** or **Failed**, and takes the number of seconds that you add to the command.
@@ -138,6 +151,27 @@ test folder from section B, and run H3 to H6 with each cloud. The two clouds use
 | H7. Adding a folder | Put 3,000 small files in a new folder, and add it as a Backup Folder. Measure from the moment you tap **Start**. Then tap **Stop syncing**. | `sh /tmp/usage.sh add 20` | 60%, 64 MB |
 
 Record the numbers in the results, not only **Passed**, so you can compare releases.
+
+## I. Playing and loading while Cloud Sync works
+
+These tests show what MPC itself notices. The `mpc-tests` file of a **Tests** run on GitHub has the program `playback`
+(`testplan/playback`). Copy it to the MPC's `/tmp`. Also put a file of 256 MB with random contents on the SD card, outside
+every synced folder, for it to read.
+
+Open a project that keeps the MPC busy, such as one with several plug-ins. Turn on **Loop**, and play it during all the
+tests. Don't use screen sharing or open Cloud Sync meanwhile. Use the same project and files to compare two versions.
+
+| Test | Steps | Command | Expected |
+| --- | --- | --- | --- |
+| I1. Nothing to do | Wait until every folder is **Up to date**. | `/tmp/playback -seconds 30 -card FILE` | These are the numbers to compare with. |
+| I2. Checksum | Copy a file of 500 MB into a synced folder. Measure from about 10 seconds after it's complete. | The same | No dropouts. The usual waits for the processor and the card are no more than 1 ms and 5 ms longer than in I1. |
+| I3. Uploading | Measure when the folder shows **Uploading**. | The same | The same |
+| I4. Downloading in the background | Tap **Free up space now**, and then turn on **Keep all files on the MPC**. | The same | No dropouts. The usual wait for the card is no more than 5 ms longer than in I1. |
+| I5. Loading a project | During I1, I2, and I3, read the folder of a project of at least 200 MB. | `/tmp/playback -load FOLDER` | It takes at most 15% longer in I2 and I3 than in I1. |
+| I6. Opened while it downloads | Do I4 again with a file of at least 100 MB, and open it on the MPC when it's partly downloaded. | None | It opens as soon as it's downloaded, and the download gets faster if the MPC is busy. |
+| I7. Many small files | Copy 300 files of about 60 KB into a folder for each cloud, at the same time. Measure about 6 seconds later, and then read the project's folder as in I5. | The commands of I1 and I5 | No dropouts. Both folders make progress. The slowest 1% of the waits for the card is under 25 ms. Reading the project's folder takes at most 15% longer than in I1. |
+| I8. Many deletes | Delete the 300 files of I7 for each cloud, at the same time. Measure right away, and then read the project's folder as in I5. | The commands of I1 and I5 | The same as I7 |
+| I9. Many small downloads | Free up space for 700 files of about 60 KB, and then turn on **Keep all files on the MPC**. Measure while they download, and then read the project's folder as in I5. | The commands of I1 and I5 | No dropouts. Reading the project's folder takes at most 15% longer than in I1. The slowest 1% of the waits for the card can be up to 100 ms. |
 
 ## E. Uninstall and restore
 
@@ -179,6 +213,245 @@ Afterward, install Cloud Sync again if the MPC is one you use.
 
 Add a table for each release, newest first. For each test, enter **Passed**, **Failed** or **Not run**. If a test ran on an
 earlier draft, say so. Don't include addresses, account names, serial numbers or passwords.
+
+### 1.5.0, December 29, 2026
+
+First-generation MPC One, MPC 3.11.0. Everything here ran on draft releases, on December 28 and 29.
+All automated tests passed on GitHub, and the ones for syncing, both clouds, and low priority passed on the MPC.
+
+A project with six plug-in tracks played in a loop during all the measurements. Both test folders worked at the same time.
+**1.4.10** is the public release, measured on the same day with the same files. **First draft** has low priority only.
+**1.5.0** also uses the SD card in small pieces.
+
+| Loading a project, 201 MB in 121 files | 1.4.10 | First draft | 1.5.0 |
+| --- | --- | --- | --- |
+| Nothing to do | 18.2 s | 18.2 s | 18.3 s |
+| During checksums | 47 and 62 s | 20.1 s | 18.6 s |
+| During uploads | 18.5 s | 18.3 s | 18.3 s |
+| During background downloads | 22.3 s | 22.8 s | 19.5 s |
+
+| Waiting for the SD card, usually and in the slowest 1% | 1.4.10 | First draft | 1.5.0 |
+| --- | --- | --- | --- |
+| Nothing to do | 6.2 and 7.9 ms | 6.2 and 7.6 ms | 6.2 and 7.5 ms |
+| Checksums | 27 and 38 ms | 24 and 37 ms | 9.6 and 18 ms |
+| Uploads | 6.2 and 7.6 ms | 6.2 and 7.7 ms | 6.2 and 7.6 ms |
+| Background downloads | 22 to 28 and 62 ms | 19 and 51 ms | 8.2 and 28 ms |
+
+| Waiting for the processor, slowest 1% | 1.4.10 | First draft | 1.5.0 |
+| --- | --- | --- | --- |
+| Nothing to do | 1.1 ms | 1.1 ms | 1.1 ms |
+| Checksums | 1.8 ms | 1.2 ms | 1.1 ms |
+| Uploads | 2.9 ms | 1.7 ms | 1.9 ms |
+| Background downloads | 3.7 ms | 1.3 ms | 2.1 ms |
+
+- **There were no dropouts in any version.** So 1.4.10 didn't interrupt the sound with this project either. The emptiest
+  that the sound buffer got was 9% on 1.4.10 and 12% on 1.5.0, once each. That varies from run to run.
+- Uploads ran at the same speed, about 2.5 MB/s for both folders together. Background downloads ran at 3 to 4.5 MB/s in
+  all versions.
+- Memory was 22 to 32 MB for both programs together, and 23 to 26 MB for the one program of 1.4.10.
+- While a program copies large files to the card, the wait for the card is about 40 ms in all versions. That's the copy
+  itself, not Cloud Sync.
+- Opening a file 6 seconds into its background download raised the program to normal priority, and it went back afterward.
+  It took 44 s for 120 MB from OneDrive and 35 s from Google Drive. Without the background download, it took 46 and 39 s.
+
+| Test | OneDrive | Google Drive |
+| --- | --- | --- |
+| B2. Quick saves | Passed | Passed |
+| B10. Free up and download | Passed | Passed |
+| B15. Deleted while it uploads | Passed. It stopped after 7 seconds. | Passed |
+| B17. Offline while a large file uploads | Passed, for 100 seconds only | Passed, in the same way |
+| 60 small files, a delete, and a move | Passed | Passed |
+| I1 to I6 | Passed | Passed, with both folders at once |
+| H1. Nothing to do | 0.1%, 36 MB, with both accounts and both programs | The same measurement |
+
+In B17, the MPC sent 141 MB for 120 MB of files. Afterward, all files were freed up and downloaded again, and their
+checksums matched.
+
+The measurements found that the low-priority program also had the synced folders' connections to Linux open. If the service
+had crashed during a transfer, a folder could have stopped responding until the transfer ended. The draft was built again
+with a fix, and only the automated tests and a short upload and download ran on that one.
+
+**More small files at once.** Later that day, the draft was built again. Up to 12 small files in a folder now upload at
+once instead of 2, and Cloud Sync's list of files is saved in small pieces. All automated tests passed on GitHub, and 118
+of them on the MPC. The same project played in a loop.
+
+| Files of 60 KB, one cloud at a time | OneDrive | Google Drive |
+| --- | --- | --- |
+| 60 files, 2 at once | 30 s | 42 to 45 s |
+| 60 files, 4 at once | 15 to 17 s | 22 to 23 s |
+| 60 files, 6 at once | 10 to 14 s | 14 to 19 s |
+| 60 files, 8 at once | 9 s | 12 to 16 s |
+| 60 files, 12 at once | 7 s | 9 s |
+| 300 files, 6 at once | 47 s | 68 s |
+| 300 files, 12 at once | 22 s | 52 s |
+
+| I7, with 300 files for each cloud | Nothing to do | 4 at once in all | 14 at once | 14 at once, list in small pieces |
+| --- | --- | --- | --- | --- |
+| Dropouts | 0 | 0 | 0 | 0 |
+| Waiting for the card, slowest 1% | 7.4 ms | 68 ms | 51 ms | 17 ms |
+| Waiting for the processor, slowest 1% | 1.3 ms | 1.8 ms | 2.4 ms | 2.4 ms |
+| Loading a project | 18.3 s | 20.5 s | 19.8 s | 20.4 and 20.9 s |
+| Cloud Sync's processor use | 0.2% | 17% | 47% | 47% |
+
+- Memory was 31 to 38 MB with every limit.
+- 2,582 files arrived in each cloud, and none was listed under Problems.
+- Loading takes about 12% longer during small uploads, with the old limit too.
+- Quick saves, a delete, a move, and a file deleted while it uploads passed again in both clouds.
+
+**Every change several at once.** The draft was built again, with deletes, moves, new folders, and background downloads
+through the same code as uploads, for both folder types. All automated tests passed on GitHub, and 137 on the MPC.
+
+| 120 files of 60 KB | Upload | Move to another folder | Rename the folder | Delete |
+| --- | --- | --- | --- | --- |
+| OneDrive, Cloud Sync Folder | 24.1 s | 8.3 s | 3.0 s | 6.2 s |
+| OneDrive, Backup Folder | 21.0 s | 8.4 s | At once | 6.9 s |
+| Google Drive, Cloud Sync Folder | 24.1 s | 12.5 s | 3.0 s | 10.4 s |
+| Google Drive, Backup Folder | 26.4 s | 13.8 s | At once | 12.2 s |
+| OneDrive, Backup Folder, 60 files on the draft before | 18.4 s | 21.2 s | 19.3 s | 14.5 s |
+| Google Drive, Backup Folder, 60 files on the draft before | 19.4 s | 49.7 s | 20.3 s | Not measured |
+
+Uploads include the 10 seconds that Cloud Sync waits after a file is closed.
+
+| While the project played | Dropouts | Waiting for the card, slowest 1% | Waiting for the processor, slowest 1% | Cloud Sync's processor use |
+| --- | --- | --- | --- | --- |
+| Small uploads in all four folders | 0 | 15 ms | 2.8 ms | 61% of one core |
+| Moves in all four folders | 0 | 14 ms | 2.1 ms | 18% |
+| Deletes in all four folders | 0 | 12 ms | 2.1 ms | 13% |
+| 12 small downloads at once | 0 | 70 to 82 ms | 1.9 to 2.6 ms | 64% |
+
+- Loading a project took 19.4 s with nothing to do, and 34.9 s during small downloads. Their files are now finished on the
+  card one after the other, at the lowest priority. That brought it down to 20.1 s.
+- The long waits for the card during small downloads remain, and their cause isn't known yet. Writing in whole pieces
+  didn't shorten them. Version 1.4.10 had 62 ms, with large files.
+- Memory was 31 to 39 MB. With nothing to do, Cloud Sync used 0.3% of one core.
+
+| Test | OneDrive | Google Drive |
+| --- | --- | --- |
+| B18 and C10. Many changes at once | Passed, with 120 files, and with 300 in a Cloud Sync Folder | The same |
+| B19 and C11. Changes that depend on each other | Passed. Every checksum in the cloud matched. | Passed. The names in the cloud were compared. |
+| B20 and C12. A deleted folder that's in use in the cloud | Passed | Passed, after a fix. It was kept, but listed as an error. |
+| C13. Renamed on the MPC | Passed | Passed |
+| I8 and I9 | Passed | I8 passed. I9 ran only on OneDrive. |
+
+The tests of this part ran on several builds of the same day. On the last one, only the automated tests, the folder in
+use on Google Drive, I9, and H1 ran.
+
+**The whole plan.** That evening and night, sections A to D, H, and I ran in all four test folders: a Cloud Sync Folder and
+a Backup Folder in each cloud. They found five problems, which are also in 1.4.10. Each one was fixed, the draft was
+built again, and the tests that the fix concerns ran again. The end of this part says what ran on the last builds.
+
+- A save waited until a large file in the same folder was uploaded or downloaded. It now goes next to it, and is in the
+  cloud after 12 to 18 seconds.
+- After a restart, a OneDrive upload that had begun more than 15 minutes before was forgotten. It started over, and
+  the name could remain taken for longer than an hour. It now continues where it stopped.
+- A file that was deleted while it downloaded in the background downloaded to the end, and a part of it remained on the
+  card. The download now stops within 2 seconds, and nothing remains.
+- MPC moves a project out of the way while it saves a new version. In a Backup Folder with **Delete from the cloud
+  too** off, a save that took more than 2 seconds became a conflict copy. In a Cloud Sync Folder, the project was deleted
+  and uploaded as a new file. A save is now a new version of the same file, in both folder types.
+- When someone opened Cloud Sync during a large upload, the home screen counted from 0%. It now shows how much is
+  uploaded, as **Recent activity** does.
+
+In OneDrive, every file's checksum was compared with the MPC's. In Google Drive, Cloud Sync's own comparison of the
+checksums after each upload counts.
+
+| Test | OneDrive | Google Drive |
+| --- | --- | --- |
+| B1. First sync | Passed | Passed |
+| B2. Quick saves | Passed | Passed |
+| B3. Delete right after an upload | Passed | Passed |
+| B4. Change in the cloud | Passed | Passed |
+| B5. Conflict | Passed, with six conflicts | Passed, with six conflicts |
+| B6. Use the MPC's version | Passed | Passed |
+| B7. Use the cloud's version | Passed | Passed |
+| B8. Resolve all | Passed, with the MPC's versions | Passed, with the cloud's versions |
+| B9. Renamed in the cloud | Passed | Passed |
+| B10. Free up and download | Passed | Passed |
+| B11. Offline | Passed | Passed |
+| B12. Moved while offline | Passed | Passed |
+| B13. Add again | Passed | Passed |
+| B14. A file that's still being written | Passed | Passed |
+| B15. Deleted while it uploads | Passed. It stopped after 13 seconds. | Passed, in the same way |
+| B16. Moved right after an upload | Passed, four times online and once offline | Passed, in the same way |
+| B17. Offline while a large file uploads | Passed, for five minutes, and with a restart while offline. After a fix, also with a restart 22 minutes into the upload. | Passed, for five minutes, and with a restart while offline |
+| B18. Many changes at once | Passed, with 120 files | Passed, with 120 files |
+| B19. Changes that depend on each other | Passed | Passed |
+| B20. A deleted folder that's in use in the cloud | Passed, earlier that day | Passed, earlier that day |
+| B21. Saved while a large file is on its way | Passed, after a fix | Passed, after a fix |
+| B22. Deleted while it downloads | Passed, after a fix | Passed, after a fix |
+| B23. A project saved again | Passed, after a fix, with a script that does what MPC does | Passed, after a fix, with two saves in MPC |
+| C1. First backup | Passed | Passed |
+| C2. Delete on the MPC | Passed | Passed |
+| C3. Add again, no changes | Passed | Passed |
+| C4. Add again, one change | Passed | Passed |
+| C5. Changed in the cloud, then saved | Passed | Passed |
+| C6. A file that's still being written | Passed, without recording in MPC | Passed, in the same way |
+| C7. Paused while writing | Passed, with a file from a script | Passed, in the same way |
+| C8. Deleted while it uploads | Passed, with the switch off and on. It stopped after 13 and 12 seconds. | Passed, in the same way |
+| C9. Offline while a large file uploads | Passed, like B17, without the last part | Passed, like B17 |
+| C10. Many changes at once | Passed, with 120 files | Passed, with 120 files |
+| C11. Changes that depend on each other | Passed | Passed |
+| C12. A deleted folder that's in use in the cloud | Passed, earlier that day | Passed, earlier that day |
+| C13. Renamed on the MPC | Passed | Passed |
+| C14. Saved while a large file uploads | Passed, after a fix | Passed, after a fix |
+| C15. A project saved again | Passed, after a fix, with a save in MPC and with the script | Passed, after a fix, with the script |
+
+In B17 and C9, one 110 MB file in each of the four folders went through both outages at the same time, and every upload
+kept its address. B11 and B12 ran with the network port off, and with the network on but no internet. In B12, one of the two
+files was only in the cloud. B23 and C15 used a project of 200 MB with 105 samples. All 107 files and folders in the cloud
+remained the same ones, and only the project file got a new version.
+
+| Test | Result |
+| --- | --- |
+| A1. Update with the draft | Passed. The draft was installed over an earlier build of the same day, over the network. |
+| A2. Ask before opening | Passed, with a project playing. Cloud Sync was opened by a script that does what the tile does. The question closed by itself after 34 seconds. |
+| A3. Open and return | Passed, in the same way, with **Settings**, **Recent activity**, a folder, and **Which account?**. The project was playing again afterward. |
+| A4. Restart | Passed on the last build, on December 29, with a restart instead of the power switch, and a Cloud Sync Folder on OneDrive. |
+| A5. Processor use when closed | Passed, 0.2% both times |
+| D0. Only what works is offered | Passed, except for a drive where nothing syncs, because the MPC had only one drive |
+| D1. A folder in the cloud, OneDrive only | Passed, with four files and 30.6 MB. Every checksum matched. |
+| D2. A name OneDrive doesn't allow | Passed |
+| E1 to E3 | Not run. They remove Cloud Sync from an MPC that's in use. |
+
+| Processor and memory use | Result |
+| --- | --- |
+| H1. Nothing to do | 0.2%, 37 MB |
+| H2. Screens open | 7.5%, 72 MB |
+| H3. Writing | 6.9%, 60 MB, with all four folders at once |
+| H4. Checksum | 15.5%, 50 MB, with all four folders at once |
+| H5. Uploading | 14.2% at 0.8 MB/s, 38 MB, with both clouds at once |
+| H6. Downloading | 56.5% at 3.0 MB/s, which is 19% for each MB/s, 30 MB, with both clouds at once |
+| H7. Adding a folder | 50%, 48 MB, with 3,000 files as a Backup Folder on OneDrive. About 1,000 of them were in the cloud after 90 seconds. |
+
+| While a project played in a loop | Dropouts | Waiting for the card, usually and in the slowest 1% | Loading a project |
+| --- | --- | --- | --- |
+| I1. Nothing to do | 0 | 6.2 and 7.4 ms | 18.2 s |
+| I2. Checksum | 0 | 9.6 and 27 ms | 18.8 s |
+| I3. Uploading | 0 | 6.3 and 10 ms | 18.7 s |
+| I4. Downloading in the background, one large file for each folder | 0 | 9.8 and 44 ms | 19.6 s |
+| I4, with four large files at once | 0 | 11.3 and 55 ms | 21.4 s |
+| I7. Many small files | 0 | 6.4 and 12 ms | 19.7 s |
+| I8. Many deletes | 0 | 6.3 and 14 ms | 18.5 s |
+| I9. Many small downloads, Google Drive | 0 | 18 and 80 ms | 20.3 s |
+
+- I1 to I9 passed. With four large downloads at once, which is more than I4 asks for, the wait for
+  the card was 5.1 ms longer than in I1, just over the limit of 5 ms.
+- In one of the measurements for I3, the wait for the card was 70 ms. That didn't happen again, even with the same
+  files, and its cause isn't known.
+
+**What ran on the last builds.** The last build differs from the one before it only in the percentage on the home screen.
+On the last build, all automated tests passed on GitHub, and the percentage was checked on the MPC. On the one before it:
+
+- 135 automated tests passed on the MPC. One of them, `TestFlush`, failed at first, because the tests were started at the
+  lowest priority for the card, and it expects the usual one. It passed when it was started in the usual way.
+- B14 and C6 on OneDrive, B23, C15, A5, H1, and H7 ran.
+
+A4 ran on the last build the next morning. Cloud Sync started by itself, and MPC showed all 242 files in the folder. A file
+saved right before the restart and one saved after it were both uploaded, without opening Cloud Sync. Their checksums
+matched.
+
+The other tests ran on one of the four builds before those. Not run: E1 to E3, a recording in MPC in C6, and I9 on
+OneDrive that evening. It passed on an earlier build of the same day.
 
 ### 1.4.10, December 26, 2026
 

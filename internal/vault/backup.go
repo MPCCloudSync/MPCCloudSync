@@ -1,9 +1,11 @@
 package vault
 
 import (
+	"context"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 )
 
@@ -71,21 +73,19 @@ func (r *Root) Scan() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	changed := false
-	// gone from the folder
+	// gone from the folder: what's in a folder first, as when it's deleted in a Cloud Sync Folder
+	var gone []string
 	for p, e := range r.ix.Entries {
-		if p == "" {
-			continue
+		if s, ok := seen[p]; p != "" && (!ok && !r.isAsideOnDrive(p) || ok && s.dir != e.Dir) {
+			gone = append(gone, p)
 		}
-		if s, ok := seen[p]; ok && s.dir == e.Dir {
-			continue
+	}
+	sortByDepth(gone)
+	for i := len(gone) - 1; i >= 0; i-- {
+		if r.Spec.MirrorDeletes {
+			r.buryLocked(gone[i], r.ix.get(gone[i]))
 		}
-		if r.ix.get(p) == nil {
-			continue // removed with its folder already
-		}
-		if r.Spec.MirrorDeletes && e.RID != "" {
-			r.ix.Tomb = append(r.ix.Tomb, Tombstone{RID: e.RID, ETag: "", Path: p})
-		}
-		r.ix.del(p)
+		r.ix.del(gone[i])
 		changed = true
 	}
 	// new and changed, parents first
@@ -132,19 +132,10 @@ func (r *Root) Scan() error {
 }
 
 func sortByDepth(keys []string) {
-	// insertion by (depth, name) keeps parents before children
-	less := func(a, b string) bool {
-		da, db := depth(a), depth(b)
-		if da != db {
-			return da < db
-		}
-		return a < b
-	}
-	for i := 1; i < len(keys); i++ {
-		for j := i; j > 0 && less(keys[j], keys[j-1]); j-- {
-			keys[j], keys[j-1] = keys[j-1], keys[j]
-		}
-	}
+	sort.Slice(keys, func(i, j int) bool {
+		di, dj := depth(keys[i]), depth(keys[j])
+		return di < dj || di == dj && keys[i] < keys[j]
+	})
 }
 
 // Adopt takes in the files already in a cloud-backed root's store (just moved there from the working folder) as new,
@@ -203,7 +194,7 @@ func (r *Root) Adopt() error {
 	}
 	r.markDirty()
 	r.mu.Unlock()
-	r.claim(unseen)
+	r.claim(unseen, r.lowHash(context.Background()))
 	go r.Wake()
 	return nil
 }
@@ -212,7 +203,8 @@ func (r *Root) Adopt() error {
 func unseenEntry(e *Entry) bool { return !e.Dir && !e.Local && !e.Dirty && e.RID != "" }
 
 // ClaimUnseen looks for files on the MPC that the index takes to be in the cloud only, and claims them. It runs before
-// anything can open a file: an index saved by 1.4.1 or earlier can have missed some. It returns how many it found.
+// anything can open a file: an index saved by 1.4.1 or earlier can have missed some. The folder only shows in MPC once
+// it's done, so it isn't at low priority. It returns how many it found.
 func (r *Root) ClaimUnseen() int {
 	if r.Spec.Kind == KindBackup {
 		return 0
@@ -238,17 +230,17 @@ func (r *Root) ClaimUnseen() int {
 		}
 		return nil
 	})
-	return r.claim(unseen)
+	return r.claim(unseen, r.hashFile)
 }
 
 // claim takes in files that are on the MPC although the index has them as in the cloud only: the cloud's list came
 // before they were taken in, or they were saved while Cloud Sync wasn't running. The same content is one file that's in
 // both places. Otherwise both versions are kept, as for any conflict: without this, opening the file would download the
 // cloud's version over the MPC's.
-func (r *Root) claim(paths []string) int {
+func (r *Root) claim(paths []string, checksum func(string) string) int {
 	n := 0
 	for _, p := range paths {
-		hash := r.hashFile(r.local(p)) // reads the whole file, so not while holding the lock
+		hash := checksum(r.local(p)) // reads the whole file, so not while holding the lock
 		r.mu.Lock()
 		e := r.ix.get(p)
 		if fi, err := os.Stat(r.local(p)); err == nil && e != nil && unseenEntry(e) && r.fetching[e] == nil && r.open[e] == 0 {
@@ -267,4 +259,54 @@ func (r *Root) claim(paths []string) int {
 		r.mu.Unlock()
 	}
 	return n
+}
+
+// movedOnDrive: what was at p in a Backup Folder is at q now, so it's renamed or moved in the cloud too, as in a Cloud Sync
+// Folder. It reports whether it is. If not, for example because it took another file's place, the next scan takes q for new
+// and p for deleted.
+func (r *Root) movedOnDrive(p, q string, dir bool) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	e := r.ix.get(p)
+	if e == nil || e.Dir != dir || r.ix.get(q) != nil {
+		return false
+	}
+	var made []string // folders that no scan has seen yet
+	for d := parentOf(q); d != ""; d = parentOf(d) {
+		if o := r.ix.get(d); o == nil {
+			made = append(made, d)
+		} else if !o.Dir {
+			return false
+		} else {
+			break
+		}
+	}
+	for i := len(made) - 1; i >= 0; i-- {
+		r.ix.put(made[i], &Entry{Dir: true, Local: true, MTime: r.now()})
+	}
+	r.movedLocked(p, e)
+	r.ix.move(p, q)
+	r.check[q] = true // it can still be open under its earlier name
+	r.markDirty()
+	go r.Wake()
+	return true
+}
+
+// uploadAgainLocked: what's at p in a Backup Folder is uploaded again, because its copy in the cloud can't get its name, or
+// has become something else (keep). With Delete from the cloud too, the earlier copies are deleted, all but keep.
+func (r *Root) uploadAgainLocked(p, keep string) {
+	if r.Spec.MirrorDeletes {
+		var in []string
+		for k, e := range r.ix.Entries {
+			if (k == p || strings.HasPrefix(k, p+"/")) && e.RID != keep {
+				in = append(in, k)
+			}
+		}
+		sortByDepth(in)
+		for i := len(in) - 1; i >= 0; i-- {
+			r.buryLocked(in[i], r.ix.get(in[i]))
+		}
+	}
+	r.forgetRemoteLocked(p)
+	r.markDirty()
 }

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net/http"
 	"os"
 	"path"
 	"path/filepath"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/hanwen/go-fuse/v2/fuse"
 
+	"mpccloudsync.com/cloudsync/internal/background"
 	"mpccloudsync.com/cloudsync/internal/cloud"
 	"mpccloudsync.com/cloudsync/internal/device"
 	"mpccloudsync.com/cloudsync/internal/gdrive"
@@ -58,6 +60,8 @@ type Options struct {
 	RunDetached func(script string) error
 	// Connected reports whether the MPC is on a network (default: always, for tests).
 	Connected func() bool
+	// Background does transfers and checksums at low priority, in a program of its own. Without it, the service does them.
+	Background *background.Helper
 }
 
 type account struct {
@@ -121,7 +125,12 @@ type App struct {
 	checkedAt   time.Time
 	pingedAt    time.Time // last check-in sent
 	updWake     chan struct{}
+	extra       *vault.Extra
 }
+
+// extraJobs is how many more small jobs run at once, in all folders together: small files, deletes, and moves, for example.
+// With 12 at once in one folder, uploads were 4 to 5 times as fast as with 2, and MPC didn't notice. See TESTPLAN.md, 1.5.0.
+const extraJobs = 10
 
 func New(opt Options) (*App, error) {
 	if opt.PollEvery == 0 {
@@ -131,7 +140,8 @@ func New(opt Options) (*App, error) {
 		opt.Logf = log.Printf
 	}
 	a := &App{opt: opt, cfg: defaultConfig(), accounts: map[string]*account{}, roots: map[string]*rootRT{},
-		waiting: map[string]vault.Spec{}, failed: map[string]failedRoot{}, changed: make(chan struct{}, 1), updWake: make(chan struct{}, 1)}
+		waiting: map[string]vault.Spec{}, failed: map[string]failedRoot{}, changed: make(chan struct{}, 1), updWake: make(chan struct{}, 1),
+		extra: vault.NewExtra(extraJobs)}
 	if err := loadJSON(filepath.Join(opt.Dir, "config.json"), &a.cfg); err != nil && !os.IsNotExist(err) {
 		return nil, fmt.Errorf("config.json: %w", err)
 	}
@@ -359,15 +369,25 @@ func (a *App) addAccount(af AccountFile) *account {
 	switch c := ac.prov.(type) {
 	case *onedrive.Client:
 		c.Link = ac.link
+		c.Bulk = a.bulk()
 		c.Uploads = &cloud.Uploads{File: a.uploadsFile(af.ID)}
 	case *gdrive.Client:
 		c.Link = ac.link
+		c.Bulk = a.bulk()
 		c.Uploads = &cloud.Uploads{File: a.uploadsFile(af.ID)}
 	}
 	a.mu.Lock()
 	a.accounts[af.ID] = ac
 	a.mu.Unlock()
 	return ac
+}
+
+// bulk sends uploads and downloads through the background program (nil without one: the cloud's client has its own).
+func (a *App) bulk() *http.Client {
+	if a.opt.Background == nil {
+		return nil
+	}
+	return &http.Client{Transport: a.opt.Background.Transport()}
 }
 
 func (a *App) provider(acctID string) func() (cloud.Provider, error) {
@@ -547,11 +567,29 @@ func (a *App) env(acct string) vault.Env {
 			}
 			return ac.prov.HashFile(r)
 		},
+		HashLow: a.hashLow(acct),
+		Extra:   a.extra,
 		FreeUpDays: func() int {
 			a.mu.Lock()
 			defer a.mu.Unlock()
 			return a.cfg.FreeUpDays
 		},
+	}
+}
+
+// hashLow works out checksums for an account's cloud in the background program (nil without one).
+func (a *App) hashLow(acct string) func(context.Context, *os.File) (string, error) {
+	if a.opt.Background == nil {
+		return nil
+	}
+	return func(ctx context.Context, f *os.File) (string, error) {
+		a.mu.Lock()
+		ac := a.accounts[acct]
+		a.mu.Unlock()
+		if ac == nil {
+			return "", errors.New("The account was removed.")
+		}
+		return a.opt.Background.Hash(ctx, ac.prov.Kind(), f)
 	}
 }
 

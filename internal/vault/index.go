@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"mpccloudsync.com/cloudsync/internal/lowio"
 )
 
 // Entry is what the vault knows about one file or folder, keyed by its path relative to the root ("" is the root).
@@ -39,7 +41,9 @@ type Entry struct {
 	As string `json:"as,omitempty"`
 	// From, while Moved: the remote id of the folder that this is still in, in the cloud.
 	From string `json:"from,omitempty"`
-	ino  uint64
+	// Was, while Moved: the name that it still has there.
+	Was string `json:"was,omitempty"`
+	ino uint64
 }
 
 // Tombstone is a cloud item to delete.
@@ -50,6 +54,7 @@ type Tombstone struct {
 	Path   string `json:"path"`
 	Dir    bool   `json:"d,omitempty"`
 	Parent string `json:"parent,omitempty"` // the remote id of the folder it's in, in the cloud
+	Name   string `json:"name,omitempty"`   // and its name there
 }
 
 // index holds the entries with lookups by remote id and by folder.
@@ -343,8 +348,8 @@ func keepDamaged(files []string) {
 }
 
 // saveIndexFile writes the index next to the old one, then keeps the old one as index.json.bak.
-func saveIndexFile(file string, b []byte) error {
-	if err := writeSynced(file+".new", b, 0o600); err != nil {
+func saveIndexFile(file string, b []byte, gently bool) error {
+	if err := writeSynced(file+".new", b, 0o600, gently); err != nil {
 		return err
 	}
 	if _, err := os.Stat(file); err == nil {
@@ -356,14 +361,14 @@ func saveIndexFile(file string, b []byte) error {
 }
 
 func writeFileAtomic(file string, b []byte, mode os.FileMode) error {
-	if err := writeSynced(file+".new", b, mode); err != nil {
+	if err := writeSynced(file+".new", b, mode, false); err != nil {
 		return err
 	}
 	return os.Rename(file+".new", file)
 }
 
-// writeSynced writes the file and waits until it is on the disk.
-func writeSynced(file string, b []byte, mode os.FileMode) error {
+// writeSynced writes the file and waits until it is on the disk. Gently, it goes there in small pieces at low priority.
+func writeSynced(file string, b []byte, mode os.FileMode, gently bool) error {
 	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 		return err
 	}
@@ -371,11 +376,26 @@ func writeSynced(file string, b []byte, mode os.FileMode) error {
 	if err != nil {
 		return err
 	}
+	for off := 0; gently && len(b) > lowio.WritePiece; off += lowio.WritePiece {
+		if _, err = f.Write(b[:lowio.WritePiece]); err == nil {
+			err = lowio.Flush(f, int64(off), lowio.WritePiece)
+		}
+		if err != nil {
+			f.Close()
+			return err
+		}
+		b = b[lowio.WritePiece:]
+	}
 	if _, err := f.Write(b); err != nil {
 		f.Close()
 		return err
 	}
-	if err := f.Sync(); err != nil {
+	if gently {
+		err = lowio.Sync(f, nil)
+	} else {
+		err = f.Sync()
+	}
+	if err != nil {
 		f.Close()
 		return err
 	}

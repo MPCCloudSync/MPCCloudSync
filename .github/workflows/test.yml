@@ -39,7 +39,7 @@ jobs:
         run: |
           mkdir -p pictures/screens pictures/stress pictures/site
           cp -r docs/assets/. pictures/site/
-          sudo env "PATH=$PATH" "STRESS=$PWD/pictures/stress" "SHOTS=$PWD/pictures/screens" "SITE=$PWD/pictures/site" \
+          sudo env "PATH=$PATH" "STRESS=$PWD/pictures/stress" "SHOTS=$PWD/pictures/screens" "SITE=$PWD/pictures/site" RANDOM_CHANGES=200 \
             go test -race -v ./... > test.log 2>&1 && code=0 || code=$?
           sudo chmod -R a+rX pictures
           grep -E '^(ok|FAIL|panic:)|^ *--- (FAIL|SKIP)|netclient_test.go' test.log || true
@@ -98,12 +98,13 @@ jobs:
       - name: Build the test programs for an MPC
         run: |
           mkdir -p mpc-tests/packaging
-          for p in vault app onedrive gdrive cloud qxhash tokenbox ui; do
+          for p in vault app background lowio onedrive gdrive cloud qxhash tokenbox ui; do
             mkdir -p "mpc-tests/internal/$p"
             CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go test -c -trimpath -ldflags "-s -w" -o "mpc-tests/internal/$p/test" "./internal/$p"
           done
           cp packaging/latest.json.in mpc-tests/packaging/
           cp testplan/usage.sh mpc-tests/
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -trimpath -ldflags "-s -w" -o mpc-tests/playback ./testplan/playback
           tar -czf mpc-tests.tar.gz mpc-tests
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -107,7 +107,7 @@ func (r *Root) nextDue() (time.Duration, bool) {
 	}
 	now, next, found := r.now(), r.env.QuietPeriod, false
 	for p, e := range r.ix.Entries {
-		if !e.Dirty || e.Dir || e.Err != "" || e.Left || r.openLocked(p, e) || now.Before(r.held[e]) {
+		if !e.Dirty || e.Dir || e.Err != "" || e.Left || r.openLocked(p, e) || now.Before(r.held[e]) || isAside(p) {
 			continue
 		}
 		found = true
@@ -118,4 +118,12 @@ func (r *Root) nextDue() (time.Duration, bool) {
 		}
 	}
 	return next, found
+}
+
+// untilDue is how long the worker can wait before it looks for work again, if nothing wakes it.
+func (r *Root) untilDue() time.Duration {
+	if due, ok := r.nextDue(); ok && due < 30*time.Second {
+		return due + 10*time.Millisecond
+	}
+	return 30 * time.Second
 }

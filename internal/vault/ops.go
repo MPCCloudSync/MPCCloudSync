@@ -181,6 +181,7 @@ func (r *Root) Create(p string, flags int) (*Handle, error) {
 	if e == nil {
 		e = &Entry{}
 		r.ix.put(p, e)
+		r.takePlaceLocked(p)
 	}
 	now := r.now()
 	e.Local, e.Dirty, e.Stale, e.Access, e.MTime = true, true, false, now, now
@@ -317,6 +318,7 @@ func (r *Root) Mkdir(p string) error {
 	}
 	os.MkdirAll(r.local(p), 0o755)
 	r.ix.put(p, &Entry{Dir: true, MTime: r.now(), Local: true})
+	r.takePlaceLocked(p)
 	r.markDirty()
 	r.Wake()
 	return nil
@@ -425,6 +427,10 @@ func (r *Root) Rename(p, q string, noReplace bool) error {
 	}
 	r.movedLocked(p, e)
 	r.ix.move(p, q)
+	if isAside(p) {
+		r.cameBackLocked(q)
+	}
+	r.takePlaceLocked(q)
 	r.markDirty()
 	r.Wake()
 	return nil
