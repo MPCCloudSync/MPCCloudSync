@@ -214,10 +214,10 @@ Afterward, install Cloud Sync again if the MPC is one you use.
 Add a table for each release, newest first. For each test, enter **Passed**, **Failed** or **Not run**. If a test ran on an
 earlier draft, say so. Don't include addresses, account names, serial numbers or passwords.
 
-### 1.5.0, private draft, December 28, 2026
+### 1.5.0, December 29, 2026
 
-First-generation MPC One, MPC 3.11.0. This draft isn't public. All automated tests passed on GitHub, and the ones for
-syncing, both clouds, and low priority passed on the MPC.
+First-generation MPC One, MPC 3.11.0. Everything here ran on draft releases, on December 28 and 29.
+All automated tests passed on GitHub, and the ones for syncing, both clouds, and low priority passed on the MPC.
 
 A project with six plug-in tracks played in a loop during all the measurements. Both test folders worked at the same time.
 **1.4.10** is the public release, measured on the same day with the same files. **First draft** has low priority only.
