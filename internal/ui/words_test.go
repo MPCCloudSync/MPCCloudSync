@@ -27,6 +27,9 @@ func TestStyle(t *testing.T) {
 	text := regexp.MustCompile(`"(?:[^"\\\n]|\\.)*"`)
 	comment := regexp.MustCompile(`(?m)^\s*//.*$`)
 	no := regexp.MustCompile(`(?i)\b(any more|top left|top right|setup guide|firmware|power-on|mode menu|please|click|run the install|three times|cancelled)\b|\w\.\.\.`)
+	if _, err := os.Stat("ui.go"); err != nil {
+		t.Skip("the code isn't here: this is an MPC")
+	}
 	n := 0
 	for _, dir := range []string{".", "../app", "../vault"} {
 		files, _ := filepath.Glob(filepath.Join(dir, "*.go"))

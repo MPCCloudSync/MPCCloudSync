@@ -214,6 +214,17 @@ Afterward, install Cloud Sync again if the MPC is one you use.
 Add a table for each release, newest first. For each test, enter **Passed**, **Failed** or **Not run**. If a test ran on an
 earlier draft, say so. Don't include addresses, account names, serial numbers or passwords.
 
+### 1.5.1, December 30, 2026
+
+First-generation MPC One, MPC 3.11.0, with the draft release. Only text changed since 1.5.0. All automated tests passed
+on GitHub, and the ones for the changed text passed on the MPC.
+
+| Test | Result | Notes |
+| --- | --- | --- |
+| A1. Update with the draft | **Passed** | Installed with the draft's `launch.sh` instead of a tap. Accounts, the folder, and settings remained. The MPC software kept running. |
+| The new text on the MPC | **Passed** | Home, Settings and its help, and the steps to add a folder from OneDrive. The error texts were checked only in the pictures from GitHub. |
+| All other tests | **Not run** | |
+
 ### 1.5.0, December 29, 2026
 
 First-generation MPC One, MPC 3.11.0. Everything here ran on draft releases, on December 28 and 29.
