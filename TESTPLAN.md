@@ -277,7 +277,7 @@ only in the cloud.
 | D0. Only what works is offered | Passed, except for a drive where nothing syncs, because the MPC had only one drive |
 | D1. A folder in the cloud, OneDrive only | Passed, with four files and 9.7 MB. Every checksum matched. |
 | D2. A name OneDrive doesn't allow | Passed |
-| E1. Uninstall | Passed, in 5 seconds. Every file on the MPC and in both clouds was the same, the six cloud-only files were listed in the folder, and the check-in with version 0 arrived and was counted. An old list from another folder remained in `.mpccloudsync`. |
+| E1. Uninstall | Passed, in 5 seconds. Every file on the MPC was the same, no file was missing from either cloud, the six cloud-only files were listed in the folder, and the check-in with version 0 arrived and was counted. An old list from another folder remained in `.mpccloudsync`. |
 | E1b. Changes that haven't synced | Passed, with a new file and a deleted one. For the first seconds offline, the new file said "Uploading now." instead of why it's waiting. |
 | E2. Install on a clean MPC | Partly run. The tile from the card installed Cloud Sync in 3 seconds, and it opened on **Choose a drive for cloud files**. Signing in and adding the folders again haven't been tested yet. |
 | E3. Restore command | Not run |
