@@ -2,6 +2,17 @@
 
 What changed in each version of MPC Cloud Sync, newest first. To install or update, see the [user manual](https://mpccloudsync.com/manual.html#install).
 
+## 1.5.1
+
+Clearer text. Syncing works as in 1.5.0.
+
+- When a folder can't be shown or can't start, its screen now says that your files aren't lost and how to try again. The technical part is on a **Details** line. Before, only the technical part appeared.
+- When you tap **Stop syncing** for a folder with a problem, the message now says what happens to its files. That depends on the problem, so there are three messages. Before, one message was shown for all of them, and it didn't mention that files could download first.
+- When an account can't connect, it now says **Can't connect**, and the account's screen shows the details.
+- Errors when you sign in, or when you open a folder to add it, now say what to do.
+- **Keep all on the MPC** is now **Keep all files on the MPC** when you add a folder, as on the folder's own screen.
+- The help is easier to read, with shorter sentences.
+
 ## 1.5.0
 
 Cloud Sync now gives way to music.
