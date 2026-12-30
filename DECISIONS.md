@@ -399,6 +399,13 @@ remains readable. Open questions go at the end until they're settled.
 
 ## Open questions
 
+- **Partial transfers.** Sending only the changed part of a file isn't possible: neither cloud's documentation offers a
+  way to change part of a file, and an upload session must send all of it. Splitting files into pieces in the cloud
+  would work, but nobody could open them there or on another device. An interrupted transfer already continues where
+  it stopped, and a file that's saved without changes, renamed, or moved isn't sent again. Downloads can be partial:
+  both clouds accept a Range. A large file could open while the rest of it still downloads. That isn't decided. The
+  file would be used before its checksum is known, and a lost connection would fail in the middle of a read instead of
+  when the file opens. (Dec 2026)
 - **Background work at low priority, for 1.5.** Uploads, checksums, and downloads that nobody waits for run in a second
   program at the lowest priority for the processor and the SD card, so MPC goes first. They also use the card in small
   pieces, because a card can't stop what it has started. There's no speed limit, because that would slow uploads down when
