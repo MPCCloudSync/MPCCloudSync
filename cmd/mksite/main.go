@@ -80,7 +80,7 @@ func page(name, title, desc, body, root string) string {
 <main>
 ` + body + `
 </main>
-<footer><div>MPC Cloud Sync is free, open-source software. It comes without a warranty, and you use it at your own risk. It isn't made by or affiliated with Akai Professional, inMusic, Microsoft or Google. <a href="` + root + `license.html">License and warranty</a> · <a href="` + root + `privacy.html">Privacy policy</a> · <a href="` + repo + `/issues">Questions and problems</a> · <a href="` + donate + `">Donate</a></div></footer>
+<footer><div>MPC Cloud Sync is free, open-source software. It comes without a warranty, and you use it at your own risk. It isn't made by or affiliated with Akai Professional, inMusic, Microsoft, or Google. <a href="` + root + `license.html">License and warranty</a> · <a href="` + root + `privacy.html">Privacy policy</a> · <a href="` + repo + `/issues">Questions and problems</a> · <a href="` + donate + `">Donate</a></div></footer>
 <script src="` + root + `assets/copy.js" defer></script>
 </body></html>
 `

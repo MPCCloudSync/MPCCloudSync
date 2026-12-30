@@ -47,7 +47,7 @@ if [ -n "$MISSING" ] && [ "${1:-}" != lost ]; then
     echo "These folders are on a drive that isn't connected:" >&2
     echo "$MISSING" >&2
     echo "Nothing was changed. Connect the drive, and enter the command again." >&2
-    echo "If you don't have the drive any more, enter: wget -qO- mpccloudsync.com/u | sh -s lost" >&2
+    echo "If you don't have the drive anymore, enter: wget -qO- mpccloudsync.com/u | sh -s lost" >&2
     exit 1
 fi
 

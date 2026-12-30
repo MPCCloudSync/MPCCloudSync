@@ -22,7 +22,7 @@ When you add or change a screen:
   three. Past that, use a scrolling list. **Which account?**, the first screen of **+ Add folder**, is the pattern to
   copy.
 - **Long names are shortened, never cut off or overlapping.** Use `TextIn` or `Ellipsize` with a box that leaves
-  room for what's to the right (sizes, switches, chevrons). Paths are shortened from the middle with `fitPath`.
+  room for what's to the right, such as sizes, switches, and chevrons. Paths are shortened from the middle with `fitPath`.
 - **Big numbers fit.** Counts use thousands separators, and sizes go up to TB.
 - **Empty and huge are both states.** Check what the screen says with nothing in it and with far more than fits.
 

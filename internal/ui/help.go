@@ -94,18 +94,18 @@ const (
 	helpFreeUp = "Removes files you haven't opened for this long from the MPC, but only after they're safely in the cloud. " +
 		"They remain in the Browser and download when you open them. Opening a file restarts its count. Tap - or + to " +
 		"change the number, or tap the number to enter any number of days."
-	helpKeepAll = "Downloads every file in this folder and never frees up space, so the whole folder works without " +
+	helpKeepAll = "Downloads every file in this folder and never frees up space. The whole folder then works without " +
 		"internet, for example at a gig. Syncing continues in both directions."
-	helpUpdates = "After it starts, and then once a day, Cloud Sync checks mpccloudsync.com for a newer version and tells " +
-		"you when one is available. It also sends an anonymous check-in: a random install number, the version and the chip " +
-		"type. When you uninstall Cloud Sync, a last check-in says that it's gone. Nothing about you, your accounts or your " +
+	helpUpdates = "After it starts, and then once a day, Cloud Sync checks mpccloudsync.com for a newer version. It tells " +
+		"you when one is available. It also sends an anonymous check-in: a random install number, the version, and the chip " +
+		"type. When you uninstall Cloud Sync, a last check-in says that it's gone. Nothing about you, your accounts, or your " +
 		"files is sent. Turn this off to stop all of it."
 	helpUpdateNow = "Downloads the new version, checks it against its SHA-256 checksum and installs it. " +
 		"Cloud Sync then restarts, and syncing continues. Check now looks for a new version right away."
 	helpDrive = "The drive that keeps files you open from the cloud. A folder named Cloud appears on it in the Browser. " +
 		"Only SD cards and USB drives are supported. You can change the drive only if you have no folders that started in the cloud."
 	helpMirror = "Off by default, so deleting a file on the MPC leaves its copy in the cloud. When it's on, deleting a " +
-		"file on the MPC deletes it in the cloud too, and the cloud keeps it in its recycle bin or trash for a while."
+		"file on the MPC deletes it in the cloud too. The cloud keeps it in its recycle bin or trash for a while."
 )
 
 // helpStatuses explains each status a folder or account can show.
@@ -120,27 +120,27 @@ var helpStatuses = []helpTopic{
 
 func (h *homeScreen) Help() []helpTopic {
 	t := []helpTopic{
-		{"Accounts", "Your OneDrive and Google Drive accounts. Tap an account to see its storage, sign in again or sign out. Add account signs in to another account with a QR code."},
+		{"Accounts", "Your OneDrive and Google Drive accounts. Tap an account to see its storage, sign in again, or sign out. Add account signs in to another account with a QR code."},
 		{"+ Add folder", "If you have more than one account, choose the one to use. Then choose where the files are now. For A folder on the MPC, choose the folder and the folder type. A Cloud Sync Folder syncs both ways, and a Backup Folder copies one way. For A folder in the cloud, choose a folder that's already in OneDrive. It appears in the Browser as a Cloud Sync Folder, and its files download when you open them."},
-		{"Synced folders", "The badge on each folder's icon shows its type: arrows both ways for a Cloud Sync Folder, and a green up arrow for a Backup Folder. Each folder shows its cloud and account, its status and a bar. The bar shows how many files are on the MPC. For a Backup Folder, it shows how many are backed up. Tap a status such as 2 changes waiting to see those changes. When there are more accounts or folders than fit, each list scrolls on its own."},
+		{"Synced folders", "The badge on each folder's icon shows its type. A Cloud Sync Folder has arrows both ways, and a Backup Folder has a green up arrow. Each folder shows its cloud and account, its status, and a bar. The bar shows how many files are on the MPC. For a Backup Folder, it shows how many are backed up. Tap a status such as 2 changes waiting to see those changes. When there are more accounts or folders than fit, each list scrolls on its own."},
 	}
 	t = append(t, helpStatuses...)
 	return append(t,
 		helpTopic{"Conflicts", helpConflicts},
-		helpTopic{"Top right", "The list icon opens Recent activity. The gear opens Settings."},
-		helpTopic{"Back to the MPC", "The MPC pauses while Cloud Sync is open. The arrow at the top left returns to the MPC, which carries on where it was. Syncing carries on in the background. To open Cloud Sync again, press Menu and tap Cloud Sync."})
+		helpTopic{"Upper right", "The list icon opens Recent activity. The gear opens Settings."},
+		helpTopic{"Back to the MPC", "The MPC pauses while Cloud Sync is open. The arrow in the upper left returns to the MPC, which carries on where it was. Syncing carries on in the background. To open Cloud Sync again, press Menu and tap Cloud Sync."})
 }
 
 func (p *providerScreen) Help() []helpTopic {
 	return []helpTopic{
-		{"OneDrive", "Personal, work and school Microsoft accounts. Supports folders on the MPC and folders that are already in the cloud."},
+		{"OneDrive", "Personal, work, and school Microsoft accounts. Supports folders on the MPC and folders that are already in the cloud."},
 		{"Google Drive", "Any Google account. Supports MPC folders only, because Google Drive lets Cloud Sync see only the files Cloud Sync creates."},
 	}
 }
 
 func (si *signInScreen) Help() []helpTopic {
 	return []helpTopic{
-		{"Signing in", "Scan the QR code with your phone, or open the address on any computer. Enter the code, sign in and approve access. The MPC never sees your password and remains signed in until you sign out."},
+		{"Signing in", "Scan the QR code with your phone, or open the address on any computer. Enter the code, sign in, and approve access. The MPC never sees your password and remains signed in until you sign out."},
 		{"Work or school accounts", "Some organizations allow only apps an administrator has approved. If Microsoft says you need approval, ask your IT department or use a personal account."},
 		{"Expired code", "A code lasts about 15 minutes. To get a new one, go back and start again."},
 	}
@@ -184,7 +184,7 @@ func (w *workModeScreen) Help() []helpTopic {
 
 func (f *folderScreen) Help() []helpTopic {
 	return []helpTopic{
-		{"Status", "Tap the status to see what's behind it: the changes that are waiting, the files that can't sync, Sign in again or the sync history. While files transfer, the bar beside it shows how much is done."},
+		{"Status", "Tap the status to see what's behind it. That can be waiting changes, files that can't sync, Sign in again, or the sync history. While files transfer, the bar beside it shows how much is done."},
 		{"File counts", "All files is every file in this folder. Files on the MPC open without internet. Cloud-only files download when you open them. Waiting to sync is how many changes haven't synced yet. Not syncing is how many files you stopped syncing. They're on the MPC only. In a Backup Folder, Backed up is how many files have been copied to the cloud."},
 		{"Sync now", "Syncs this folder right away instead of at the next check, which happens about once a minute. The button shows Syncing… until it finishes. The status at the top shows the result."},
 		{"Pause", "Stops syncing this folder until you tap Resume. Files already on the MPC still open, and changes wait."},
@@ -193,7 +193,7 @@ func (f *folderScreen) Help() []helpTopic {
 		{"Free up after", helpFreeUp + " Default uses the setting in Settings."},
 		{"Free up space now", "Removes every file that's safely in the cloud from the MPC right away."},
 		{"Delete from the cloud too", helpMirror},
-		{"Stop syncing", "Nothing is deleted from the cloud. A Backup Folder stops copying and remains as it is. A Cloud Sync Folder becomes a plain folder in the same place, and you choose whether to leave cloud-only files in the cloud or download them first."},
+		{"Stop syncing", "Nothing is deleted from the cloud. A Backup Folder stops copying and remains as it is. A Cloud Sync Folder becomes a plain folder in the same place. You choose whether to leave cloud-only files in the cloud or download them first."},
 	}
 }
 
@@ -228,8 +228,8 @@ func (us *unsyncedScreen) Help() []helpTopic {
 func (a *activityScreen) Help() []helpTopic {
 	return []helpTopic{
 		{"Filters", "Waiting: changes that haven't reached the cloud yet, and why each one is waiting. All: everything, newest first. Uploaded and Downloaded: only those. Problems: errors, and the folders with files that can't sync. Conflicts: files with two versions, for you to choose from."},
-		{"Each entry", "On the left, the OneDrive or Google Drive icon shows which cloud, and the arrow shows the direction: green up arrows are uploads to the cloud, and blue down arrows are downloads to the MPC. The second line is the folder in the cloud, starting with the account. The third line says what happened, or why a change is waiting."},
-		{"Entries", "Tap an entry to see all of it, including the full path, the exact time and any details from the cloud. The history keeps the latest 2,000 entries for all folders, and it remains after Cloud Sync restarts or updates."},
+		{"Each entry", "On the left, the OneDrive or Google Drive icon shows which cloud. A green up arrow is an upload to the cloud. A blue down arrow is a download to the MPC. The second line is the folder in the cloud, starting with the account. The third line says what happened, or why a change is waiting."},
+		{"Entries", "Tap an entry to see all of it. That includes the full path, the exact time, and any details from the cloud. The history keeps the latest 2,000 entries for all folders, and it remains after Cloud Sync restarts or updates."},
 		{"Conflicts", helpConflicts},
 	}
 }
@@ -255,7 +255,7 @@ func (u *UI) updateNotice(s *app.Snapshot) {
 		if up.CanUpdate {
 			text += "Tap Update now to install it, or update later in Settings."
 		} else {
-			text += "To update, run the install command again. It's at mpccloudsync.com/setup.html."
+			text += "To update, enter the install command again. It's at mpccloudsync.com/setup.html."
 		}
 	}
 	for _, n := range up.Notices {
@@ -273,7 +273,7 @@ func (u *UI) updateNotice(s *app.Snapshot) {
 
 func (p *problemsScreen) Help() []helpTopic {
 	return []helpTopic{
-		{"Files that can't sync", "Files the cloud refused, or that failed three times in a row. The rest of the folder syncs normally. Nothing is renamed, because renaming a file would break projects that use it."},
+		{"Files that can't sync", "Files the cloud refused, or that failed 3 times in a row. The rest of the folder syncs normally. Nothing is renamed, because renaming a file would break projects that use it."},
 		{"Try again", "Tries every listed file again. Sync now and restarting Cloud Sync do too. A name the cloud doesn't allow fails again."},
 		{"Stop syncing this file", "Stops trying the file and stops the warning. The file remains on the MPC and isn't synced or freed up. Stop syncing all does this for every listed file."},
 		{"Resume syncing", "Tries the file again right away. If it still can't sync, it returns to the list with the reason."},

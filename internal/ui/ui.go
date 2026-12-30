@@ -350,7 +350,7 @@ func (u *UI) drawLocked(s *app.Snapshot) *Canvas {
 	if u.leaving {
 		m := u.h/2 - 40
 		c.logo(image.Rect(u.w/2-70, m-150, u.w/2+70, m-30), cAccent)
-		c.TextCenter(image.Rect(40, m, u.w-40, m+60), "Returning to the MPC...", 40, true, cText)
+		c.TextCenter(image.Rect(40, m, u.w-40, m+60), "Returning to the MPC…", 40, true, cText)
 		text := "Syncing continues in the background."
 		if !u.paused { // it was closed, and has to start again
 			text = "This takes a few seconds. " + text

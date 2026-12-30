@@ -326,10 +326,10 @@ func openIndex(file string) (ix *index, note string, err error) {
 		if len(broken) == 0 && f == file {
 			return ix, "", nil
 		}
-		note = "its file list was out of date, so it was brought up to date from the files on the MPC and in the cloud"
+		note = "The list of files was out of date. It was updated from the files on the MPC and in the cloud."
 		if len(broken) > 0 {
 			keepDamaged(broken)
-			note = "its file list was damaged; an earlier copy was used and brought up to date from the files on the MPC and in the cloud"
+			note = "The list of files was damaged. An earlier copy was used, and updated from the files on the MPC and in the cloud."
 		}
 		return ix, note, nil
 	}
@@ -337,7 +337,7 @@ func openIndex(file string) (ix *index, note string, err error) {
 		return newIndex(), "", nil // a new folder
 	}
 	keepDamaged(broken)
-	return newIndex(), "its file list was damaged, so it was rebuilt from the files on the MPC and in the cloud", nil
+	return newIndex(), "The list of files was damaged. It was rebuilt from the files on the MPC and in the cloud.", nil
 }
 
 func keepDamaged(files []string) {

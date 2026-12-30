@@ -160,7 +160,7 @@ fi
 CHANGED=
 if [ -n "$why" ]; then
     payload_ok || {
-        installed_ok && fail "this folder's copy of $WANT is incomplete, so $HAVE stays installed. Copy the Cloud Sync folder again."
+        installed_ok && fail "this folder's copy of $WANT is incomplete, so $HAVE remains installed. Copy the Cloud Sync folder again."
         fail "this folder's copy of the program is incomplete, and nothing usable is installed. Copy the Cloud Sync folder again."
     }
     log "installing: $why"
@@ -215,12 +215,12 @@ install_unit() {
 }
 UNIT_FAILED=
 if ! unit_ok; then
-    log "putting $UNIT in $UNITDIR, so syncing starts at power-on"
+    log "putting $UNIT in $UNITDIR, so syncing starts when you turn on the MPC"
     if install_unit; then
         log "$UNIT is in place"
     else
         UNIT_FAILED=1
-        log "syncing starts now, but not at power-on: tap Cloud Sync after each restart"
+        log "syncing starts now, but not when you turn on the MPC: tap Cloud Sync after each restart"
     fi
 fi
 

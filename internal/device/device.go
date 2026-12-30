@@ -271,7 +271,7 @@ func FUSE() error {
 	if _, err := os.Stat("/dev/fuse"); err == nil {
 		return nil
 	}
-	return fmt.Errorf("this MPC has no FUSE (/dev/fuse is missing)")
+	return fmt.Errorf("/dev/fuse is missing")
 }
 
 // Unmount lazily removes a mount at dir (also a dead FUSE mount from a crashed run).

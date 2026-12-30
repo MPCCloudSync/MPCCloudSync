@@ -89,5 +89,5 @@ func (a *App) driveFirst() error {
 	}
 	sort.Strings(n)
 	return fmt.Errorf("Connect the drive for %s first, so its files can be put back. "+
-		"If you don't have the drive any more, see If something goes wrong in the manual at mpccloudsync.com.", joinNames(n))
+		"If you don't have the drive anymore, see If something goes wrong in the manual at mpccloudsync.com.", joinNames(n))
 }

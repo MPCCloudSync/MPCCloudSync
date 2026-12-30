@@ -59,9 +59,9 @@ After each test in sections B and C, check these:
 
 | Test | Steps | Expected |
 | --- | --- | --- |
-| A1. Update with the draft | On an MPC that has the previous release, replace Cloud Sync's folder in `Launchers` with the draft's. Tap **Cloud Sync**. | Settings shows the new version. Accounts, folders and settings remain. Nothing uploads again. |
+| A1. Update with the draft | On an MPC that has the previous release, replace Cloud Sync's folder in `Launchers` with the draft's. Tap **Cloud Sync**. | Settings shows the new version. Accounts, folders, and settings remain. Nothing uploads again. |
 | A2. Ask before opening | With a project playing, tap **Cloud Sync**. Tap **Go back**. Open it again and wait 30 seconds. | Both times, the MPC carries on with the project open. |
-| A3. Open and return | Tap **Continue**. Look at each screen, and then tap the arrow at the top left of the home screen. | The MPC pauses. When you return, playback carries on where it was. Taps and notes you played while it was paused do nothing. |
+| A3. Open and return | Tap **Continue**. Look at each screen, and then tap the arrow in the upper-left corner of the home screen. | The MPC pauses. When you return, playback carries on where it was. Taps and notes you played while it was paused do nothing. |
 | A4. Restart | Turn the MPC off and on. Don't open Cloud Sync. Save a file in a synced folder. | The file uploads. Cloud Sync Folders show their files. |
 | A5. Processor use when closed | Run H1. Then send only a touch to the service's `input.sock`, wait 15 seconds, and run H1 again. | It passes both times. |
 
@@ -200,8 +200,8 @@ Afterward, install Cloud Sync again if the MPC is one you use.
 | --- | --- | --- |
 | G1. Public download | On mpccloudsync.com, go to **Install** and tap the download button. | The zip downloads right away, without a page on GitHub. Its checksum matches the draft you tested, and the one in `latest.json` on the website. |
 | G2. Website | Open mpccloudsync.com/i, /u and /latest.json. | They match the files in `docs/`, with the new version. |
-| G3. Update now | On an MPC with the previous release, go to **Settings** and tap **Check now**, and then **Update now**. | The new version installs. Accounts, folders and settings remain. |
-| G4. Install command | On the MPC, enter `wget -qO- mpccloudsync.com/i \| sh`. | It finishes without an error. Accounts, folders and settings remain. |
+| G3. Update now | On an MPC with the previous release, go to **Settings** and tap **Check now**, and then **Update now**. | The new version installs. Accounts, folders, and settings remain. |
+| G4. Install command | On the MPC, enter `wget -qO- mpccloudsync.com/i \| sh`. | It finishes without an error. Accounts, folders, and settings remain. |
 
 ## Clean up
 

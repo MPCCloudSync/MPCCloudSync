@@ -120,3 +120,13 @@ func TestLinks(t *testing.T) {
 		}
 	}
 }
+
+// STYLE.md replaces these words on the website.
+func TestWords(t *testing.T) {
+	no := regexp.MustCompile(`(?i)\b(any more|top left|top right|top-left|top-right|setup guide|firmware update|power-on|mode menu|please|click|three times)\b`)
+	for name, s := range pagesOf(t) {
+		if w := no.FindString(s); w != "" {
+			t.Errorf("%s has %q", name, w)
+		}
+	}
+}

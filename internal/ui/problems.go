@@ -59,7 +59,7 @@ func (p *problemsScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sna
 		u.button(c, image.Rect(x, body.Max.Y-100, x+300, body.Max.Y-28), "Close", false, func() { u.Pop() })
 		return
 	}
-	bottom := body.Max.Y - 160 // the buttons' bar, with room for "...and more" above it
+	bottom := body.Max.Y - 160 // the buttons' bar, with room for "…and more" above it
 	if len(rv.ProblemFiles) == 0 {
 		bottom = body.Max.Y - 20
 	}
@@ -80,7 +80,7 @@ func (p *problemsScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sna
 		}
 		h = max(h, 100)
 		if y+h > bottom {
-			c.Text(x, y+30, "...and more", 22, false, cDim)
+			c.Text(x, y+30, "…and more", 22, false, cDim)
 			y = bottom
 			return false
 		}

@@ -52,10 +52,12 @@ func (a *App) StartSignIn(provider string) {
 				msg = "The code expired. Try again."
 			case errors.Is(err, context.Canceled):
 				return
+			case errors.Is(err, ErrNoDriveAccess): // says it all
 			default:
+				msg = "Check that the MPC is connected to the internet, and try again. Details: " + err.Error()
 				var oe *msauth.OAuthError
 				if errors.As(err, &oe) && strings.Contains(oe.Desc, "AADSTS") {
-					msg = "Microsoft didn't allow the sign in. Details: " + oe.Error()
+					msg = "Microsoft didn't let Cloud Sync sign in. Details: " + oe.Error()
 					if strings.Contains(oe.Desc, "AADSTS50105") || strings.Contains(oe.Desc, "AADSTS65001") || strings.Contains(oe.Desc, "AADSTS90094") {
 						msg = "Your organization requires an administrator to approve MPC Cloud Sync first."
 					}
@@ -355,6 +357,17 @@ type RemoteFolder struct {
 	Synced     bool // already syncs with this MPC, or is inside a folder that does
 }
 
+// cantOpenRemote says why a cloud folder's list can't be shown, and what to do.
+func cantOpenRemote(err error) error {
+	switch {
+	case errors.Is(err, cloud.ErrAuth):
+		return fmt.Errorf("Sign in to this account again. Details: %w", err)
+	case errors.Is(err, cloud.ErrNotFound):
+		return fmt.Errorf("This folder is no longer in the cloud. Go back and choose another one. Details: %w", err)
+	}
+	return fmt.Errorf("Couldn't open this folder. Check that the MPC is connected to the internet, and try again. Details: %w", err)
+}
+
 // ListRemoteFolders lists the folders in a cloud folder (for "Add a cloud folder").
 func (a *App) ListRemoteFolders(ctx context.Context, acct, p string) ([]RemoteFolder, int, error) {
 	prov, err := a.provider(acct)()
@@ -363,11 +376,11 @@ func (a *App) ListRemoteFolders(ctx context.Context, acct, p string) ([]RemoteFo
 	}
 	it, err := prov.ItemByPath(ctx, p)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, cantOpenRemote(err)
 	}
 	kids, err := prov.Children(ctx, it.ID)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, cantOpenRemote(err)
 	}
 	var out []RemoteFolder
 	files := 0
@@ -403,7 +416,7 @@ func (a *App) ListLocalFolders(p string) ([]LocalFolder, error) {
 	}
 	ents, err := os.ReadDir(p)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("Couldn't open this folder. Check that its drive is connected. Details: %w", err)
 	}
 	a.mu.Lock()
 	cloudDir, _ := a.cloudDir()
@@ -612,7 +625,7 @@ func (a *App) setBusy(text string, done float64) {
 // nothing is copied) and the folder is served from there.
 func (a *App) convert(id, acct, name, remote, local, mountRoot string) error {
 	if a.fuseErr != "" && !a.opt.NoMount {
-		return errors.New(a.fuseErr)
+		return errors.New(a.fuseErr + " Details: " + a.fuseTech)
 	}
 	store := a.storeDir(mountRoot, id)
 	spec := vault.Spec{ID: id, Kind: vault.KindCloudBacked, Account: acct, Label: name, RemotePath: remote,
@@ -813,7 +826,7 @@ func (a *App) SetKeepLocal(id string, on bool) error {
 // SetRootFreeUpDays sets a folder's free-up period (-1 = the default, 0 = never).
 func (a *App) SetRootFreeUpDays(id string, days int) error {
 	if days < -1 || days > MaxFreeUpDays {
-		return fmt.Errorf("Enter 1 to %d days.", MaxFreeUpDays)
+		return fmt.Errorf("Enter 1 to %s days.", commas(MaxFreeUpDays))
 	}
 	return a.updateSpec(id, func(s *vault.Spec) { s.FreeUpDays = days })
 }
@@ -873,7 +886,7 @@ func (a *App) FreeUpNow(id string) int64 {
 // SetFreeUpDays sets the default free-up period.
 func (a *App) SetFreeUpDays(days int) error {
 	if days < 0 || days > MaxFreeUpDays {
-		return fmt.Errorf("Enter 1 to %d days.", MaxFreeUpDays)
+		return fmt.Errorf("Enter 1 to %s days.", commas(MaxFreeUpDays))
 	}
 	a.mu.Lock()
 	a.cfg.FreeUpDays = days

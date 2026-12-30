@@ -6,8 +6,8 @@ remains readable. Open questions go at the end until they're settled.
 
 ## Product and scope
 
-- **A service with a tile in the mode menu, not a VST plugin.** Cloud Sync is a service that runs alongside MPC and
-  has a Cloud Sync tile in the mode menu. A plugin lives on a track, which is the wrong place for storage. MPC also
+- **A service with an app in the MPC's menu, not a VST plugin.** Cloud Sync is a service that runs alongside MPC and
+  has a Cloud Sync app in the MPC's menu. A plugin lives on a track, which is the wrong place for storage. MPC also
   loads a plugin only when someone picks it, so a plugin can't start syncing at power-on (mpc-sdk
   `features/code/plugins/docs/host-behaviour.md`). (Nov 2026; the tile is a launcher since Dec 2026, see below)
 - **Sign in with a QR code.** The MPC screen is too small for typing passwords, so sign-in uses the device-code flow:
@@ -57,6 +57,8 @@ remains readable. Open questions go at the end until they're settled.
   isn't enough: opening Cloud Sync pauses MPC, so a half-written file can sit unchanged for as long as the screens are
   open. The 10 seconds are for programs that close a file and open it again to write more. A longer wait would make it
   more likely that someone turns the MPC off before a save is in the cloud. (Dec 2026)
+- **An error on a screen says what happened, what it means for the files, and what to do.** What the system or the cloud
+  answered goes in the **Details** line, never first. (Dec 2026)
 - **An upload counts only when the cloud's checksum matches the file on the MPC.** Until then, the file is still waiting,
   and it's never freed up. If they differ because the file changed during the upload, the wait starts again. If the
   cloud's copy is wrong, the file uploads again, and after 3 tries it's listed as a file that can't sync. If the cloud
@@ -67,7 +69,7 @@ remains readable. Open questions go at the end until they're settled.
   and asks the cloud how much it has before it carries on. No answer, or a busy cloud, says nothing about the upload, so
   the address is kept and the upload is tried again later. Up to 1.4.9, no answer counted as "the upload is gone". A
   long outage, or a restart without a connection, then started a OneDrive upload over, and the forgotten upload held a
-  new file's name. The same goes for an upload that has to be cancelled first, because the file
+  new file's name. The same goes for an upload that has to be canceled first, because the file
   changed. The rule is the same for both clouds, and `internal/testnet` cuts the connection in the tests. (Dec 2026)
 - **The time when an upload expires isn't a reason to forget it.** OneDrive's uploads expire after 15 minutes, but every
   part that arrives makes that later. Up to 1.4.10, Cloud Sync kept only the first time. After a restart, it forgot any
@@ -76,9 +78,9 @@ remains readable. Open questions go at the end until they're settled.
   (`internal/cloud/uploads.go`). (Dec 2026)
 - **Deleting a file while it uploads is the same as deleting it just before.** The upload stops between two parts, never
   during one, because only then is it certain that the cloud doesn't have the whole file. The unfinished upload is
-  cancelled in the cloud too, so it doesn't hold the name. If all of the file has arrived already, the folder's own rule
+  canceled in the cloud too, so it doesn't hold the name. If all of the file has arrived already, the folder's own rule
   decides: a Backup Folder keeps it unless **Delete from the cloud too** is on. (Dec 2026)
-- **Events, not polling.** In a Cloud Sync Folder, every open, write and close goes through Cloud Sync. In a Backup Folder,
+- **Events, not polling.** In a Cloud Sync Folder, every open, write, and close goes through Cloud Sync. In a Backup Folder,
   Linux reports them (inotify), including when a program closes a file it was writing. Cloud Sync sleeps until then, and
   one timer runs until the next file is due. It searches all open files only when it can't know from events: at the
   start, for new folders, after events were lost, and when a waiting file was opened again. The fsnotify library didn't
@@ -94,24 +96,26 @@ remains readable. Open questions go at the end until they're settled.
 
 - **Blue accent, touch only.** Cloud Sync keeps its blue rather than Akai's red, and uses the touch screen only, with
   no data wheel or Q-Link control. (Dec 2026)
-- **Design for many accounts, folders and files.** Every list scrolls, rows of cards become one row that opens a list
+- **Design for many accounts, folders, and files.** Every list scrolls, rows of cards become one row that opens a list
   past about three, and long names are shortened. See AGENTS.md and `TestStress`. (Dec 2026)
 - **Words follow the Microsoft Writing Style Guide plus the project style sheet.** The style sheet is
-  STYLE.md. "Tap" on the MPC, "select" on the web; "remain", never "stay". (Dec 2026)
-- **The name is "MPC Cloud Sync".** The tile says "Cloud Sync". File, repo and code names use `MPCCloudSync`, with no
+  STYLE.md. "Tap" on the MPC, "select" on the web; "remain", never "stay". All text was checked against both in
+  December 2026, and lists of three or more got Microsoft's comma before "and". `TestStyle` and `TestWords` look for
+  words that the style sheet replaces. (Dec 2026)
+- **The name is "MPC Cloud Sync".** The tile says "Cloud Sync". File, repo, and code names use `MPCCloudSync`, with no
   spaces in URLs. (Dec 2026)
 
-- **Ask first only when something is lost or stops.** Uninstalling, stopping a folder and signing out of an account that
+- **Ask first only when something is lost or stops.** Uninstalling, stopping a folder, and signing out of an account that
   has folders ask first. Free up space now, Update now, and signing out of an account without folders don't: nothing
   is lost, and each can be undone or simply done again. (Dec 2026)
 
-## Updates, stats and removal
+## Updates, stats, and removal
 
 - **The list left in a folder that stops syncing is for the MPC only.** It names the files that stayed in the cloud. When
   the folder syncs with the same place again, it's deleted first, and a Backup Folder never copies it. A file of that
   name that isn't Cloud Sync's list isn't deleted. (Dec 2026)
 - **An update check at startup, on by default.** It can be turned off in Settings. (Dec 2026)
-- **A check-in, and nothing else.** Cloud Sync sends a random install ID, its version and the processor type, after each
+- **A check-in, and nothing else.** Cloud Sync sends a random install ID, its version, and the processor type, after each
   start and then once a day. It's called a check-in, not an install count: the MPC sends no count, and the sheet does
   the counting by install ID, so more than one a day changes nothing. (Dec 2026)
 - **Uninstalling asks about changes that haven't synced, and restoring files never syncs.** Uninstall lists the waiting
@@ -153,7 +157,7 @@ remains readable. Open questions go at the end until they're settled.
 
 ## Screens and website
 
-- **A folder's screen uses full-width bands:** the name, status and paths, then the counts as cards, the settings side by
+- **A folder's screen uses full-width bands:** the name, status, and paths, then the counts as cards, the settings side by
   side, and the actions along the bottom. Names and paths were cut off in a card half the screen wide. Each card says
   in plain words what it counts, because "Files" and "Cloud only" weren't clear to someone new. (Dec 2026)
 - **The website's pictures are drawn by the app** (`TestSitePictures`), from made-up accounts, so they match it. After a
@@ -231,23 +235,23 @@ remains readable. Open questions go at the end until they're settled.
   (Dec 2026)
 - **An app, not a tile or an add-in.** That's the word people know. Akai's word, launcher, is used once in the
   manual, before the installation, and on the license page. The website has a License and warranty page. (Dec 2026)
-- **Backing up the SD card is good practice, not a required step.** The website, README, installer and release notes
+- **Backing up the SD card is good practice, not a required step.** The website, README, installer, and release notes
   recommend it as a precaution. (Dec 2026)
 - **Pause is for a folder, not for all of Cloud Sync.** Each folder's screen has **Pause**, and the folder remains paused after a
   restart, until someone taps **Resume**. There's no switch that stops the service: it runs until Cloud Sync is
   uninstalled, and without it, Cloud Sync Folders look empty. (Dec 2026)
 
-## Identity, hosting and accounts
+## Identity, hosting, and accounts
 
-- **Nothing personal in the project.** No personal domain, email address or name anywhere, except the GitHub account that
+- **Nothing personal in the project.** No personal domain, email address, or name anywhere, except the GitHub account that
   publishes releases and the donation link. Commits use the project's name and address. (Dec 2026)
 - **Donations go to the author's PayPal.Me link,** on the home page and at the bottom of each page. It's the one place on
-  the website with a personal name. A donation doesn't buy support, features or a warranty. (Dec 2026)
+  the website with a personal name. A donation doesn't buy support, features, or a warranty. (Dec 2026)
 - **The home page gets people started, and nothing more.** It says what Cloud Sync does, then the requirements, and then
   asks one question: SD card or internet. A table shows what works with OneDrive and Google Drive. Setting up a cloud,
   uninstalling and restoring files aren't on it. `TestHomePageIsShort` checks that. (Dec 2026)
 - **The manual is one page that reads in order:** before you install, install, open, connect a cloud, use, update or
-  uninstall, and last, troubleshooting and restoring files. There's no separate install page. When there was, people who
+  uninstall, and last, troubleshooting, and restoring files. There's no separate install page. When there was, people who
   followed its links left the steps they were in. A choice, such as an SD card or the internet, opens its steps in place
   (`details.pick`). Requirements and the table of what works are written once, in `docs/src/*.part.html`. (Dec 2026)
 - **Reassure, don't scare.** Before you install says how Cloud Sync is tested, and then has one sentence about backing up
@@ -264,7 +268,7 @@ remains readable. Open questions go at the end until they're settled.
 - **Pictures of the MPC's own screens** (`mpc-*.png`) are taken on an MPC. They must show no addresses, serial numbers,
   accounts or project names. A setting is shown as just its name and check box, so it's clear which one is meant. The restore command's messages are text on the page, not a picture, because running it
   removes Cloud Sync, and text is easy to keep the same as the script. (Dec 2026)
-- **The top menu is Home, Install, User manual and GitHub.** Install goes to the start of the manual. Privacy and License and
+- **The top menu is Home, Install, User manual, and GitHub.** Install goes to the start of the manual. Privacy and License and
   warranty are linked at the bottom of every
   page. `privacy.html` keeps its address, because the Google and Microsoft sign-in pages link to it. (Dec 2026)
 - **Home: mpccloudsync.com and the MPCCloudSync GitHub org.** The website is GitHub Pages from `main` `/docs`. DNS is
@@ -284,11 +288,11 @@ remains readable. Open questions go at the end until they're settled.
 
 ## MPC 3.11 and the official SDK
 
-- **Move to the official MPC SDK.** MPC 3.11 added Launchers, an official way to add tiles to the mode menu
+- **Move to the official MPC SDK.** MPC 3.11 added Launchers, an official way to add apps to the MPC's menu
   ([inmusic-software/mpc-sdk](https://github.com/inmusic-software/mpc-sdk), `features/code/launchers`). Cloud Sync
   moves to them instead of the tile code that hooks into MPC, which stops working with every new MPC build. The
   installer is rebuilt around this. (Dec 2026)
-- **No firmware check.** Up to 1.2.18, Cloud Sync refused any MPC build its tile code didn't know. Launchers are an
+- **No check of the MPC's version.** Up to 1.2.18, Cloud Sync refused any MPC build its tile code didn't know. Launchers are an
   official feature, so 1.3.0 checks only that its program runs on the MPC. It needs MPC 3.11 or later, with
   **Enable Enhancements** on (mpc-sdk `features/code/launchers/docs/enabling.md`). (Dec 2026)
 - **Syncing runs in its own systemd service, installed and repaired by the tile.** `mpccloudsync.service` is wanted by
@@ -297,14 +301,14 @@ remains readable. Open questions go at the end until they're settled.
   no start-up hook: they run only when tapped (mpc-sdk `features/code/launchers/docs/launching.md`), so the tap
   installs the service and systemd starts it from then on. Each tap runs `launch.sh` as root in its own unit. It
   takes a lock, because every tap starts a new copy. Then it copies the program into `/data/mpc-addins/mpccloudsync`
-  when it's missing, damaged (SHA-256) or older than the tile's copy, puts the unit file back when it's missing or
+  when it's missing, damaged (SHA-256), or older than the tile's copy, puts the unit file back when it's missing or
   different, and starts the service. Sign-ins and settings are never touched. What it did goes to `launcher.log`
   there, because a launcher has no screen. (Dec 2026)
 - **The unit file is in `/usr/lib/systemd/system`, not `/etc/systemd/system`.** On the MPC, `/etc` is an overlay kept
   on `/data`, and it's mounted after systemd has read its unit files. A unit there isn't loaded at power-on. This is
   what stopped 1.2.18 after the 3.11 update: its startup file in `/etc` was still there, but systemd hadn't loaded it.
   The system files are read-only, so the tile makes them writable only while it writes the unit and its
-  `multi-user.target.wants` link, then makes them read-only again. A firmware update replaces the system files and
+  `multi-user.target.wants` link, then makes them read-only again. An MPC update replaces the system files and
   removes the unit. The program and settings on `/data` remain, so one tap on the tile puts the unit back. If the
   system files can't be made writable, the tap starts syncing anyway until the next restart, and says so. (Dec 2026)
 - **One zip for both builds of MPC.** `launcher.json` names `launch32.sh` (`file32`) and `launch64.sh` (`file64`), and
@@ -314,7 +318,7 @@ remains readable. Open questions go at the end until they're settled.
   otherwise the copies in `helper/`, built from the same source, are used. The tile's icon is drawn by
   `internal/glyph`, which has no Linux-only code. (Dec 2026)
 - **The tile shows Cloud Sync full-screen, and MPC is paused meanwhile, not closed.** A launcher gets no screen inside
-  MPC, and the screens are the only way to sign in, add folders and uninstall. The MPC SDK's way to show one is to stop
+  MPC, and the screens are the only way to sign in, add folders, and uninstall. The MPC SDK's way to show one is to stop
   MPC (`features/code/launchers/docs/launching.md`), which loses unsaved work, and it gives a launcher no way to warn
   about that. So a tap runs `mpccloudsync-screen`, which freezes MPC's service (`systemctl freeze acvs`). MPC keeps
   its memory, with the project open, and carries on from the same spot when it's thawed, sound included. MPC is never
@@ -333,7 +337,7 @@ remains readable. Open questions go at the end until they're settled.
     note or pedal that was held since before gets through, so nothing keeps sounding. Pad hits come another way, and MPC
     doesn't record those.
   - **Outside synths.** A paused MPC can't end a note it started on another instrument, so right after the pause each MIDI
-    output it uses gets "pedal up", "all notes off" and "all sound off" (`outputs.go`). MIDI clock stops with MPC, and
+    output it uses gets "pedal up", "all notes off", and "all sound off" (`outputs.go`). MIDI clock stops with MPC, and
     CV outputs keep their last value: nothing is done about those. Not checked with a real synth.
   - **Drives.** A drive has to be ejected in MPC before it's removed, which a paused MPC can't do, so the manual says to
     return to MPC first. Removing one during a visit isn't supported or tested.

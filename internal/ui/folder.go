@@ -301,11 +301,14 @@ func (f *folderScreen) trouble(c *Canvas, r image.Rectangle, rv *app.RootView, s
 		}
 	}
 	if st.State == "waiting" { // the drive is out, so the counts aren't known
-		add(rv.Problem, 22, true, cWarn, 1)
+		add(rv.Problem, 22, true, cWarn, 2)
 		add("Syncing continues when you connect the drive.", 22, false, cDim, 1)
 	} else {
 		if rv.Problem != "" {
-			add(rv.Problem, 20, true, cBad, 1)
+			add(rv.Problem, 20, true, cBad, 2)
+			if rv.ProblemTech != "" {
+				add("Details: "+rv.ProblemTech, 18, false, cFaint, 1)
+			}
 		}
 		if st.State == "error" && st.Detail != "" {
 			add(st.Detail, 20, true, cBad, 2)
@@ -323,6 +326,20 @@ func (f *folderScreen) trouble(c *Canvas, r image.Rectangle, rv *app.RootView, s
 		c.Text(r.Min.X+32, y, l.s, l.size, l.bold, l.col)
 		y += lineH
 	}
+}
+
+// stopText says what Stop syncing does to a Backup Folder, or to a Cloud Sync Folder that has a problem. For any other
+// Cloud Sync Folder, stopScreen asks what to do with the files that are only in the cloud.
+func stopText(rv *app.RootView) string {
+	switch {
+	case rv.Kind == string(vault.KindBackup):
+		return "Changes are no longer copied. The copy in the cloud remains."
+	case rv.Problem == app.CouldntStart: // RemoveRoot only puts back what's on the MPC
+		return "Nothing is downloaded. The files on the MPC go back to the folder. Files that are only in the cloud remain there. Nothing is deleted from the cloud."
+	case rv.Status.State == "waiting" || rv.Status.State == "internal":
+		return "The folder is no longer synced. Nothing is downloaded, and nothing is deleted from the cloud."
+	}
+	return "Downloads the files that are only in the cloud. Then the folder becomes a plain folder with every file. This can take a while. Nothing is deleted from the cloud."
 }
 
 // actions are the buttons along the bottom, each as wide as its words need.
@@ -375,10 +392,7 @@ func (f *folderScreen) actions(u *UI, c *Canvas, r image.Rectangle, rv *app.Root
 			u.DoMsg(func() (string, error) { return "Freed up " + formatBytes(u.App.FreeUpNow(id)) + ".", nil })
 		}})
 	}
-	stop, text := "Stop syncing", "It's removed from the Browser. Nothing is deleted from the cloud."
-	if backup {
-		text = "Changes are no longer copied. The copy in the cloud remains."
-	}
+	stop, text := "Stop syncing", stopText(rv)
 	as = append(as, action{stop, wide(stop), false, func() {
 		if !backup && rv.Problem == "" { // a Cloud Sync Folder: leave in the cloud, or bring back
 			u.Push(&stopScreen{rootID: id, label: rv.Label})

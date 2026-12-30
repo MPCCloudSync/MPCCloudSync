@@ -47,7 +47,13 @@ func TestFolderScreen(t *testing.T) {
 			r.Status.Detail = "Can't find this folder in the cloud. Nothing was uploaded. Cloud Sync tries again in a minute, or tap Sync now."
 		}),
 		"driveout": with(projects, func(r *app.RootView) {
-			r.Problem, r.Status = "Its drive (MPC ONE SD) isn't connected", vault.Status{State: "waiting"}
+			r.Problem, r.Status = "The drive MPC ONE SD isn't connected.", vault.Status{State: "waiting"}
+		}),
+		"cantshow": with(projects, func(r *app.RootView) {
+			r.Problem, r.ProblemTech = "The MPC can't show this folder. Your files aren't lost. To try again, restart the MPC.", "mount: transport endpoint is not connected"
+		}),
+		"cantstart": with(projects, func(r *app.RootView) {
+			r.Problem, r.ProblemTech, r.Status = app.CouldntStart, "unexpected end of JSON input", vault.Status{State: "error"}
 		}),
 		"notsyncing": with(projects, func(r *app.RootView) { r.Status.Left, r.Status.Pending = 12, 2 }),
 		"longest": with(base(vault.KindCloudBacked, long+" "+long, "/Documents/MPCCloudSync/MPC Live III Studio B Main Unit/"+long+"/"+long, "MPC ONE SD › Projects › "+long+" › "+long), func(r *app.RootView) {

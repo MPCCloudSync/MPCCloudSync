@@ -97,7 +97,7 @@ func TestRestartWithDamagedIndex(t *testing.T) {
 	defer stop()
 	waitFor(t, "shown as failed", func() bool {
 		rs := a.Snapshot().Roots
-		return len(rs) == 1 && rs[0].ID == spec.ID && strings.HasPrefix(rs[0].Problem, "Couldn't start:")
+		return len(rs) == 1 && rs[0].ID == spec.ID && rs[0].Problem == CouldntStart && rs[0].ProblemTech != ""
 	})
 	os.Remove(files)
 	os.Rename(files+".real", files)
