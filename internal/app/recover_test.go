@@ -82,7 +82,7 @@ func TestRestartWithDamagedIndex(t *testing.T) {
 	}
 	said := false
 	for _, e := range a.Snapshot().Activity {
-		said = said || strings.Contains(e.Text, "Projects: its file list was damaged, so it was rebuilt")
+		said = said || strings.Contains(e.Text, "Projects: The list of files was damaged. It was rebuilt")
 	}
 	if !said {
 		t.Fatal("the activity list doesn't say the file list was rebuilt")

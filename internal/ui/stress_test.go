@@ -111,7 +111,7 @@ func TestStress(t *testing.T) {
 		name string
 		sc   Screen
 	}{
-		{"home", nil}, {"account", &accountScreen{id: "od-1"}}, {"folder-error", &folderScreen{id: "r1"}}, {"folder-backup", &folderScreen{id: "r2"}},
+		{"home", nil}, {"account", &accountScreen{id: "od-1"}}, {"account-error", &accountScreen{id: "od-4"}}, {"folder-error", &folderScreen{id: "r1"}}, {"folder-backup", &folderScreen{id: "r2"}},
 		{"folder-cloud", &folderScreen{id: "r3"}}, {"folder-signin", &folderScreen{id: "r4"}}, {"problems", &problemsScreen{id: "r1"}}, {"problems-tech", &problemsScreen{id: "r7"}},
 		{"history", &activityScreen{root: "r1", label: long}}, {"event", &eventScreen{e: vault.Event{Time: time.Now().Add(-90 * time.Second), Root: "r1", Kind: "error",
 			Path: "Projects/" + long + "_[ProjectData]/" + long + " Final Mix Version 12 (copy).WAV",
