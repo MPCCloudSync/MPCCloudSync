@@ -230,7 +230,8 @@ same:
   shows it yet. It happened once in four runs.
 - **The waits for the card in I4, I7, I8, and I9** were over the limit, as the last table shows.
 - **A leftover list.** After **Stop syncing** during the upload in H7, the folder's list of files remained in
-  `.mpccloudsync` on the card, 660 KB. It does nothing there. The cause isn't known yet.
+  `.mpccloudsync` on the card, 660 KB. It does nothing there. The cause isn't known yet. **Uninstall** doesn't remove such a list
+  either.
 
 There's also a small mistake in the text: for a single file, Problems says "to stop syncing them."
 
@@ -271,12 +272,15 @@ only in the cloud.
 | The new text on the MPC | Passed on every screen that the tests opened. The error texts were checked only in the pictures from GitHub. |
 | A2. Ask before opening | Passed, with a project playing and a script that does what the tile does, and once with the tile itself |
 | A3. Open and return | Passed, in the same way |
-| A4. Restart | Not run |
+| A4. Restart | Passed, with a restart instead of the power switch. Cloud Sync started by itself, all 18 files in a Cloud Sync Folder and a Backup Folder were the same, and a new file in each uploaded without opening it. |
 | A5. Processor use when closed | Passed, 0.3% and 0.2% |
 | D0. Only what works is offered | Passed, except for a drive where nothing syncs, because the MPC had only one drive |
 | D1. A folder in the cloud, OneDrive only | Passed, with four files and 9.7 MB. Every checksum matched. |
 | D2. A name OneDrive doesn't allow | Passed |
-| E1 to E3 | Not run. They remove Cloud Sync from an MPC that's in use. |
+| E1. Uninstall | Passed, in 5 seconds. Every file on the MPC and in both clouds was the same, the six cloud-only files were listed in the folder, and the check-in with version 0 arrived and was counted. An old list from another folder remained in `.mpccloudsync`. |
+| E1b. Changes that haven't synced | Passed, with a new file and a deleted one. For the first seconds offline, the new file said "Uploading now." instead of why it's waiting. |
+| E2. Install on a clean MPC | Partly run. The tile from the card installed Cloud Sync in 3 seconds, and it opened on **Choose a drive for cloud files**. Signing in and adding the folders again haven't been tested yet. |
+| E3. Restore command | Not run |
 | F and G | Not run |
 
 | 300 files, in both folders of each cloud at once | Upload | Move to another folder | Rename the folder | Delete |
