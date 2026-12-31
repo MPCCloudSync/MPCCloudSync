@@ -218,7 +218,7 @@ earlier draft, say so. Don't include addresses, account names, serial numbers or
 
 ### 1.5.2, December 31, 2026
 
-First-generation MPC One, MPC 3.11.0. Everything here ran on the draft release. All automated tests passed on GitHub.
+First-generation MPC One, MPC 3.11.0. Everything here, except G, ran on the draft release. All automated tests passed on GitHub.
 With the fixes switched off, four of the new ones failed, as they should. On the MPC, all 153 tests of the changed parts
 and the clouds passed.
 
@@ -238,6 +238,10 @@ file was lost, there were no dropouts, and MPC kept running.
 | The text while offline | Passed. Two seconds after the network port went off, a file that was uploading said "Waiting for the network." |
 | The text for one file that can't sync | Checked only by an automated test |
 | E1. Uninstall | Not run. That it removes old lists is checked by an automated test. |
+| G1. Public download | Passed. The checksum matches. |
+| G2. Website | Passed |
+| G3. Update now | Not run, because the MPC already had 1.5.2 |
+| G4. Install command | Passed, over the installed 1.5.2. MPC kept running. |
 
 For the waits for the card, 300 small files and one of 100 MB downloaded in the background in each cloud at once.
 1.5.1 ran the same test an hour before, with the same files. With nothing to do, the waits were 6.2 ms usually, and 6.6 ms in the
