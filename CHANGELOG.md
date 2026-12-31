@@ -6,7 +6,7 @@ What changed in each version of MPC Cloud Sync, newest first. To install or upda
 
 Fixes for conflicts that weren't real, and less waiting for the SD card.
 
-- While files download in the background, the MPC now waits less for the SD card, most of all with many small files. Downloads take their turns to write to the card, and still have no speed limit.
+- While many small files download in the background, the MPC now usually waits much less for the SD card. Downloads take their turns to write to the card, and still have no speed limit.
 - Fixed: If the connection dropped at the end of an upload, a file could be listed as a conflict although nobody else had changed it. Cloud Sync now knows its own uploads, and also compares the file with the one in the cloud. Two identical files are never a conflict.
 - Fixed: If you tapped **Stop syncing** during an upload, the folder's list of files could remain on the SD card. **Uninstall** now also removes such lists from before.
 - Fixed: While the MPC was offline, a file that waited for the network said "Uploading now." for a while.

@@ -94,6 +94,7 @@ Add `Cloud Sync test` as a Cloud Sync Folder. Run every test with OneDrive, and 
 | B21. Saved while a large file is on its way | Copy a file of 500 MB into the folder. When the folder shows **Uploading**, save a project in the folder, make a folder with files in it, and rename and delete files. When everything is uploaded, tap **Free up space now**, turn on **Keep all files on the MPC**, and do the same while the large file downloads. | Each change is in the cloud within about 30 seconds, while the large file is still on its way. |
 | B22. Deleted while it downloads | Copy a file of 500 MB and 20 small files into the folder. When they're uploaded, tap **Free up space now**, and turn on **Keep all files on the MPC**. When the large file is partly downloaded, delete it on the MPC, and add a small file in the cloud. | The download stops within a few seconds, and nothing is listed under **Problems**. The new file is on the MPC soon after the next check of the cloud. |
 | B23. A project saved again | Save a project with at least 100 samples in the folder. When it's uploaded, change it in MPC, and save it again, twice. | In the cloud, the project file has a version history, and its samples have the dates of the first upload. There's no conflict copy, no second project, and no folder named `.MPC_tmp_backups`. |
+| B24. The same change on both sides | Pause the folder. Change two files on the MPC. In the cloud, replace the first one with the same new version, and the second one with a different one. Tap **Resume**. | The first file has no conflict. For the second one, both versions are kept, and it's listed as a conflict. |
 
 ## C. Backup Folder
 
@@ -116,6 +117,7 @@ Add `Cloud Sync test` as a Backup Folder. Run every test with OneDrive, and then
 | C13. Renamed on the MPC | With **Delete from the cloud too** off, rename a folder with 100 files in it, and move one file to another folder. | In a few seconds, the cloud has the new names. Nothing uploads again, and nothing has the old names. |
 | C14. Saved while a large file uploads | The same as B21 without the download, with **Delete from the cloud too** on. | The same as B21. |
 | C15. A project saved again | The same as B23, once with **Delete from the cloud too** off, and once with it on. | The same as B23. |
+| C16. The same change on both sides | Do B24 in the Backup Folder. | The first file has no conflict. For the second one, the MPC's version is next to the one in the cloud, as a conflict copy. |
 
 ## D. A folder in the cloud and files that can't sync
 
@@ -213,6 +215,43 @@ Afterward, install Cloud Sync again if the MPC is one you use.
 
 Add a table for each release, newest first. For each test, enter **Passed**, **Failed** or **Not run**. If a test ran on an
 earlier draft, say so. Don't include addresses, account names, serial numbers or passwords.
+
+### 1.5.2, December 31, 2026
+
+First-generation MPC One, MPC 3.11.0. Everything here ran on the draft release. All automated tests passed on GitHub.
+With the fixes switched off, four of the new ones failed, as they should. On the MPC, all 153 tests of the changed parts
+and the clouds passed.
+
+Only the fixes and what they could affect were tested again, in a Cloud Sync Folder and a Backup Folder in each cloud. No
+file was lost, there were no dropouts, and MPC kept running.
+
+| Test | OneDrive | Google Drive |
+| --- | --- | --- |
+| The cloud's answers get lost while 20 files upload, and some files are saved again meanwhile, Cloud Sync Folder | Passed, four times. No conflict. | Passed, in the same way |
+| The same, Backup Folder | Passed, twice | Passed, twice |
+| B24 and C16. The same change on both sides | Passed. The identical file had no conflict, and both versions of the other one were kept. | Passed, in the same way |
+| H7, only stopping during an upload | Passed, with 212 files left to upload. No list remained 40 seconds later, and every file was on the MPC. | Passed, in the same way, with 305 files left |
+
+| Test | Result |
+| --- | --- |
+| A1. Update with the draft | Passed, over 1.5.1, with the draft's `launch.sh` instead of a tap |
+| The text while offline | Passed. Two seconds after the network port went off, a file that was uploading said "Waiting for the network." |
+| The text for one file that can't sync | Checked only by an automated test |
+| E1. Uninstall | Not run. That it removes old lists is checked by an automated test. |
+
+For the waits for the card, 300 small files and one of 100 MB downloaded in the background in each cloud at once.
+1.5.1 ran the same test an hour before, with the same files. With nothing to do, the waits were 6.2 ms usually, and 6.6 ms in the
+slowest 1%.
+
+| Waits for the card, usually and in the slowest 1% | 1.5.1 | 1.5.2 |
+| --- | --- | --- |
+| Small and large files | 31.9 and 111 ms | 11.1 and 29 ms |
+| Small and large files, 10 seconds later | 29.2 and 70 ms | 11.7 and 70 ms |
+| Only the large files | 12.6 and 46 ms | 11.9 and 66 ms |
+| Until the small files were done | 45 s | 26 s |
+
+The usual wait with small files is a third of what it was, and is now about at the limit in I4 (11.2 ms).
+**The slowest 1% didn't clearly improve**, and with only large files there's no clear difference. The rest of section I wasn't run.
 
 ### 1.5.1, December 30, 2026
 

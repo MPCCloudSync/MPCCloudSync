@@ -220,7 +220,8 @@ remains readable. Open questions go at the end until they're settled.
   before the next one starts (`internal/lowio`). On an MPC One, with a test program that writes in the same way, the usual
   wait for the card went from about 40 to 10 ms with small files, and from 19 to 10 ms with large ones at full speed.
   Pieces of 32 KB weren't clearly better, and slowed large downloads by a third. There's still no speed limit: the highest
-  speed hardly changed. (Dec 2026)
+  speed hardly changed. In real use on the same MPC, the usual wait with many small files went from about 30 to 11 ms, but
+  the slowest 1% of the waits remained at up to 70 ms. No sound was lost in either version. (Dec 2026)
 - **Nothing is written for a folder that stopped syncing.** A transfer can still end after **Stop syncing**, and its save
   made the folder's list on the drive again. `Root.Close` ends that before the list is deleted. Uninstalling also deletes
   lists that earlier versions left, but only if they have no files with them, and not if another MPC keeps its sign-ins on
