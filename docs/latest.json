@@ -1,9 +1,9 @@
 {
-  "version": "1.5.1",
-  "message": "Clearer messages and help. Syncing works as before.",
+  "version": "1.5.2",
+  "message": "Fixes conflicts that weren't real, and the MPC waits less for the SD card.",
   "notices": [],
   "downloads": {
-    "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.5.1/MPCCloudSync-1.5.1.zip", "sha256": "9a599e4497d82dd362fd42faaaad377fa4b0c48d7edd3dbe571b8fc956506af4"},
-    "aarch64": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.5.1/MPCCloudSync-1.5.1.zip", "sha256": "9a599e4497d82dd362fd42faaaad377fa4b0c48d7edd3dbe571b8fc956506af4"}
+    "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.5.2/MPCCloudSync-1.5.2.zip", "sha256": "7d57e9c877013e3d987ef346edfd1ab7c0a103fa181885e010f6329767b7d90e"},
+    "aarch64": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.5.2/MPCCloudSync-1.5.2.zip", "sha256": "7d57e9c877013e3d987ef346edfd1ab7c0a103fa181885e010f6329767b7d90e"}
   }
 }
