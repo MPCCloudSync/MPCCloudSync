@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -161,11 +162,12 @@ func (q *quietRig) noConflict(name, text string) {
 // slowDownload is a cloud whose downloads end only when told, even if they're canceled.
 type slowDownload struct {
 	cloud.Provider
+	once       *sync.Once
 	began, end chan struct{}
 }
 
 func (s slowDownload) Download(ctx context.Context, id string, off int64, w io.Writer) error {
-	close(s.began)
+	s.once.Do(func() { close(s.began) })
 	<-s.end
 	return s.Provider.Download(context.WithoutCancel(ctx), id, off, w)
 }
@@ -174,14 +176,15 @@ func (s slowDownload) Download(ctx context.Context, id string, off int64, w io.W
 func TestNothingAfterClose(t *testing.T) {
 	q := newQuietRig(t, KindCloudBacked)
 	q.later(0)
-	q.add("one.wav", "abc")
-	q.add("two.wav", "def")
-	q.later(quiet)
+	for _, name := range []string{"one.wav", "two.wav"} { // one at a time: the rig counts uploads
+		q.add(name, "abc")
+		q.later(quiet)
+	}
 	q.clock = q.clock.Add(time.Hour)
 	if q.r.FreeUp(true) != 6 {
 		t.Fatal("not freed up")
 	}
-	slow := slowDownload{q.prov, make(chan struct{}), make(chan struct{})}
+	slow := slowDownload{q.prov, &sync.Once{}, make(chan struct{}), make(chan struct{})}
 	q.r.env.Provider = func() (cloud.Provider, error) { return slow, nil }
 	ended, closed := make(chan error, 1), make(chan error, 1)
 	go func() { ended <- q.r.Fetch(context.Background(), "one.wav") }()

@@ -52,6 +52,11 @@ remains readable. Open questions go at the end until they're settled.
   never replaced. The MPC's version goes beside it once, and later saves update that copy. (Dec 2026)
 - **A file counts as changed in the cloud only if its content changed.** Google Drive raises a file's version number on
   its own after an upload, so Cloud Sync compares the content's fingerprint. (Dec 2026)
+- **Two identical versions are never a conflict, and neither is one that this MPC sent.** If the connection drops at the
+  end of an upload, the cloud has the file, but the MPC never gets the answer. The new version then looks like someone
+  else's. So Cloud Sync notes the fingerprint of each version before it sends it, until one is known to have arrived, and
+  compares the file itself with the cloud's version (`oursLocked`). It does this wherever it would otherwise make a
+  conflict, for both folder types. (Dec 2026)
 - **A file uploads 10 seconds after the program writing it closes it, if it stays closed.** The rule is the same for both
   folder types, for new and changed files, and after a restart. It's in one place, `internal/vault/quiet.go`. A wait alone
   isn't enough: opening Cloud Sync pauses MPC, so a half-written file can sit unchanged for as long as the screens are
@@ -209,6 +214,17 @@ remains readable. Open questions go at the end until they're settled.
   carries on from there. Everything else that's left of downloads is removed when Cloud Sync starts. The list of files to
   download is made again when something changes, so new files don't wait for a large one. Up to 1.4.10, a deleted file
   was downloaded to the end, the files after it waited for that, and a part of it could remain on the SD card. (Dec 2026)
+- **Background downloads take turns to write to the card.** Small pieces at the lowest priority weren't enough. Linux
+  allows only 50 KB in all files together that isn't on the card yet. Above that, it writes at a priority of its own, and 12
+  small downloads at once were always above it. So a piece now remains in memory until its turn comes, and is on the card
+  before the next one starts (`internal/lowio`). On an MPC One, with a test program that writes in the same way, the usual
+  wait for the card went from about 40 to 10 ms with small files, and from 19 to 10 ms with large ones at full speed.
+  Pieces of 32 KB weren't clearly better, and slowed large downloads by a third. There's still no speed limit: the highest
+  speed hardly changed. (Dec 2026)
+- **Nothing is written for a folder that stopped syncing.** A transfer can still end after **Stop syncing**, and its save
+  made the folder's list on the drive again. `Root.Close` ends that before the list is deleted. Uninstalling also deletes
+  lists that earlier versions left, but only if they have no files with them, and not if another MPC keeps its sign-ins on
+  the same drive, because a list could be from one of its folders. (Dec 2026)
 - **Changes that wait for each other are sorted out with a temporary name in the cloud.** A folder is renamed, a new one
   gets its old name, and the old one is moved into it. Or two files change places. Neither can go first, so the cloud's
   copy of one is called `name (moving date time)` for a moment. A conflict name, or uploading everything again, would be a

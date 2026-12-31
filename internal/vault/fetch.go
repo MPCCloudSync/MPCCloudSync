@@ -145,6 +145,8 @@ func (r *Root) download(ctx context.Context, p string, e *Entry, rid string, siz
 	}
 	if err == nil {
 		err = gentle.finish() // on the drive, not only in memory: the MPC can be turned off at any time
+	} else {
+		gentle.keep()
 	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
@@ -255,7 +257,7 @@ func safeName(s string) string {
 
 // gentleFile writes a background download to the drive in small pieces at low priority, so MPC doesn't have to wait for it
 // (lowio). The pieces end at multiples of their size. Otherwise, the card gets a part of a page twice, which SD cards are
-// slow at. If the download stops, what's in memory is downloaded again.
+// slow at.
 type gentleFile struct {
 	f     *os.File
 	hurry <-chan struct{} // closed once MPC waits for the file
@@ -282,6 +284,13 @@ func (g *gentleFile) Write(b []byte) (n int, err error) {
 		b, n = b[k:], n+k
 	}
 	return n, g.err
+}
+
+// keep puts what's in memory in the file when the download stops, so that the next one carries on after it.
+func (g *gentleFile) keep() {
+	if g.err == nil && len(g.piece) > 0 {
+		putPiece(g.f, g.piece, g.off, g.hurry)
+	}
 }
 
 func (g *gentleFile) finish() error {
