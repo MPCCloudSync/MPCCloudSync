@@ -2,6 +2,17 @@
 
 What changed in each version of MPC Cloud Sync, newest first. To install or update, see the [user manual](https://mpccloudsync.com/manual.html#install).
 
+## 1.5.1
+
+Clearer text. Syncing works as in 1.5.0.
+
+- When a folder can't be shown or can't start, its screen now says that your files aren't lost and how to try again. The technical part is on a **Details** line. Before, only the technical part appeared.
+- When you tap **Stop syncing** for a folder with a problem, the message now says what happens to its files. That depends on the problem, so there are three messages. Before, one message was shown for all of them, and it didn't mention that files could download first.
+- When an account can't connect, it now says **Can't connect**, and the account's screen shows the details.
+- Errors when you sign in, or when you open a folder to add it, now say what to do.
+- **Keep all on the MPC** is now **Keep all files on the MPC** when you add a folder, as on the folder's own screen.
+- The help is easier to read, with shorter sentences.
+
 ## 1.5.0
 
 Cloud Sync now gives way to music.
@@ -199,7 +210,7 @@ Sync history now shows where each file went, with filters, and the home screen i
 Uploads that stop partway now continue where they stopped, on OneDrive and Google Drive. Sync now just shows "Syncing…" while it works.
 
 - **Resumed uploads:** When an upload stops partway, for example because the MPC restarts, Cloud Sync updates, or the network drops, Cloud Sync continues it from the last part the cloud received instead of starting over. If the file changed in the meantime, Cloud Sync cancels the old upload and uploads the new version.
-- **OneDrive file names:** Because unfinished OneDrive uploads are continued or cancelled, they no longer reserve a file's name. Files whose names are already reserved by an earlier version still try again every 30 minutes until OneDrive releases the name.
+- **OneDrive file names:** Because unfinished OneDrive uploads are continued or canceled, they no longer reserve a file's name. Files whose names are already reserved by an earlier version still try again every 30 minutes until OneDrive releases the name.
 - **Sync now:** The button shows **Syncing…** until the sync finishes. No message appears afterward. The folder status shows the result.
 - **Setup guide:** The guide now uses Akai's Developer Mode steps (**Preferences** > **Enhancements**) and explains how to sign in over SSH.
 
@@ -241,7 +252,7 @@ Clearer wording throughout, based on the Microsoft Writing Style Guide, and a fo
 ## 1.2.11
 
 - **Google Drive folders work.** Adding an MPC folder on Google Drive stopped with "File not found" (1.2.10 didn't fix it). With access to only the files it creates, Google won't let an app read My Drive itself, though it can list it and create folders in it. Cloud Sync no longer asks.
-- **Tap a folder's status** (the line with the coloured dot) to see what's behind it: the files that can't sync, Sign in again, or the history.
+- **Tap a folder's status** (the line with the colored dot) to see what's behind it: the files that can't sync, Sign in again, or the history.
 - **Sync history** on each folder: what it uploaded and downloaded, live, with what's moving now at the top.
 - **Leave on the MPC only** for files that can't sync: it stops trying and stops the warning. The file stays on the MPC and is never freed up. Leave all, and Sync it again to undo.
 - **+ MPC folder asks which account first** when more than one is signed in (it used to take the first one).

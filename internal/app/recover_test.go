@@ -82,7 +82,7 @@ func TestRestartWithDamagedIndex(t *testing.T) {
 	}
 	said := false
 	for _, e := range a.Snapshot().Activity {
-		said = said || strings.Contains(e.Text, "Projects: its file list was damaged, so it was rebuilt")
+		said = said || strings.Contains(e.Text, "Projects: The list of files was damaged. It was rebuilt")
 	}
 	if !said {
 		t.Fatal("the activity list doesn't say the file list was rebuilt")
@@ -97,7 +97,7 @@ func TestRestartWithDamagedIndex(t *testing.T) {
 	defer stop()
 	waitFor(t, "shown as failed", func() bool {
 		rs := a.Snapshot().Roots
-		return len(rs) == 1 && rs[0].ID == spec.ID && strings.HasPrefix(rs[0].Problem, "Couldn't start:")
+		return len(rs) == 1 && rs[0].ID == spec.ID && rs[0].Problem == CouldntStart && rs[0].ProblemTech != ""
 	})
 	os.Remove(files)
 	os.Rename(files+".real", files)

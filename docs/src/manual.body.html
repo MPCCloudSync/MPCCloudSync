@@ -1,8 +1,8 @@
 title: MPC Cloud Sync user manual
-description: Install MPC Cloud Sync on your Akai MPC, connect OneDrive or Google Drive, and use it: folders, settings, updates, troubleshooting and restoring files.
+description: Install MPC Cloud Sync on your Akai MPC, connect OneDrive or Google Drive, and use it: folders, settings, updates, troubleshooting, and restoring files.
 ---
 <h1>User manual</h1>
-<p class="lead">This manual goes in order, from installation to your first synced folder, and then through each Cloud Sync screen. On the MPC, tap <b>?</b> in the top-right corner of any screen for help with it.</p>
+<p class="lead">This manual goes in order, from installation to your first synced folder, and then through each Cloud Sync screen. On the MPC, tap <b>?</b> in the upper-right corner of any screen for help with it.</p>
 <div class="toc">
   <p><b>Install</b> <a href="#install">Before you install</a> · <a href="#install-steps">Install</a> · <a href="#open">Open Cloud Sync</a></p>
   <p><b>Set up</b> <a href="#connect">Connect your cloud storage</a> · <a href="#folder-types">Folder types</a> · <a href="#add-more">Add more folders or accounts</a></p>
@@ -15,7 +15,7 @@ description: Install MPC Cloud Sync on your Akai MPC, connect OneDrive or Google
 <p>You need:</p>
 {REQUIREMENTS}
 <div class="note" id="backup">
-<p><b>Tested before every release</b> More than 180 automated tests run first. MPC Cloud Sync is then tested on a real MPC with OneDrive and Google Drive, including lost connections, conflicts and files that change while they upload. After each upload, it also checks that the copy in the cloud matches the file on the MPC.</p>
+<p><b>Tested before every release</b> More than 180 automated tests run first. MPC Cloud Sync is then tested on a real MPC with OneDrive and Google Drive, including lost connections, conflicts, and files that change while they upload. After each upload, it also checks that the copy in the cloud matches the file on the MPC.</p>
 <p><b>Good to know</b></p>
 <ul>
   <li>As with any app that works with your files, it's good practice to back up your SD card and USB drives first, because MPC Cloud Sync comes <a href="license.html">without a warranty</a>.</li>
@@ -69,7 +69,7 @@ description: Install MPC Cloud Sync on your Akai MPC, connect OneDrive or Google
   <li><b>Enter this command.</b> The <b>O</b> is a capital letter, not a zero.
 <pre><code>wget -qO- mpccloudsync.com/i | sh</code></pre>
 <img class="shot" src="assets/shots/mpc-command.png" alt="The install command entered on the MPC's command line, with the on-screen keyboard">
-  The command downloads MPC Cloud Sync, checks it and installs it.
+  The command downloads MPC Cloud Sync, checks it, and installs it.
 <img class="shot" src="assets/shots/mpc-installed.png" alt="The installer's messages: the checksum is correct, and MPC Cloud Sync is installed, and syncing runs"></li>
   <li><b>Turn off Developer Panel.</b> Go back to <b>Preferences</b> &gt; <b>Enhancements</b>, and turn off <b>Developer Panel</b>. This is good practice for security, because it turns off SSH too, and Cloud Sync doesn't need it after it's installed. Leave <b>Enable Enhancements</b> and <b>Launchers</b> on.</li>
 </ol>
@@ -89,7 +89,7 @@ description: Install MPC Cloud Sync on your Akai MPC, connect OneDrive or Google
 <img class="shot" src="assets/shots/ask.png" alt="Save your project first? With the buttons Go back and Continue"></li>
   <li>The first time, Cloud Sync asks which SD card or USB drive keeps your cloud files. Tap the drive with the most free space.</li>
 </ol>
-<p>To return to the MPC, tap the arrow at the top left of the home screen. Syncing runs in the background, whether Cloud Sync is open or not.</p>
+<p>To return to the MPC, tap the arrow in the upper-left corner of the home screen. Syncing runs in the background, whether Cloud Sync is open or not.</p>
 <h3 id="paused">While Cloud Sync is open</h3>
 <p>The MPC pauses. Your project remains open, and playback carries on where it was when you return. Save first anyway, in case the MPC is turned off or can't carry on.</p>
 <ul>
@@ -99,7 +99,7 @@ description: Install MPC Cloud Sync on your Akai MPC, connect OneDrive or Google
 </ul>
 
 <h2 id="connect">Connect your cloud storage</h2>
-<p>You can use OneDrive, Google Drive or both.</p>
+<p>You can use OneDrive, Google Drive, or both.</p>
 {CLOUDS}
 <p>On Cloud Sync's home screen, tap <b>Add an account</b>, and then tap the one to use. To use both, set up one and then the other.</p>
 <div class="pics">
@@ -120,16 +120,16 @@ description: Install MPC Cloud Sync on your Akai MPC, connect OneDrive or Google
   <figure><img class="shot" src="assets/shots/pick-mpc.png" alt="The Projects folder on the SD card, with the button Use this folder"></figure>
   <figure><img class="shot" src="assets/shots/mode.png" alt="Choosing the folder type for a folder that goes to OneDrive"></figure>
 </div>
-<p id="onedrive-folders"><b>A folder in the cloud</b> Open the folder you want in OneDrive, such as a sample library, and tap <b>Add to Browser</b>. It's always a Cloud Sync Folder, so there's no folder type to choose. Every file is listed right away, and uses no space on the MPC until you open it. To download them all now, turn on <b>Keep all on the MPC</b> first.</p>
+<p id="onedrive-folders"><b>A folder in the cloud</b> Open the folder you want in OneDrive, such as a sample library, and tap <b>Add to Browser</b>. It's always a Cloud Sync Folder, so there's no folder type to choose. Every file is listed right away, and uses no space on the MPC until you open it. To download them all now, turn on <b>Keep all files on the MPC</b> first.</p>
 <div class="pics">
-  <figure><img class="shot" src="assets/shots/pick-cloud.png" alt="Choosing a folder in OneDrive, with Keep all on the MPC and Add to Browser"></figure>
+  <figure><img class="shot" src="assets/shots/pick-cloud.png" alt="Choosing a folder in OneDrive, with Keep all files on the MPC and Add to Browser"></figure>
 </div></li>
 </ol>
 <p>That's it. The folder syncs in the background. In OneDrive, folders from the MPC are in <i>Documents › MPCCloudSync › this MPC's name</i>. On the MPC, folders that started in OneDrive are on your drive for cloud files, in <i>Cloud › the account's name</i>.</p>
 <div class="note"><b>Work and school accounts</b> Some organizations allow only apps their IT department has approved. If Microsoft says you need an administrator's approval, ask your IT department or use a personal account.</div>
 </details>
 <details class="pick" id="google-drive"><summary><b><img class="brand" src="assets/gdrive.png" alt="">Set up Google Drive</b><span>Sync or back up folders from the MPC.</span></summary>
-<p>With Google Drive, you start with a folder on the MPC. You can't add a folder that's already in Google Drive, and files you add there from a computer don't come to the MPC. That's because of how app registrations work with Google. OneDrive doesn't have these limits.</p>
+<p>With Google Drive, you start with a folder on the MPC. You can't add a folder that's already in Google Drive, and files you add there from a computer don't come to the MPC. That's because of a Google limit. OneDrive doesn't have these limits.</p>
 <ol class="steps">
   <li>Scan the QR code with your phone. Or, on any computer, open the address shown and enter the code.
 <img class="shot" src="assets/shots/signin-google.png" alt="Signing in to Google Drive with a QR code"></li>
@@ -176,7 +176,7 @@ description: Install MPC Cloud Sync on your Akai MPC, connect OneDrive or Google
 <img class="shot" src="assets/shots/home.png" alt="The Cloud Sync home screen">
 <ul>
   <li><b>Accounts</b> lists each OneDrive and Google Drive account you've signed in to.</li>
-  <li><b>Synced folders</b> lists each folder that syncs. The badge on its icon shows its type: arrows both ways for a Cloud Sync Folder, and a green up arrow for a Backup Folder. Each folder also shows its cloud, account and status. Its bar shows how many files are on the MPC, or for a Backup Folder, how many are backed up.</li>
+  <li><b>Synced folders</b> lists each folder that syncs. The badge on its icon shows its type: arrows both ways for a Cloud Sync Folder, and a green up arrow for a Backup Folder. Each folder also shows its cloud, account, and status. Its bar shows how many files are on the MPC, or for a Backup Folder, how many are backed up.</li>
   <li>When there are more accounts or folders than fit, each list scrolls on its own.</li>
   <li>The status at the top summarizes all folders. Tap it to see what's behind it, such as the changes that are waiting. The list icon beside it opens <b>Recent activity</b>, and the gear opens <b>Settings</b>.</li>
   <li>In the folder list, tap a folder's status, such as <b>2 changes waiting</b>, to see those changes.</li>
@@ -193,7 +193,7 @@ description: Install MPC Cloud Sync on your Akai MPC, connect OneDrive or Google
 </table>
 
 <h2 id="accounts">Accounts</h2>
-<p>You can add several accounts, such as personal, work, school and Google accounts, and use them at the same time. Tap an account to see its storage, sign in again or sign out.</p>
+<p>You can add several accounts, such as personal, work, school, and Google accounts, and use them at the same time. Tap an account to see its storage, sign in again, or sign out.</p>
 <p>Signing out removes the account's folders from the MPC's Browser. For each Cloud Sync Folder, you choose whether to leave cloud-only files in the cloud or download them first. Nothing is deleted from the cloud.</p>
 
 <h2 id="folder">Folder screen</h2>
@@ -212,8 +212,8 @@ description: Install MPC Cloud Sync on your Akai MPC, connect OneDrive or Google
 <p>If something is wrong, or the folder's drive isn't connected, an explanation appears instead of the numbers.</p>
 <table>
   <tr><th>Control</th><th>What it does</th></tr>
-  <tr><td>Status</td><td>Tap the status to see what's behind it: the changes that are waiting, the files that can't sync, <b>Sign in again</b> or the sync history. While files transfer, the bar beside it shows how much is done. For uploads, it covers every waiting file, not only the current one.</td></tr>
-  <tr><td>Sync history</td><td>Lists what this folder uploaded and downloaded, newest first. Each entry shows the cloud's icon and an arrow for the direction. Below them are the file's folder in the cloud, starting with the account, and what happened. Use the filters at the top to see only waiting changes, uploads, downloads or problems. Each waiting change says why it's waiting. Tap an entry to see all of it, including the full path, the exact time and any details from the cloud.</td></tr>
+  <tr><td>Status</td><td>Tap the status to see what's behind it. That can be waiting changes, files that can't sync, <b>Sign in again</b>, or the sync history. While files transfer, the bar beside it shows how much is done. For uploads, it covers every waiting file, not only the current one.</td></tr>
+  <tr><td>Sync history</td><td>Lists what this folder uploaded and downloaded, newest first. Each entry shows the cloud's icon and an arrow for the direction. Below them are the file's folder in the cloud, starting with the account, and what happened. Use the filters at the top to see only waiting changes, uploads, downloads, or problems. Each waiting change says why it's waiting. Tap an entry to see all of it, including the full path, the exact time, and any details from the cloud.</td></tr>
   <tr><td>Sync now</td><td>Syncs the folder right away. The button shows <b>Syncing…</b> until it finishes. The status at the top shows the result.</td></tr>
   <tr><td>Pause</td><td>Stops syncing this folder until you tap <b>Resume</b>. Files already on the MPC still open, and changes wait.</td></tr>
   <tr><td>Keep all files on the MPC</td><td>Cloud Sync Folders only. Downloads every file in the folder and never frees up space. The whole folder then works without internet, for example at a gig. Syncing continues in both directions.</td></tr>
@@ -230,10 +230,10 @@ description: Install MPC Cloud Sync on your Akai MPC, connect OneDrive or Google
   <li><b>After an MPC update</b>, until you press <b>Menu</b> and tap <b>Cloud Sync</b> once. Anything you save in the folder before that is added to it.</li>
   <li><b>When the card or drive is in a computer or another MPC.</b> To work with the files there, open them in OneDrive or Google Drive instead. To use the drive without Cloud Sync, first tap <b>Stop syncing</b> on the folder's screen. The files on the MPC then go back to the folder.</li>
 </ul>
-<p>Don't change, move or delete anything in <code>.mpccloudsync</code>. If you need to get files out of it, see <a href="#rescue">If something goes wrong</a>. Backup Folders aren't affected. Their files never move.</p>
+<p>Don't change, move, or delete anything in <code>.mpccloudsync</code>. If you need to get files out of it, see <a href="#rescue">If something goes wrong</a>. Backup Folders aren't affected. Their files never move.</p>
 
 <h2 id="cant-sync">Files that can't sync</h2>
-<p>A file can't sync when the cloud refuses it or when it fails three times in a row. For example, OneDrive doesn't allow names that contain <code>" * : &lt; &gt; ? / \ |</code>. The folder's status shows how many files can't sync. Tap the status to see each file and the reason.</p>
+<p>A file can't sync when the cloud refuses it or when it fails 3 times in a row. For example, OneDrive doesn't allow names that contain <code>" * : &lt; &gt; ? / \ |</code>. The folder's status shows how many files can't sync. Tap the status to see each file and the reason.</p>
 <p>Cloud Sync never renames a file, because renaming a file breaks projects that use it. The rest of the folder syncs normally.</p>
 <ul>
   <li><b>Try again</b> tries every listed file again. A name the cloud doesn't allow fails again.</li>
@@ -252,7 +252,7 @@ description: Install MPC Cloud Sync on your Akai MPC, connect OneDrive or Google
 <p>To choose the version you want to use:</p>
 <ol>
   <li>On the home screen, tap <b>conflicts to resolve</b> at the top. You can also tap it on a folder, to see only that folder's conflicts.</li>
-  <li>Tap <b>Resolve</b> beside a file. The screen shows the date, time and size of both versions. The MPC's version is already chosen.</li>
+  <li>Tap <b>Resolve</b> beside a file. The screen shows the date, time, and size of both versions. The MPC's version is already chosen.</li>
   <li>If you want the cloud's version, tap it.</li>
   <li>Check <b>What happens</b>, which shows the new name of each version. Then tap <b>Use the MPC's version</b>, or the same button for the cloud.</li>
 </ol>
@@ -266,18 +266,18 @@ description: Install MPC Cloud Sync on your Akai MPC, connect OneDrive or Google
 <ul>
   <li><b>Drive for cloud files</b> The drive that keeps files you open from the cloud. A folder named Cloud appears on it in the Browser. It also keeps your sign-ins and the sync history, encrypted so that only this MPC can read them. While the drive is out, your accounts show <b>Drive not connected</b> and wait for it. You can change the drive only if you have no folders that started in the cloud.</li>
   <li><b>Free up after</b> The default for Cloud Sync Folders, which is 365 days on a new installation. Tap the number to enter any number of days. Each folder can have its own setting.</li>
-  <li><b>Check for updates</b> On by default. After it starts, and then once a day, Cloud Sync checks this website for a newer version. When one is available, Cloud Sync tells you once after the MPC starts, and in <b>Settings</b>. It also sends an anonymous check-in, so this project can count how many MPCs use Cloud Sync: a random install number, the version and the chip type. When you uninstall Cloud Sync, a last check-in says that it's gone. For details, see the <a href="privacy.html">privacy policy</a>. Nothing about you or your files is sent. Turning this off stops all of it.</li>
-  <li><b>Update now</b> Downloads the new version, checks it against its SHA-256 checksum and installs it. Cloud Sync then restarts, and syncing continues. <b>Check now</b> looks for a new version right away.</li>
-  <li><b>Recent activity</b> The latest downloads, uploads, conflicts and problems in every folder, with the same filters as Sync history. Tap an entry to see all of it. The history keeps the latest 2,000 entries, and it remains after Cloud Sync restarts or updates.</li>
+  <li><b>Check for updates</b> On by default. After it starts, and then once a day, Cloud Sync checks this website for a newer version. When one is available, Cloud Sync tells you once after the MPC starts, and in <b>Settings</b>. It also sends an anonymous check-in, so this project can count how many MPCs use Cloud Sync: a random install number, the version, and the chip type. When you uninstall Cloud Sync, a last check-in says that it's gone. For details, see the <a href="privacy.html">privacy policy</a>. Nothing about you or your files is sent. Turning this off stops all of it.</li>
+  <li><b>Update now</b> Downloads the new version, checks it against its SHA-256 checksum, and installs it. Cloud Sync then restarts, and syncing continues. <b>Check now</b> looks for a new version right away.</li>
+  <li><b>Recent activity</b> The latest downloads, uploads, conflicts, and problems in every folder, with the same filters as Sync history. Tap an entry to see all of it. The history keeps the latest 2,000 entries, and it remains after Cloud Sync restarts or updates.</li>
   <li><b>Uninstall Cloud Sync</b> Removes Cloud Sync from the MPC. Files on the MPC remain where they are, and nothing is deleted from the cloud. For the steps and what happens to each folder, see <a href="#remove">Uninstall MPC Cloud Sync</a>.</li>
 </ul>
 
 <h2 id="update">Update MPC Cloud Sync</h2>
-<p>When a new version is available, Cloud Sync tells you on its home screen and in <b>Settings</b>. Tap <b>Update now</b>. Cloud Sync downloads the new version, checks it and installs it. Your settings, accounts and folders are kept.</p>
+<p>When a new version is available, Cloud Sync tells you on its home screen and in <b>Settings</b>. Tap <b>Update now</b>. Cloud Sync downloads the new version, checks it, and installs it. Your settings, accounts, and folders are kept.</p>
 <p>You can also install the new version over the old one, from an SD card or the internet.</p>
 
 <h2 id="firmware">After an MPC update</h2>
-<p>Updating the MPC's software removes the part of Cloud Sync that starts syncing at power-on. Until you bring it back, your <b>Cloud Sync Folders look empty</b> in the Browser. Your files aren't lost. They're still on the drive, and your accounts, folders and settings remain.</p>
+<p>Updating the MPC's software removes the part of Cloud Sync that starts syncing when you turn on the MPC. Until you bring it back, your <b>Cloud Sync Folders look empty</b> in the Browser. Your files aren't lost. They're still on the drive, and your accounts, folders, and settings remain.</p>
 <p>To bring syncing and your files back, press <b>Menu</b> and tap <b>Cloud Sync</b> once. For details, see <a href="#storage">Where the files are</a>.</p>
 
 <h2 id="remove">Uninstall MPC Cloud Sync</h2>
@@ -297,10 +297,10 @@ description: Install MPC Cloud Sync on your Akai MPC, connect OneDrive or Google
   <li><b>Cloud Sync Folders</b> become plain folders in the same place in the Browser, with every file that's on the MPC. Cloud-only files remain in the cloud, and the folder gets <a href="#cloud-only-list">a list of them</a>.</li>
   <li><b>Backup Folders</b> remain as they are.</li>
 </ul>
-<p>Uninstalling deletes nothing from OneDrive or Google Drive. If you installed Cloud Sync from an SD card or USB drive, its folder in <i>Launchers</i> on that drive is removed too, because the MPC would still show Cloud Sync in the menu. To install it again, download it again.</p>
+<p>Uninstalling deletes nothing from OneDrive or Google Drive. If you installed Cloud Sync from an SD card or USB drive, its folder in <i>Launchers</i> on that drive is removed too. Otherwise, the MPC would still show Cloud Sync in the menu. To install it again, download it again.</p>
 
 <h3 id="cloud-only-list">The list of files that are in the cloud only</h3>
-<p>If some of a Cloud Sync Folder's files aren't on the MPC when you uninstall or stop syncing, Cloud Sync leaves a text file in that folder, so you know what's missing and where to find it. If every file is on the MPC, there's no list.</p>
+<p>When you uninstall or stop syncing, some of a Cloud Sync Folder's files may not be on the MPC. Cloud Sync then leaves a text file in that folder, so you know what's missing and where to find it. If every file is on the MPC, there's no list.</p>
 <ul>
   <li><b>Where it is:</b> in the folder itself, beside your files. For example, <i>Projects › In the cloud only - MPC Cloud Sync.txt</i> on your SD card. To read it, put the SD card or USB drive in a computer, and open the folder.</li>
   <li><b>What it says:</b> where the folder is in OneDrive or Google Drive, and the name and size of each file that's only there. It also lists files that are newer in the cloud than on the MPC.</li>
@@ -318,9 +318,9 @@ To use them, open them on a computer or phone, or copy them back to this folder.
 
 <h2 id="trouble">Troubleshooting</h2>
 <h3>Cloud Sync isn't in the menu</h3>
-<p>It's on a page of its own, after the menu's other pages. Press <b>Menu</b>, and tap the arrow on the right until you see it. If it isn't there, check that <b>Enable Enhancements</b> and <b>Launchers</b> are still on in <b>Preferences</b> &gt; <b>Enhancements</b>. If they are, <a href="#install">install Cloud Sync</a> again. Your accounts, folders and settings are kept.</p>
+<p>It's on a page of its own, after the menu's other pages. Press <b>Menu</b>, and tap the arrow on the right until you see it. If it isn't there, check that <b>Enable Enhancements</b> and <b>Launchers</b> are still on in <b>Preferences</b> &gt; <b>Enhancements</b>. If they are, <a href="#install">install Cloud Sync</a> again. Your accounts, folders, and settings are kept.</p>
 <h3>A folder looks empty, or syncing stopped, after an MPC update</h3>
-<p>Your files aren't lost. Updating the MPC's software removes the part of Cloud Sync that starts syncing at power-on, and Cloud Sync Folders look empty until it's back. Press <b>Menu</b> and tap <b>Cloud Sync</b> once. Your accounts, folders and settings remain. For details, see <a href="#storage">Where the files are</a>.</p>
+<p>Your files aren't lost. Updating the MPC's software removes the part of Cloud Sync that starts syncing when you turn on the MPC, and Cloud Sync Folders look empty until it's back. Press <b>Menu</b> and tap <b>Cloud Sync</b> once. Your accounts, folders, and settings remain. For details, see <a href="#storage">Where the files are</a>.</p>
 <h3>A folder looks empty on a computer</h3>
 <p>A Cloud Sync Folder shows its files only on your MPC. See <a href="#storage">Where the files are</a>.</p>
 <h3>Tapping Cloud Sync doesn't open it</h3>

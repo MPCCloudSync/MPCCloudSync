@@ -1,9 +1,9 @@
 {
-  "version": "1.5.0",
-  "message": "Uploads and other background work now give way when you play or load a project.",
+  "version": "1.5.1",
+  "message": "Clearer messages and help. Syncing works as before.",
   "notices": [],
   "downloads": {
-    "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.5.0/MPCCloudSync-1.5.0.zip", "sha256": "81814fde9c05e457d7a81a5d179c8b0c7468f4273dd331a0593c0a5af21f1a3f"},
-    "aarch64": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.5.0/MPCCloudSync-1.5.0.zip", "sha256": "81814fde9c05e457d7a81a5d179c8b0c7468f4273dd331a0593c0a5af21f1a3f"}
+    "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.5.1/MPCCloudSync-1.5.1.zip", "sha256": "9a599e4497d82dd362fd42faaaad377fa4b0c48d7edd3dbe571b8fc956506af4"},
+    "aarch64": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v1.5.1/MPCCloudSync-1.5.1.zip", "sha256": "9a599e4497d82dd362fd42faaaad377fa4b0c48d7edd3dbe571b8fc956506af4"}
   }
 }

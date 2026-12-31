@@ -77,7 +77,7 @@ func (h *homeScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapsho
 		r := image.Rect(rx, view.Min.Y, rx+rw, view.Min.Y+300)
 		c.RoundRect(r, 16, cPanel)
 		yy := c.Paragraph(r.Min.X+32, r.Min.Y+56, rw-64, "Nothing synced yet.", 28, true, cText, 40)
-		yy = c.Paragraph(r.Min.X+32, yy+8, rw-64, "Tap + Add folder to sync a folder on your MPC, such as Projects or Samples, with OneDrive or Google Drive.", 22, false, cDim, 32)
+		yy = c.Paragraph(r.Min.X+32, yy+8, rw-64, "Tap + Add folder to sync a folder on your MPC, such as Projects or Samples, with the cloud.", 22, false, cDim, 32)
 		if hasOneDrive(s) {
 			c.Paragraph(r.Min.X+32, yy+12, rw-64, "You can also add a folder that's already in OneDrive, such as a sample library. Its files download the first time you open them.", 22, false, cDim, 32)
 		}
@@ -229,7 +229,7 @@ func accountState(a app.AccountView) (string, color.Color) {
 	case "signin":
 		return "Sign in again", cBad
 	case "error":
-		return Ellipsize(a.Detail, 200, 20, true), cBad
+		return "Can't connect", cBad
 	}
 	return "Connecting", cFaint
 }
@@ -242,7 +242,7 @@ func rootState(rv app.RootView) (string, color.Color) {
 	if st.State == "internal" {
 		return "Internal drive isn't supported", cWarn
 	}
-	if strings.HasPrefix(rv.Problem, "Couldn't start") {
+	if rv.Problem == app.CouldntStart {
 		return "Couldn't start", cBad
 	}
 	if rv.Problem != "" {
@@ -318,7 +318,7 @@ func (p *providerScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sna
 	c.RoundRect(r1, 20, cPanel)
 	c.brand("onedrive", r1.Min.X+w/2, r1.Min.Y+96, 130)
 	c.TextCenter(image.Rect(r1.Min.X, r1.Min.Y+170, r1.Max.X, r1.Min.Y+220), "OneDrive", 36, true, cText)
-	c.TextCenter(image.Rect(r1.Min.X, r1.Min.Y+222, r1.Max.X, r1.Min.Y+260), "Personal, work or school", 22, false, cDim)
+	c.TextCenter(image.Rect(r1.Min.X, r1.Min.Y+222, r1.Max.X, r1.Min.Y+260), "Personal, work, or school", 22, false, cDim)
 	c.TextCenter(image.Rect(r1.Min.X, r1.Min.Y+256, r1.Max.X, r1.Min.Y+290), "Folders on the MPC and in the cloud", 20, false, cFaint)
 	u.onTap(r1, func() { u.Pop(); u.Push(&signInScreen{provider: "onedrive"}) })
 	c.RoundRect(r2, 20, cPanel)
@@ -416,7 +416,7 @@ func (si *signInScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snap
 	c.TextCenter(code, txt, size, true, cWhite)
 	y = code.Max.Y + 58
 	c.Text(x, y, "3", 30, true, cAccent)
-	step3 := "Sign in with your personal, work or school Microsoft account, and allow access to your files."
+	step3 := "Sign in with your personal, work, or school Microsoft account, and allow access to your files."
 	if si.provider == "gdrive" {
 		step3 = "Sign in with your Google account and allow access to the files MPC Cloud Sync creates."
 	}
@@ -487,6 +487,9 @@ func (a *accountScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snap
 	st, col := accountState(*acc)
 	c.Circle(r.Min.X+170, r.Min.Y+138, 7, col)
 	c.TextIn(image.Rect(r.Min.X+186, r.Min.Y+120, r.Min.X+600, r.Min.Y+156), st, 22, true, cDim)
+	if acc.State == "error" && acc.Detail != "" { // what the cloud answered
+		c.TextIn(image.Rect(r.Min.X+186+TextWidth(st, 22, true)+24, r.Min.Y+120, whoRight, r.Min.Y+156), "Details: "+acc.Detail, 18, false, cFaint)
+	}
 	if acc.Total > 0 {
 		progressBar(c, image.Rect(r.Max.X-420, r.Min.Y+132, r.Max.X-40, r.Min.Y+146), float64(acc.Used)/float64(acc.Total), cAccent)
 		c.TextRight(image.Rect(r.Max.X-420, r.Min.Y+100, r.Max.X-40, r.Min.Y+126), formatBytes(acc.Used)+" of "+formatBytes(acc.Total)+" used", 20, false, cDim)
@@ -558,7 +561,7 @@ func (d *driveScreen) Back(u *UI) bool {
 }
 
 func (d *driveScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapshot) {
-	y := c.Paragraph(28, body.Min.Y+50, u.w-56, "Cloud Sync keeps files you open from the cloud on this drive, and a folder named Cloud appears on it in the Browser. Only SD cards and USB drives are supported, not the MPC's internal drive. You can change this later only if you have no folders that started in the cloud.", 24, false, cDim, 34)
+	y := c.Paragraph(28, body.Min.Y+50, u.w-56, "Cloud Sync keeps files you open from the cloud on this drive. A folder named Cloud appears on it in the Browser. Only SD cards and USB drives are supported, not the MPC's internal drive. You can change this later only if you have no folders that started in the cloud.", 24, false, cDim, 34)
 	y += 20
 	drives := u.App.Drives()
 	if len(drives) == 0 {
@@ -681,11 +684,11 @@ func (r *remoteBrowseScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app
 		offerNot(c, add, "Add to Browser")
 		return
 	}
-	c.TextIn(image.Rect(28, bar.Min.Y+10, 520, bar.Min.Y+56), "Show "+name+" in the Browser", 24, true, cText)
-	c.TextIn(image.Rect(28, bar.Min.Y+52, 520, bar.Max.Y-8), info, 20, false, cDim)
-	tg := image.Rect(540, bar.Min.Y+16, 900, bar.Max.Y-16)
+	c.TextIn(image.Rect(28, bar.Min.Y+10, 480, bar.Min.Y+56), "Show "+name+" in the Browser", 24, true, cText)
+	c.TextIn(image.Rect(28, bar.Min.Y+52, 480, bar.Max.Y-8), info, 20, false, cDim)
+	tg := image.Rect(500, bar.Min.Y+16, 916, bar.Max.Y-16)
 	c.RoundRect(tg, 12, cPanel2)
-	c.TextIn(image.Rect(tg.Min.X+18, tg.Min.Y, tg.Max.X-90, tg.Max.Y), "Keep all on the MPC", 22, true, cText)
+	c.TextIn(image.Rect(tg.Min.X+18, tg.Min.Y, tg.Max.X-90, tg.Max.Y), "Keep all files on the MPC", 22, true, cText)
 	sw := image.Rect(tg.Max.X-80, tg.Min.Y+16, tg.Max.X-16, tg.Max.Y-16)
 	if r.keepLocal {
 		c.RoundRect(sw, 20, cAccent)
@@ -979,7 +982,7 @@ func (st *settingsScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sn
 	})
 	u.infoAfter(c, image.Rect(x0, y, x1, y+96), "Check for updates", "x", "Check for updates", helpUpdates)
 	y += 108
-	u.row(c, image.Rect(x0, y, x1, y+96), "Recent activity", "Downloads, uploads, conflicts and problems", "", nil, func() { u.Push(&activityScreen{}) })
+	u.row(c, image.Rect(x0, y, x1, y+96), "Recent activity", "Downloads, uploads, conflicts, and problems", "", nil, func() { u.Push(&activityScreen{}) })
 	y += 108
 	u.row(c, image.Rect(x0, y, x1, y+96), "Uninstall Cloud Sync", "Your files on the MPC remain where they are", "", nil, func() { u.Push(&uninstallScreen{}) })
 	y += 108
@@ -1022,14 +1025,14 @@ func (st *settingsScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sn
 		yy += 34
 	}
 	if s.FUSEProblem != "" {
-		c.ParagraphMax(r.Min.X+28, yy, r.Dx()-56, s.FUSEProblem, 20, true, cBad, 28, 3)
+		c.ParagraphMax(r.Min.X+28, yy, r.Dx()-56, s.FUSEProblem+" Details: "+s.FUSETech, 20, true, cBad, 28, 3)
 	}
 	// the website, to read on a phone, and the license in a few words
 	const qr = 184
 	qy := r.Max.Y - 28 - qr
 	c.QR(r.Min.X+28, qy, qr, "https://mpccloudsync.com")
 	tx := r.Min.X + 28 + qr + 20
-	ty := c.Paragraph(tx, qy+30, r.Max.X-16-tx, "Scan for the setup guide and manual", 20, true, cText, 26)
+	ty := c.Paragraph(tx, qy+30, r.Max.X-16-tx, "Scan for the user manual", 20, true, cText, 26)
 	c.TextIn(image.Rect(tx, ty-14, r.Max.X-12, ty+16), "mpccloudsync.com", 20, false, cAccent)
 	c.Paragraph(tx, qy+qr-34, r.Max.X-16-tx, "Free and open source. No warranty.", 18, false, cDim, 24)
 }

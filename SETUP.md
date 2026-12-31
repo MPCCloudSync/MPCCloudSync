@@ -25,9 +25,9 @@ MPCCLOUDSYNC_GOOGLE_CLIENT_SECRET=... \
   ./build.sh 1.3.1
 ```
 
-The build writes `dist/MPCCloudSync-<version>.zip`. Its one folder is the Cloud Sync tile, for first- and second-generation MPCs. To test the tile's install, repair and uninstall, enter `sh launcher/test.sh`. To run the other tests on Linux, enter `go test -race ./...`. The FUSE tests need root and `/dev/fuse`.
+The build writes `dist/MPCCloudSync-<version>.zip`. Its one folder is the Cloud Sync app, for first- and second-generation MPCs. To test the app's install, repair, and uninstall, enter `sh launcher/test.sh`. To run the other tests on Linux, enter `go test -race ./...`. The FUSE tests need root and `/dev/fuse`.
 
-On an MPC, the `client_id`, `google_client_id` and `google_client_secret` settings in `/data/mpc-addins/mpccloudsync/config.json` override the built-in IDs. After you change them, restart the service with `systemctl restart mpccloudsync`.
+On an MPC, the `client_id`, `google_client_id`, and `google_client_secret` settings in `/data/mpc-addins/mpccloudsync/config.json` override the built-in IDs. After you change them, restart the service with `systemctl restart mpccloudsync`.
 
 ## Make a release build on GitHub
 
@@ -59,7 +59,7 @@ For Microsoft's instructions, see [Register an application](https://learn.micros
    - For **Supported account types**, select **Any Entra ID tenant + personal Microsoft accounts**.
    - Leave **Redirect URI** empty.
 2. Go to **Authentication** > **Settings** and turn on **Allow public client flows**. QR code sign-in fails without it.
-3. Go to **API permissions** > **Add a permission** > **Microsoft Graph** > **Delegated permissions**, and add `Files.ReadWrite`, `User.Read` and `offline_access`.
+3. Go to **API permissions** > **Add a permission** > **Microsoft Graph** > **Delegated permissions**, and add `Files.ReadWrite`, `User.Read`, and `offline_access`.
 4. On the **Overview** page, copy the **Application (client) ID**.
 
 Users in other organizations can't approve a new multitenant app from an unverified publisher. Their administrator has to approve it, or the publisher has to be verified through the Microsoft AI Cloud Partner Program. Personal accounts aren't affected.
@@ -69,11 +69,11 @@ Users in other organizations can't approve a new multitenant app from an unverif
 For Google's instructions, see [OAuth 2.0 for TV and limited-input device applications](https://developers.google.com/identity/protocols/oauth2/limited-input-device).
 
 1. In the Google Cloud console, create a project, and enable the **Google Drive API** for it. Sign-in works without the API, but every Drive request then fails with "accessNotConfigured".
-2. In **Google Auth Platform**, set up the branding, with the app name, support email, home page and privacy policy links. Set the audience to **External**, and publish the app to **In production**. In testing, sign-ins expire after 7 days.
+2. In **Google Auth Platform**, set up the branding, with the app name, support email, home page, and privacy policy links. Set the audience to **External**, and publish the app to **In production**. In testing, sign-ins expire after 7 days.
 3. In **Data Access**, add the `.../auth/drive.file` scope. It isn't a sensitive scope, so the app needs no scope review.
 4. Go to **Clients** > **Create client** and select **TVs and Limited Input devices**. Copy the client ID and secret.
 
-The device flow allows only `drive.file`, `drive.appdata` and the sign-in scopes. So with Google, MPC Cloud Sync works only with the files it creates: MPC folders, in `MPCCloudSync/<device>/` in the user's Drive. With `drive.file`, the app also can't read the My Drive folder itself, so MPC Cloud Sync refers to it as `root`.
+The device flow allows only `drive.file`, `drive.appdata`, and the sign-in scopes. So with Google, MPC Cloud Sync works only with the files it creates: MPC folders, in `MPCCloudSync/<device>/` in the user's Drive. With `drive.file`, the app also can't read the My Drive folder itself, so MPC Cloud Sync refers to it as `root`.
 
 ## Create the check-in form
 
@@ -90,8 +90,8 @@ anyone's personal account.
 4. If the form has a **Publish** button, select it and give access to **Anyone with the link**. A form that isn't
    published rejects every answer.
 5. On the **Responses** tab, select **Link to Sheets** and create a new spreadsheet. Its columns are Timestamp,
-   Install ID, Version and CPU.
-6. Find the form's field names. Select **More** (the three dots) > **Get pre-filled link**, type `ID`, `V` and `A` in
+   Install ID, Version, and CPU.
+6. Find the form's field names. Select **More** (the three dots) > **Get pre-filled link**, type `ID`, `V`, and `A` in
    the three answers, and select **Get link**. The link looks like this:
 
    ```

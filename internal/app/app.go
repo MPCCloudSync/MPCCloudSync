@@ -78,13 +78,14 @@ type account struct {
 }
 
 type rootRT struct {
-	mnt      sync.Mutex // the mount fields below, and mounting/unmounting one at a time
-	r        *vault.Root
-	srv      *fuse.Server
-	cancel   context.CancelFunc
-	mountErr string
-	hidden   bool // mounted, but MPC doesn't see it
-	nsPid    int  // mounted inside this MPC's mount namespace with the helper
+	mnt       sync.Mutex // the mount fields below, and mounting/unmounting one at a time
+	r         *vault.Root
+	srv       *fuse.Server
+	cancel    context.CancelFunc
+	mountErr  string // what's wrong, in words for the screen
+	mountTech string // and its technical details
+	hidden    bool   // mounted, but MPC doesn't see it
+	nsPid     int    // mounted inside this MPC's mount namespace with the helper
 }
 
 type signIn struct {
@@ -113,7 +114,8 @@ type App struct {
 	priv        privateState
 	busy        string
 	busyDone    float64
-	fuseErr     string
+	fuseErr     string // why this MPC can't show folders
+	fuseTech    string // and its technical details
 	changed     chan struct{}
 	ctx         context.Context
 	latest      *Latest      // the newest version, from the last update check
@@ -261,7 +263,7 @@ func (a *App) Start(ctx context.Context) error {
 	a.ctx = ctx
 	if !a.opt.NoMount {
 		if err := device.FUSE(); err != nil {
-			a.fuseErr = err.Error()
+			a.fuseErr, a.fuseTech = "This MPC can't show Cloud Sync Folders.", err.Error()
 			a.logf("%v", err)
 		}
 	}
@@ -744,9 +746,10 @@ func (a *App) mount(rt *rootRT) {
 	defer rt.mnt.Unlock()
 	s := rt.r.SpecCopy()
 	if a.fuseErr != "" {
-		rt.mountErr = a.fuseErr
+		rt.mountErr, rt.mountTech = a.fuseErr, a.fuseTech
 		return
 	}
+	rt.mountTech = ""
 	dir := s.MountPath
 	if dir == "" {
 		rt.mountErr = "Not in the Browser yet."
@@ -756,7 +759,7 @@ func (a *App) mount(rt *rootRT) {
 		device.Unmount(dir) // left by a crashed run
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		rt.mountErr = "can't make " + dir + ": " + err.Error()
+		rt.mountErr, rt.mountTech = cantShow, err.Error()
 		return
 	}
 	a.dropOldNote(dir, s)
@@ -770,7 +773,7 @@ func (a *App) mount(rt *rootRT) {
 	}
 	srv, err := rt.r.Mount(dir)
 	if err != nil {
-		rt.mountErr = "mount failed: " + err.Error()
+		rt.mountErr, rt.mountTech = cantShow, "mount: "+err.Error()
 		a.logf("mount %s: %v", dir, err)
 		return
 	}
@@ -782,6 +785,12 @@ func (a *App) mount(rt *rootRT) {
 		a.mountInMPC(rt)
 	}
 }
+
+// cantShow is what a folder's screen says when the folder couldn't be put in the Browser.
+const cantShow = "The MPC can't show this folder. Your files aren't lost. To try again, restart the MPC."
+
+// CouldntStart is what a folder's screen says when its list of files couldn't be read at the start.
+const CouldntStart = "Couldn't start syncing this folder. Your files aren't lost. To try again, restart the MPC."
 
 // mountInMPC mounts a root inside MPC's own mount namespace (Gen2 runs MPC in one) with the helper (rt.mnt held).
 func (a *App) mountInMPC(rt *rootRT) {
@@ -803,14 +812,14 @@ func (a *App) mountInMPC(rt *rootRT) {
 	}
 	fd, err := device.NSMount(a.opt.NSHelper, pid, dir)
 	if err != nil {
-		rt.mountErr = "mount in MPC's namespace failed: " + err.Error()
-		a.logf("%s", rt.mountErr)
+		rt.mountErr, rt.mountTech = cantShow, "mount in MPC's namespace: "+err.Error()
+		a.logf("%s", rt.mountTech)
 		return
 	}
 	srv, err := rt.r.MountFD(fd)
 	if err != nil {
 		device.NSUnmount(a.opt.NSHelper, pid, dir)
-		rt.mountErr = "serving failed: " + err.Error()
+		rt.mountErr, rt.mountTech = cantShow, "serving: "+err.Error()
 		return
 	}
 	rt.srv, rt.nsPid, rt.hidden = srv, pid, false
@@ -893,6 +902,7 @@ type RootView struct {
 	KeepLocal, Paused, MirrorDeletes       bool
 	FreeUpDays                             int
 	Problem                                string
+	ProblemTech                            string                // its technical details, for the Details line
 	ProblemFiles                           []vault.ProblemFile   // files that can't sync (a few), with why
 	LeftFiles                              []vault.ProblemFile   // files left on the MPC only, by choice (a few)
 	Waiting                                []vault.WaitingChange // changes waiting to reach the cloud, and why (the first few hundred)
@@ -915,6 +925,7 @@ type Snapshot struct {
 	FreeUpDays    int
 	ClientIDSet   bool
 	FUSEProblem   string
+	FUSETech      string
 	Busy          string
 	BusyDone      float64
 	Activity      []vault.Event
@@ -928,7 +939,7 @@ type Snapshot struct {
 func (a *App) Snapshot() Snapshot {
 	a.mu.Lock()
 	cfg := a.cfg
-	s := Snapshot{FreeUpDays: cfg.FreeUpDays, FUSEProblem: a.fuseErr,
+	s := Snapshot{FreeUpDays: cfg.FreeUpDays, FUSEProblem: a.fuseErr, FUSETech: a.fuseTech,
 		Busy: a.busy, BusyDone: a.busyDone, DeviceName: cfg.DeviceName, Paused: cfg.Paused,
 		ClientIDSet: cfg.ClientID != "" || a.opt.ClientID != "", Update: a.updateView(), UpdatedFrom: a.updatedFrom}
 	s.Activity = append(s.Activity, a.activity...)
@@ -990,11 +1001,11 @@ func (a *App) Snapshot() Snapshot {
 			v.Waiting, _ = rt.r.WaitingChanges(300)
 		}
 		rt.mnt.Lock()
-		v.Problem = rt.mountErr
+		v.Problem, v.ProblemTech = rt.mountErr, rt.mountTech
 		hidden := rt.hidden
 		rt.mnt.Unlock()
 		if hidden && v.Problem == "" {
-			v.Problem = "MPC can't see this folder (it runs in its own mount namespace)"
+			v.Problem, v.ProblemTech = cantShow, "MPC runs in its own mount namespace and doesn't see the folder"
 		}
 		switch sp.Kind {
 		case vault.KindBackup:
@@ -1009,7 +1020,7 @@ func (a *App) Snapshot() Snapshot {
 		sp := f.spec
 		v := RootView{ID: sp.ID, Kind: string(sp.Kind), Label: sp.Label, Account: sp.Account, AccountLabel: labels[sp.Account],
 			RemotePath: sp.RemotePath, LocalPath: sp.LocalPath, KeepLocal: sp.KeepLocal, Paused: sp.Paused,
-			FreeUpDays: sp.FreeUpDays, Problem: "Couldn't start: " + f.err, Status: vault.Status{State: "error", Detail: f.err}}
+			FreeUpDays: sp.FreeUpDays, Problem: CouldntStart, ProblemTech: f.err, Status: vault.Status{State: "error"}}
 		if sp.Kind == vault.KindBackup {
 			v.Where = BrowserPath(sp.LocalPath)
 		} else {
@@ -1020,7 +1031,7 @@ func (a *App) Snapshot() Snapshot {
 	for _, sp := range a.waiting {
 		v := RootView{ID: sp.ID, Kind: string(sp.Kind), Label: sp.Label, Account: sp.Account, AccountLabel: labels[sp.Account],
 			RemotePath: sp.RemotePath, LocalPath: sp.LocalPath, KeepLocal: sp.KeepLocal, Paused: sp.Paused,
-			FreeUpDays: sp.FreeUpDays, Problem: "Its drive (" + filepath.Base(sp.Drive) + ") isn't connected",
+			FreeUpDays: sp.FreeUpDays, Problem: "The drive " + filepath.Base(sp.Drive) + " isn't connected.",
 			Status: vault.Status{State: "waiting"}}
 		if a.isInternal(sp.Drive) || a.isInternal(sp.StoreDir) || a.isInternal(sp.LocalPath) || a.isInternal(sp.MountPath) {
 			v.Problem = "Folders on the MPC's internal drive aren't supported."

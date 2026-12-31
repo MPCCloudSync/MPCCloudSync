@@ -10,7 +10,7 @@ UNITDIR=$R/usr/lib/systemd/system
 UNIT=mpccloudsync.service
 
 if [ "${1:-}" != "-y" ] && [ -t 0 ]; then
-    printf 'Remove MPC Cloud Sync? Your folders stay on the MPC and in the cloud. [y/N] '
+    printf 'Remove MPC Cloud Sync? Your folders remain on the MPC and in the cloud. [y/N] '
     read -r a || a=
     case "$a" in y | Y | yes) ;; *)
         echo "Nothing was removed."
@@ -27,7 +27,7 @@ sleep 1
 echo "Stopping syncing without downloading anything. Files in the cloud remain there."
 if ! "$D/mpccloudsyncd" --dir "$D" --restore; then
     echo "Couldn't stop syncing every folder. The messages above say why. MPC Cloud Sync wasn't removed." >&2
-    echo "To start syncing again, tap Cloud Sync in the mode menu." >&2
+    echo "To start syncing again, open Cloud Sync from the MPC's menu." >&2
     exit 1
 fi
 
@@ -57,7 +57,7 @@ case "$L" in
     ;;
 esac
 
-echo "Removing the program, sign-ins and settings..."
+echo "Removing the program, sign-ins, and settings..."
 cd / && rm -rf "$D"
 rm -rf "$R/run/mpccloudsync"
 echo "MPC Cloud Sync is removed."

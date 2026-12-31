@@ -49,7 +49,7 @@ func (*updateScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapsho
 	case in != nil && in.State == "error":
 		head("Couldn't update")
 		para(in.Err, cBad)
-		para("Nothing was changed. You can also update by running the install command again. It's at mpccloudsync.com/setup.html.", cDim)
+		para("Nothing was changed. You can also update by entering the install command again. It's at mpccloudsync.com/setup.html.", cDim)
 		u.button(c, btn, "Try again", true, func() { u.Do(u.App.UpdateNow, "") })
 		u.button(c, btn2, "Close", false, func() { u.App.CancelUpdate(); u.Pop() })
 	case up.Newer == "":
@@ -57,7 +57,7 @@ func (*updateScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapsho
 		u.button(c, btn, "Close", false, func() { u.Pop() })
 	case !up.CanUpdate:
 		head("Cloud Sync " + up.Newer + " is available")
-		para("This version can't be installed from here. To install it, run the install command again. It's at mpccloudsync.com/setup.html.", cDim)
+		para("This version can't be installed from here. To install it, enter the install command again. It's at mpccloudsync.com/setup.html.", cDim)
 		u.button(c, btn, "Close", false, func() { u.Pop() })
 	default:
 		head("Cloud Sync " + up.Newer + " is available")
@@ -65,7 +65,7 @@ func (*updateScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Snapsho
 		if up.Message != "" {
 			para(up.Message, cText)
 		}
-		para("Update now downloads the update, checks it and installs it. Cloud Sync then restarts, and syncing continues.", cDim)
+		para("Update now downloads the update, checks it, and installs it. Cloud Sync then restarts, and syncing continues.", cDim)
 		u.button(c, btn, "Update now", true, func() { u.Do(u.App.UpdateNow, "") })
 		u.button(c, btn2, "Not now", false, func() { u.Pop() })
 	}

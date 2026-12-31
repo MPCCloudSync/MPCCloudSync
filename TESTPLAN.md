@@ -59,9 +59,9 @@ After each test in sections B and C, check these:
 
 | Test | Steps | Expected |
 | --- | --- | --- |
-| A1. Update with the draft | On an MPC that has the previous release, replace Cloud Sync's folder in `Launchers` with the draft's. Tap **Cloud Sync**. | Settings shows the new version. Accounts, folders and settings remain. Nothing uploads again. |
+| A1. Update with the draft | On an MPC that has the previous release, replace Cloud Sync's folder in `Launchers` with the draft's. Tap **Cloud Sync**. | Settings shows the new version. Accounts, folders, and settings remain. Nothing uploads again. |
 | A2. Ask before opening | With a project playing, tap **Cloud Sync**. Tap **Go back**. Open it again and wait 30 seconds. | Both times, the MPC carries on with the project open. |
-| A3. Open and return | Tap **Continue**. Look at each screen, and then tap the arrow at the top left of the home screen. | The MPC pauses. When you return, playback carries on where it was. Taps and notes you played while it was paused do nothing. |
+| A3. Open and return | Tap **Continue**. Look at each screen, and then tap the arrow in the upper-left corner of the home screen. | The MPC pauses. When you return, playback carries on where it was. Taps and notes you played while it was paused do nothing. |
 | A4. Restart | Turn the MPC off and on. Don't open Cloud Sync. Save a file in a synced folder. | The file uploads. Cloud Sync Folders show their files. |
 | A5. Processor use when closed | Run H1. Then send only a touch to the service's `input.sock`, wait 15 seconds, and run H1 again. | It passes both times. |
 
@@ -200,8 +200,8 @@ Afterward, install Cloud Sync again if the MPC is one you use.
 | --- | --- | --- |
 | G1. Public download | On mpccloudsync.com, go to **Install** and tap the download button. | The zip downloads right away, without a page on GitHub. Its checksum matches the draft you tested, and the one in `latest.json` on the website. |
 | G2. Website | Open mpccloudsync.com/i, /u and /latest.json. | They match the files in `docs/`, with the new version. |
-| G3. Update now | On an MPC with the previous release, go to **Settings** and tap **Check now**, and then **Update now**. | The new version installs. Accounts, folders and settings remain. |
-| G4. Install command | On the MPC, enter `wget -qO- mpccloudsync.com/i \| sh`. | It finishes without an error. Accounts, folders and settings remain. |
+| G3. Update now | On an MPC with the previous release, go to **Settings** and tap **Check now**, and then **Update now**. | The new version installs. Accounts, folders, and settings remain. |
+| G4. Install command | On the MPC, enter `wget -qO- mpccloudsync.com/i \| sh`. | It finishes without an error. Accounts, folders, and settings remain. |
 
 ## Clean up
 
@@ -213,6 +213,106 @@ Afterward, install Cloud Sync again if the MPC is one you use.
 
 Add a table for each release, newest first. For each test, enter **Passed**, **Failed** or **Not run**. If a test ran on an
 earlier draft, say so. Don't include addresses, account names, serial numbers or passwords.
+
+### 1.5.1, December 30, 2026
+
+First-generation MPC One, MPC 3.11.0. Everything here ran on the draft release. Only text changed since 1.5.0. All automated tests passed
+on GitHub, and 214 on the MPC. One of those, `TestRandomChanges`, failed once while it removed its own temporary folder,
+and passed 15 times after that.
+
+Sections A to D, H, and I ran in four test folders: a Cloud Sync Folder and a Backup Folder in each cloud. No file was
+lost, and there were no dropouts. Three things need work. They are also in 1.5.0, because the code for syncing is the
+same:
+
+- **A conflict with two identical versions.** After B11 on OneDrive, a file that was changed only on the MPC was listed as
+  a conflict. Both versions had the same checksum. When Cloud Sync's own upload comes back in the cloud's list of changes
+  before the upload is confirmed, the MPC's file isn't compared with it. That's how the code reads; no automated test
+  shows it yet. It happened once in four runs.
+- **The waits for the card in I4, I7, I8, and I9** were over the limit, as the last table shows.
+- **A leftover list.** After **Stop syncing** during the upload in H7, the folder's list of files remained in
+  `.mpccloudsync` on the card, 660 KB. It does nothing there. The cause isn't known yet. **Uninstall** doesn't remove such a list
+  either.
+
+There's also a small mistake in the text: for a single file, Problems says "to stop syncing them."
+
+| Test | OneDrive | Google Drive |
+| --- | --- | --- |
+| B1 to B4 | Passed | Passed |
+| B5. Conflict | Passed, with seven conflicts | Passed, with seven conflicts |
+| B6 and B7. Use the MPC's or the cloud's version | Passed | Passed |
+| B8. Resolve all | Passed, with 10 conflicts in both folders and the MPC's versions | The same |
+| B9 and B10 | Passed | Passed |
+| B11. Offline | Both changes uploaded and no file was missing, but there was one false conflict. It passed without internet. | Passed |
+| B12. Moved while offline | Passed | Passed |
+| B13 and B14 | Passed | Passed |
+| B15. Deleted while it uploads | Passed. It stopped after 8 seconds. | Passed, in the same way |
+| B16. Moved right after an upload | Passed, online and twice offline | Passed, in the same way |
+| B17. Offline while a large file uploads | Passed, for 5 minutes, and for 11 minutes with a restart of Cloud Sync 17 minutes into the upload | Passed, in the same way |
+| B18. Many changes at once | Passed, with 300 files | Passed, with 300 files |
+| B19 and B20 | Passed | Passed |
+| B21. Saved while a large file is on its way | Passed, during an upload and a download | Passed, in the same way |
+| B22. Deleted while it downloads | Passed. It stopped within 3 seconds. | Passed, in the same way |
+| B23. A project saved again | Passed, with a save in MPC and with a script that does what MPC does | Passed, with the script |
+| C1 to C5 | Passed | Passed |
+| C6. A file that's still being written | Passed, without recording in MPC | Passed, in the same way |
+| C7. Paused while writing | Passed, with a file from a script | Passed, in the same way |
+| C8. Deleted while it uploads | Passed, with the switch off and on. It stopped after 8 and 6 seconds. | Passed, in the same way |
+| C9. Offline while a large file uploads | Passed, for 5 minutes, and for 11 minutes with a restart of Cloud Sync 17 minutes into the upload | Passed, in the same way |
+| C10. Many changes at once | Passed, with 300 files | Passed, with 300 files |
+| C11 to C13 | Passed | Passed |
+| C14. Saved while a large file uploads | Passed, after 3 to 17 seconds | Passed, in the same way |
+| C15. A project saved again | Passed, with the script, and the switch off and on | Passed, in the same way, and with a save in MPC while the switch was off |
+
+B11, B12, and B16 ran with the network port off, and with the network on but no internet. In B12, one of the two files was
+only in the cloud.
+
+| Test | Result |
+| --- | --- |
+| A1. Update with the draft | Passed. Installed with the draft's `launch.sh` instead of a tap. Accounts, the folder, and settings remained. |
+| The new text on the MPC | Passed on every screen that the tests opened. The error texts were checked only in the pictures from GitHub. |
+| A2. Ask before opening | Passed, with a project playing and a script that does what the tile does, and once with the tile itself |
+| A3. Open and return | Passed, in the same way |
+| A4. Restart | Passed, with a restart instead of the power switch. Cloud Sync started by itself, all 18 files in a Cloud Sync Folder and a Backup Folder were the same, and a new file in each uploaded without opening it. |
+| A5. Processor use when closed | Passed, 0.3% and 0.2% |
+| D0. Only what works is offered | Passed, except for a drive where nothing syncs, because the MPC had only one drive |
+| D1. A folder in the cloud, OneDrive only | Passed, with four files and 9.7 MB. Every checksum matched. |
+| D2. A name OneDrive doesn't allow | Passed |
+| E1. Uninstall | Passed, in 5 seconds. Every file on the MPC was the same, no file was missing from either cloud, the six cloud-only files were listed in the folder, and the check-in with version 0 arrived and was counted. An old list from another folder remained in `.mpccloudsync`. |
+| E1b. Changes that haven't synced | Passed, with a new file and a deleted one. For the first seconds offline, the new file said "Uploading now." instead of why it's waiting. |
+| E2. Install on a clean MPC | Passed. The tile from the card installed Cloud Sync in 3 seconds, and it opened on **Choose a drive for cloud files**. Both accounts signed in, and **Add a folder** opened after each sign-in. For Google Drive, **Add a folder** offered only **A folder on the MPC**. The two test folders and a folder from OneDrive were added again, and nothing was uploaded again: files kept their IDs in OneDrive and their times in Google Drive, with no second copies. The files on the MPC kept their checksums. The 6 files only in the cloud were back in the folder, and one of them opened with the right checksum. |
+| E3. Restore command | Not run |
+| F and G | Not run |
+
+| 300 files, in both folders of each cloud at once | Upload | Move to another folder | Rename the folder | Delete |
+| --- | --- | --- | --- | --- |
+| OneDrive | 55 s | 34 s | 5 to 6 s | 15 to 17 s |
+| Google Drive | 78 to 80 s | 41 to 42 s | Not measured | 27 to 31 s |
+
+| Processor and memory use | Result |
+| --- | --- |
+| H1. Nothing to do | 0.3%, 47 MB |
+| H2. Screens open | 8.3%, 90 MB |
+| H3. Writing | 7.2%, 36 MB |
+| H4. Checksum | 15.1%, 28 MB |
+| H5. Uploading | 32.8% at 1.9 MB/s, 34 MB, with both clouds at once |
+| H6. Downloading | 73% at 4.1 MB/s, which is 18% for each MB/s, 46 MB, with both clouds at once |
+| H7. Adding a folder | 25.7%, 40 MB, with 3,000 files as a Backup Folder on OneDrive. About 1,100 of them were in the cloud after 90 seconds. |
+
+| While a project played in a loop | Dropouts | Waiting for the card, usually and in the slowest 1% | Loading a project | Result |
+| --- | --- | --- | --- | --- |
+| I1. Nothing to do | 0 | 6.2 and 7.6 ms | 18.2 s | |
+| I2. Checksum | 0 | 9.7 and 38 ms | 18.7 s | Passed |
+| I3. Uploading | 0 | 6.3 and 8.5 ms | 18.5 s | Passed |
+| I4. Downloading in the background, two runs | 0 | 19.9 and 76 ms, 18.8 and 73 ms | 21.8 and 21.4 s | **Over the limit** of about 11 ms for the usual wait |
+| I7. Many small files, two runs | 0 | 6.4 and 34 ms, 6.4 and 22 ms | 19.6 and 20.2 s | **Over the limit** of 25 ms once |
+| I8. Many deletes, two runs | 0 | 6.3 and 29 ms, 6.3 and 28 ms | 18.6 and 18.6 s | **Over the limit** of 25 ms |
+| I9. Many small downloads, OneDrive | 0 | 17 and 77 ms | 20.4 s | Passed |
+| I9. Many small downloads, Google Drive | 0 | 20 and 115 ms | 20.9 s | **Over the limit** of 100 ms |
+
+- I5 and I6 passed.
+- Part of these waits comes from the card. When another program wrote 3 MB/s and Cloud Sync had nothing to do, the slowest
+  1% took 58 and 60 ms. The usual wait was only 6.6 ms, so the card alone doesn't explain I4.
+- On 1.5.0, I4 had 9.8 and 44 ms with the same code for syncing. Why it's longer now isn't known.
 
 ### 1.5.0, December 29, 2026
 

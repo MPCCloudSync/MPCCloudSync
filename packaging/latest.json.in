@@ -1,6 +1,6 @@
 {
   "version": "@VERSION@",
-  "message": "Uploads and other background work now give way when you play or load a project.",
+  "message": "Clearer messages and help. Syncing works as before.",
   "notices": [],
   "downloads": {
     "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v@VERSION@/MPCCloudSync-@VERSION@.zip", "sha256": "@SHA@"},

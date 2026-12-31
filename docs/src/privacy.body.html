@@ -3,12 +3,12 @@ description: What MPC Cloud Sync does with your data: it remains between your MP
 ---
 <h1>Privacy policy</h1>
 <p><i>Effective December 24, 2026. This version adds the check-in when you uninstall, and corrects how often check-ins are sent.</i></p>
-<p>MPC Cloud Sync is a free, open-source app for Akai MPC hardware. This policy covers the MPC Cloud Sync software, including its Cloud Sync screen on the MPC, and this website.</p>
+<p>MPC Cloud Sync is a free, open-source app for Akai MPC hardware. This policy covers the MPC Cloud Sync software, including its Cloud Sync screens on the MPC, and this website.</p>
 
 <h2>Summary</h2>
 <ul>
   <li>MPC Cloud Sync runs entirely on your MPC. There is no MPC Cloud Sync server or account.</li>
-  <li>After it starts, and then once a day, it checks this website for a newer version and sends an anonymous check-in, so this project can count how many MPCs use it. It also sends one when you uninstall it. Nothing about you or your files is sent, and you can turn all of it off.</li>
+  <li>After it starts, and then once a day, it checks this website for a newer version. It also sends an anonymous check-in, so this project can count how many MPCs use it. It sends one more when you uninstall it. Nothing about you or your files is sent, and you can turn all of it off.</li>
   <li>Your files go directly between your MPC and Microsoft OneDrive or Google Drive. This project never receives them.</li>
   <li>Nothing is sold or shared, and nothing is used for advertising.</li>
 </ul>
@@ -17,7 +17,7 @@ description: What MPC Cloud Sync does with your data: it remains between your MP
 <h3>Microsoft OneDrive</h3>
 <p>When you add a Microsoft account, you approve these permissions on the Microsoft page where you sign in:</p>
 <ul>
-  <li><b>Files.ReadWrite</b> To list, download and upload files in the OneDrive folders you choose to sync.</li>
+  <li><b>Files.ReadWrite</b> To list, download, and upload files in the OneDrive folders you choose to sync.</li>
   <li><b>User.Read</b> To show your account's name and email address on the MPC, so you can tell accounts apart.</li>
   <li><b>offline_access</b> To keep the MPC signed in without asking you again.</li>
   <li><b>openid</b> and <b>profile</b> The standard sign-in permissions, used to tell your accounts apart.</li>
@@ -25,7 +25,7 @@ description: What MPC Cloud Sync does with your data: it remains between your MP
 <h3>Google Drive</h3>
 <p>When you add a Google account, you approve this permission on the Google page where you sign in:</p>
 <ul>
-  <li><b>drive.file</b> Access only to the Google Drive files that MPC Cloud Sync creates, to upload, download and update the copies of the MPC folders you choose to sync. MPC Cloud Sync can't see any other file in your Google Drive.</li>
+  <li><b>drive.file</b> Access only to the Google Drive files that MPC Cloud Sync creates, to upload, download, and update the copies of the MPC folders you choose to sync. MPC Cloud Sync can't see any other file in your Google Drive.</li>
 </ul>
 <p>That's the only permission MPC Cloud Sync asks Google for. The account name and email address shown on the MPC come from Google Drive, through the same permission.</p>
 <p>MPC Cloud Sync uses this access only to provide the syncing you set up on the MPC. It doesn't read your files' contents for any other purpose.</p>
@@ -43,9 +43,9 @@ description: What MPC Cloud Sync does with your data: it remains between your MP
 <p>About 20 seconds after it starts, for example when you turn on the MPC, and then once a day while the MPC is on, MPC Cloud Sync does two things:</p>
 <ul>
   <li><b>Update check</b> It downloads a small file from this website, <code>mpccloudsync.com/latest.json</code>, to see whether a newer version is available, and shows a message on the MPC if one is. The request includes the version that's asking. If you tap <b>Update now</b>, the new version is downloaded from GitHub, where the releases are published. Nothing else is sent. Like any web request, the check shows your IP address to GitHub, which hosts this website. GitHub Pages doesn't share its logs with this project.</li>
-  <li><b>Check-in</b> It sends three things to a Google Form: a random install number created on your MPC the first time, the MPC Cloud Sync version and the chip type, which is 32-bit or 64-bit ARM. The install number isn't linked to you, your accounts, your MPC's serial number or anything else. Google records the time each check-in arrives and adds a row to a private Google Sheet. It's used only to count how many MPCs run MPC Cloud Sync and which versions, for example to see how many have installed an update. Google also sees the request's IP address, as described in <a href="https://policies.google.com/privacy">Google's privacy policy</a>. The IP address isn't stored in the sheet.</li>
+  <li><b>Check-in</b> It sends three things to a Google Form: a random install number created on your MPC the first time, the MPC Cloud Sync version, and the chip type. The chip type is 32-bit or 64-bit ARM. The install number isn't linked to you, your accounts, your MPC's serial number, or anything else. Google records the time each check-in arrives and adds a row to a private Google Sheet. It's used only to count how many MPCs run MPC Cloud Sync and which versions, for example to see how many have installed an update. Google also sees the request's IP address, as described in <a href="https://policies.google.com/privacy">Google's privacy policy</a>. The IP address isn't stored in the sheet.</li>
 </ul>
-<p>When you uninstall MPC Cloud Sync, it sends one last check-in: the same random install number, <b>0</b> as the version and the chip type. It shows only that this installation is gone. MPC Cloud Sync tries once, for a few seconds, and the uninstall continues whether or not the check-in arrives.</p>
+<p>When you uninstall MPC Cloud Sync, it sends one last check-in: the same random install number, <b>0</b> as the version, and the chip type. It shows only that this installation is gone. MPC Cloud Sync tries once, for a few seconds, and the uninstall continues whether or not the check-in arrives.</p>
 <p>To turn all of this off, on the MPC, go to <b>Settings</b> and turn off <b>Check for updates</b>. Then nothing is sent when you uninstall, either. Removing MPC Cloud Sync deletes the install number, and a new installation gets a new one.</p>
 
 <h2>Google API Services User Data Policy</h2>

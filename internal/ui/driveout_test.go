@@ -26,7 +26,7 @@ func TestDriveOut(t *testing.T) {
 			Accounts: []app.AccountView{{ID: "od-1", Label: "OneDrive - Studio", Email: "someone@studio.example", Provider: "onedrive", State: "nodrive", Used: used, Total: total}},
 			Roots: []app.RootView{{ID: "r1", Kind: string(vault.KindCloudBacked), Label: "Projects", Account: "od-1", AccountLabel: "OneDrive - Studio",
 				RemotePath: "/Documents/MPCCloudSync/MPC One/Projects", Where: "MPC ONE SD › Projects", FreeUpDays: -1,
-				Problem: "Its drive (MPC ONE SD) isn't connected", Status: vault.Status{State: "waiting", Files: files, LocalFiles: files}}}}
+				Problem: "The drive MPC ONE SD isn't connected.", Status: vault.Status{State: "waiting", Files: files, LocalFiles: files}}}}
 	}
 	draw := func(s *app.Snapshot, sc Screen) []byte {
 		u.mu.Lock()

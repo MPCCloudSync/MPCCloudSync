@@ -65,7 +65,7 @@ func (a *App) prepareUpdate(ready func()) error {
 	d, ok := l.Downloads[a.arch()]
 	if !ok || d.URL == "" || len(d.SHA256) != 64 {
 		a.mu.Unlock()
-		return errors.New("Version " + l.Version + " has no download for this MPC. Run the install command instead.")
+		return errors.New("Version " + l.Version + " has no download for this MPC. Enter the install command instead.")
 	}
 	a.dropUpdateLocked()
 	a.inst = &InstallView{State: "downloading", Version: l.Version}
@@ -249,7 +249,7 @@ func (a *App) ApplyUpdate() error {
 	if err := run(sp); err != nil {
 		a.mu.Lock()
 		a.instDir = dir
-		a.inst.State, a.inst.Err = "error", "couldn't start the installer: "+err.Error()
+		a.inst.State, a.inst.Err = "error", "Couldn't start the installer. Nothing was changed. Details: "+err.Error()
 		a.mu.Unlock()
 		a.notify()
 		return err

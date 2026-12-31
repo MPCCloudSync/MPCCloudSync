@@ -102,7 +102,7 @@ check "/ not touched" notcalled "mount"
 check "no reload" notcalled "systemctl daemon-reload"
 check "start, not restart" sh -c 'grep -q "^systemctl start mpccloudsync.service$" "$STATE/calls" && ! grep -q restart "$STATE/calls"'
 
-echo "== after a firmware update (the unit is gone): one tap puts it back"
+echo "== after an MPC update (the unit is gone): one tap puts it back"
 rm -rf "$U/mpccloudsync.service" "$U/multi-user.target.wants"
 rm -f "$STATE/active.mpccloudsync.service"
 check "exits 0" tap
@@ -171,7 +171,7 @@ touch "$STATE/mount-fails"
 fails "exits 1" tap
 check "no unit" test ! -f "$U/mpccloudsync.service"
 check "started with systemd-run" grep -q "^systemd-run --unit=mpccloudsync" "$STATE/calls"
-check "says so" grep -q "not at power-on" "$D/launcher.log"
+check "says so" grep -q "not when you turn on the MPC" "$D/launcher.log"
 rm -f "$STATE/mount-fails"
 echo "/run/systemd/transient/mpccloudsync.service" > "$STATE/fragment"
 check "the next tap installs the unit" tap

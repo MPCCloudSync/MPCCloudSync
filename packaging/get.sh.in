@@ -18,7 +18,7 @@ die() { echo "$*" >&2; exit 1; }
 case "$(uname -m)" in
     armv7* | armv8l) A=armv7 ;;
     aarch64) A=aarch64 ;;
-    *) die "This command is for an MPC (armv7l or aarch64). This machine is $(uname -m)." ;;
+    *) die "This command is for an MPC with an armv7l or aarch64 chip. This machine has $(uname -m)." ;;
 esac
 fetch() {
     if command -v wget >/dev/null 2>&1; then wget -q -O "$2" "$1"
@@ -46,7 +46,7 @@ for d in /media/acvs-content /media/az01-internal /data; do
         if [ -d "$d/$n" ]; then DOCS="$d/$n"; break 2; fi
     done
 done
-[ -n "$DOCS" ] || die "Couldn't find MPC Documents on the internal drive. Nothing was installed. To install by hand, see the setup guide at https://mpccloudsync.com/setup.html."
+[ -n "$DOCS" ] || die "Couldn't find MPC Documents on the internal drive. Nothing was installed. To install from an SD card, see the install steps at https://mpccloudsync.com/setup.html."
 L="$DOCS/Launchers/Cloud Sync"
 mkdir -p "$DOCS/Launchers"
 # copied next to Launchers first, then moved into place in one step, so MPC never lists a half-copied tile
@@ -58,13 +58,13 @@ echo "The Cloud Sync app is in $L."
 
 echo "Installing the sync service..."
 if MPCCLOUDSYNC_NO_SCREEN=1 sh "$L/launch.sh" "$A"; then
-    echo "MPC Cloud Sync is installed, and syncing runs. It starts by itself at power-on."
+    echo "MPC Cloud Sync is installed, and syncing runs. It starts by itself when you turn on the MPC."
 else
     echo "Something didn't work. What happened is in /data/mpc-addins/mpccloudsync/launcher.log." >&2
 fi
-echo "To sign in and add folders, press Menu and tap Cloud Sync. MPC pauses while Cloud Sync is open,"
-echo "and carries on when you tap the arrow at the top left. Save your project first, to be safe. Syncing carries on either way."
-echo "It's in the menu while Preferences > Enhancements > Enable Enhancements is on. After a firmware update, tap it once"
+echo "To sign in and add folders, press Menu and tap Cloud Sync. The MPC pauses while Cloud Sync is open,"
+echo "and carries on when you tap the arrow in the upper left. Save your project first, to be safe. Syncing carries on either way."
+echo "It's in the menu while Preferences > Enhancements > Enable Enhancements is on. After an MPC update, tap it once"
 echo "to bring syncing back."
 }
 main "$@"; exit

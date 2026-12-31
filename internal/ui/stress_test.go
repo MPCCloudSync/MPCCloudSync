@@ -33,7 +33,7 @@ func TestStress(t *testing.T) {
 		{ID: "gd-1", Label: "Google Drive", Email: "a.very.long.google.address.for.testing@gmail.com", Provider: "gdrive", State: "ok", Used: 14e9, Total: 15e9, Folders: 2},
 		{ID: "od-2", Label: "OneDrive", Email: "someone@outlook.com", Provider: "onedrive", State: "offline", Used: 1, Total: 5e9},
 		{ID: "od-3", Label: "OneDrive - school.edu", Email: "student@school.edu", Provider: "onedrive", State: "ok", Used: 1, Total: 5e9},
-		{ID: "od-4", Label: "OneDrive - Studio", Email: "someone@studio.example", Provider: "onedrive", State: "ok", Used: 1, Total: 5e9},
+		{ID: "od-4", Label: "OneDrive - Studio", Email: "someone@studio.example", Provider: "onedrive", State: "error", Detail: strings.Repeat("HTTP 403 accessDenied: Access denied ", 6), Used: 1, Total: 5e9},
 		{ID: "gd-2", Label: "Google Drive", Email: "band.account.with.a.long.name@gmail.com", Provider: "gdrive", State: "ok", Used: 1, Total: 15e9},
 		{ID: "od-5", Label: "OneDrive - Label", Email: "someone@label.example", Provider: "onedrive", State: "ok", Used: 1, Total: 5e9},
 	}
@@ -82,6 +82,7 @@ func TestStress(t *testing.T) {
 		}
 	}
 	roots = append(roots, r8)
+	roots[2].Problem, roots[2].ProblemTech = "The MPC can't show this folder. Your files aren't lost. To try again, restart the MPC.", "mount: "+strings.Repeat("transport endpoint is not connected ", 6)
 	roots[1].Problem = "Folders on the MPC's internal drive aren't supported."
 	var plan []app.UninstallFolder
 	for _, r := range roots {
@@ -98,7 +99,7 @@ func TestStress(t *testing.T) {
 	}
 	s := app.Snapshot{Accounts: accts, Roots: roots, Activity: acts, DeviceName: "MPC Live III Studio B Main Unit", FreeUpDays: 3650, ClientIDSet: true,
 		Update: &app.UpdateView{On: true, Current: "1.2.18", Newer: "1.10.100", CanUpdate: true, Message: strings.Repeat("A long message about what's new. ", 6), CheckErr: "Couldn't reach mpccloudsync.com. Check that the MPC is connected to the internet."},
-		SignIn: &app.SignInView{Code: "ABCD-EFGH-IJKL", URL: "https://www.microsoft.com/link/devicelogin", Provider: "onedrive", State: "error", Err: "Microsoft didn't allow the sign in. Details: " + strings.Repeat("AADSTS50020 ", 12), ExpiresIn: 14 * time.Minute}}
+		SignIn: &app.SignInView{Code: "ABCD-EFGH-IJKL", URL: "https://www.microsoft.com/link/devicelogin", Provider: "onedrive", State: "error", Err: "Microsoft didn't let Cloud Sync sign in. Details: " + strings.Repeat("AADSTS50020 ", 12), ExpiresIn: 14 * time.Minute}}
 	var onMPC []app.LocalFolder
 	var inCloud []app.RemoteFolder
 	for i := 0; i < 60; i++ {
@@ -110,7 +111,7 @@ func TestStress(t *testing.T) {
 		name string
 		sc   Screen
 	}{
-		{"home", nil}, {"account", &accountScreen{id: "od-1"}}, {"folder-error", &folderScreen{id: "r1"}}, {"folder-backup", &folderScreen{id: "r2"}},
+		{"home", nil}, {"account", &accountScreen{id: "od-1"}}, {"account-error", &accountScreen{id: "od-4"}}, {"folder-error", &folderScreen{id: "r1"}}, {"folder-backup", &folderScreen{id: "r2"}},
 		{"folder-cloud", &folderScreen{id: "r3"}}, {"folder-signin", &folderScreen{id: "r4"}}, {"problems", &problemsScreen{id: "r1"}}, {"problems-tech", &problemsScreen{id: "r7"}},
 		{"history", &activityScreen{root: "r1", label: long}}, {"event", &eventScreen{e: vault.Event{Time: time.Now().Add(-90 * time.Second), Root: "r1", Kind: "error",
 			Path: "Projects/" + long + "_[ProjectData]/" + long + " Final Mix Version 12 (copy).WAV",
