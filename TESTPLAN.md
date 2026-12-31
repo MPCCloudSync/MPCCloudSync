@@ -216,7 +216,7 @@ earlier draft, say so. Don't include addresses, account names, serial numbers or
 
 ### 1.5.1, December 30, 2026
 
-First-generation MPC One, MPC 3.11.0, with the draft release. Only text changed since 1.5.0. All automated tests passed
+First-generation MPC One, MPC 3.11.0. Everything here ran on the draft release. Only text changed since 1.5.0. All automated tests passed
 on GitHub, and 214 on the MPC. One of those, `TestRandomChanges`, failed once while it removed its own temporary folder,
 and passed 15 times after that.
 
