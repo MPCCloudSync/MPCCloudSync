@@ -718,7 +718,7 @@ func (a *App) RemoveRoot(id string, force bool) error {
 			os.Remove(s.MountPath) // empty once unmounted
 			os.Remove(filepath.Dir(s.MountPath))
 		}
-		os.RemoveAll(s.StoreDir)
+		dropStore(rt)
 	}
 	a.mu.Lock()
 	delete(a.roots, id)

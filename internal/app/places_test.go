@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"mpccloudsync.com/cloudsync/internal/testdir"
 	"mpccloudsync.com/cloudsync/internal/vault"
@@ -103,5 +104,46 @@ func TestUninstallPutsBackAFolderThatCantStart(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(filepath.Join(card, "Projects", "Song.xpj")); string(b) != "song" {
 		t.Fatalf("Song.xpj: %q", b)
+	}
+}
+
+// After an uninstall, no list remains on the card: not the folder's own, even if a transfer ends later, and none of a folder
+// that stopped before. Whatever isn't only a list stays, and so do all the lists if another MPC uses the card.
+func TestUninstallLeavesNoLists(t *testing.T) {
+	for _, shared := range []bool{false, true} {
+		a, card, s := placesApp(t, true, "")
+		roots := filepath.Join(card, ".mpccloudsync", "roots")
+		put := func(p ...string) {
+			t.Helper()
+			f := filepath.Join(append([]string{roots}, p...)...)
+			os.MkdirAll(filepath.Dir(f), 0o755)
+			if err := os.WriteFile(f, []byte("x"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		put("b-old", "index.json")
+		put("b-old", "index.json.bak")
+		put("b-old", "partial", "123")
+		put("w-files", "index.json")
+		put("w-files", "files", "Take.wav")
+		put("w-other", "something")
+		if shared {
+			os.MkdirAll(filepath.Join(card, ".mpccloudsync", "mpc-0123456789ab"), 0o755)
+		}
+		a.mu.Lock()
+		rt := a.roots[s.ID]
+		a.mu.Unlock()
+		if _, err := a.ReleaseAll(); err != nil {
+			t.Fatal(err)
+		}
+		rt.r.ApplyChanges(nil, time.Now()) // as when something ends late
+		if err := rt.r.Save(); err != nil {
+			t.Error(err)
+		}
+		for p, want := range map[string]bool{s.ID: false, "b-old": shared, "w-files/files/Take.wav": true, "w-other/something": true} {
+			if _, err := os.Stat(filepath.Join(roots, p)); (err == nil) != want {
+				t.Errorf("shared %v: %s is there: %v, want %v", shared, p, err == nil, want)
+			}
+		}
 	}
 }

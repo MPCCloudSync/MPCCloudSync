@@ -40,6 +40,10 @@ func (r *Root) fetch(ctx context.Context, p string, hurry bool) error {
 		r.mu.Unlock()
 		return nil
 	}
+	if r.closed {
+		r.mu.Unlock()
+		return errClosed
+	}
 	if r.env.Connected != nil && !r.env.Connected() {
 		r.mu.Unlock()
 		return fmt.Errorf("%w: the MPC isn't on a network", cloud.ErrOffline)
@@ -118,7 +122,8 @@ func (r *Root) download(ctx context.Context, p string, e *Entry, rid string, siz
 	}
 	ctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
-	pw := &progressWriter{w: &gentleFile{f: f, hurry: cloud.HurryOf(ctx), from: off, to: off}, n: off, report: func(n int64) {
+	gentle := &gentleFile{f: f, hurry: cloud.HurryOf(ctx).C(), off: off}
+	pw := &progressWriter{w: gentle, n: off, report: func(n int64) {
 		r.setTransfer(p, n, size, false)
 		if n < size && !same() {
 			stop(errChanged)
@@ -127,7 +132,7 @@ func (r *Root) download(ctx context.Context, p string, e *Entry, rid string, siz
 	for attempt := 0; ; attempt++ {
 		before := pw.n
 		err = prov.Download(ctx, rid, pw.n, pw)
-		if err == nil || ctx.Err() != nil || attempt >= 3 || !cloud.Temporary(err) {
+		if err == nil || gentle.err != nil || ctx.Err() != nil || attempt >= 3 || !cloud.Temporary(err) {
 			break
 		}
 		if cloud.HurryOf(ctx).Is() && pw.n == before || r.env.Connected != nil && !r.env.Connected() {
@@ -139,7 +144,9 @@ func (r *Root) download(ctx context.Context, p string, e *Entry, rid string, siz
 		}
 	}
 	if err == nil {
-		err = lowio.Sync(f, cloud.HurryOf(ctx).C()) // on the drive, not only in memory: the MPC can be turned off at any time
+		err = gentle.finish() // on the drive, not only in memory: the MPC can be turned off at any time
+	} else {
+		gentle.keep()
 	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
@@ -248,30 +255,49 @@ func safeName(s string) string {
 	return string(b)
 }
 
-// gentleFile writes a background download to the drive in small pieces at low priority, so MPC doesn't have to wait for it.
-// The pieces end at multiples of their size. Otherwise, the card gets a part of a page twice, which SD cards are slow at.
-// If MPC opens the file (hurry), it only writes, and Linux does the rest in its own time.
+// gentleFile writes a background download to the drive in small pieces at low priority, so MPC doesn't have to wait for it
+// (lowio). The pieces end at multiples of their size. Otherwise, the card gets a part of a page twice, which SD cards are
+// slow at.
 type gentleFile struct {
-	f        *os.File
-	hurry    *cloud.Hurry
-	from, to int64 // written, but not on the drive yet
+	f     *os.File
+	hurry <-chan struct{} // closed once MPC waits for the file
+	off   int64           // how much is in f
+	piece []byte          // what comes after it
+	err   error           // f may lack a part, so nothing more goes in
 }
 
-var flush = lowio.Flush // for the tests
+var putPiece = lowio.Write // for the tests
 
-func (g *gentleFile) Write(b []byte) (int, error) {
-	n, err := g.f.Write(b)
-	g.to += int64(n)
-	if g.hurry.Is() {
-		g.from = g.to
+func (g *gentleFile) Write(b []byte) (n int, err error) {
+	for len(b) > 0 && g.err == nil {
+		if g.piece == nil {
+			g.piece = make([]byte, 0, lowio.WritePiece)
+		}
+		room := lowio.WritePiece - int(g.off%lowio.WritePiece) - len(g.piece)
+		k := min(room, len(b))
+		g.piece = append(g.piece, b[:k]...)
+		if k == room {
+			g.err = putPiece(g.f, g.piece, g.off, g.hurry)
+			g.off += int64(len(g.piece))
+			g.piece = g.piece[:0]
+		}
+		b, n = b[k:], n+k
 	}
-	whole := g.to / lowio.WritePiece * lowio.WritePiece
-	if err != nil || whole <= g.from {
-		return n, err
+	return n, g.err
+}
+
+// keep puts what's in memory in the file when the download stops, so that the next one carries on after it.
+func (g *gentleFile) keep() {
+	if g.err == nil && len(g.piece) > 0 {
+		putPiece(g.f, g.piece, g.off, g.hurry)
 	}
-	err = flush(g.f, g.from, whole-g.from)
-	g.from = whole
-	return n, err // Sync wouldn't report it again
+}
+
+func (g *gentleFile) finish() error {
+	if g.err != nil {
+		return g.err
+	}
+	return lowio.Finish(g.f, g.piece, g.hurry)
 }
 
 type progressWriter struct {

@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"syscall"
@@ -50,7 +51,7 @@ func (a *App) ReleaseAll() ([]string, error) {
 			line, err = a.releaseCloudBacked(rt)
 		default:
 			a.stopRoot(rt)
-			os.RemoveAll(s.StoreDir)
+			dropStore(rt)
 			line = s.Label + ": no longer syncing. The folder is unchanged."
 		}
 		if err != nil {
@@ -88,13 +89,62 @@ func (a *App) ReleaseAll() ([]string, error) {
 			drives[s.Drive] = true
 		}
 	}
+	a.mu.Lock()
+	if d := a.cfg.StorageDrive; d != "" {
+		drives[d] = true
+	}
+	a.mu.Unlock()
 	for d := range drives { // the add-in's own folders, once empty
 		a.notePlaces(d)
+		a.dropOldLists(d)
 		os.Remove(filepath.Join(d, ".mpccloudsync", "roots"))
 		os.Remove(filepath.Join(d, ".mpccloudsync"))
 	}
 	a.Stop()
 	return lines, nil
+}
+
+// dropStore deletes what Cloud Sync has on the drive for a folder that stopped (stopRoot).
+func dropStore(rt *rootRT) {
+	rt.r.Close()
+	os.RemoveAll(rt.r.Spec.StoreDir)
+}
+
+// dropOldLists deletes the lists of folders that stopped syncing before. Up to 1.5.1, one could remain if the folder stopped
+// during a transfer. It only takes those that have nothing but a list and unfinished downloads. If another MPC keeps its
+// sign-ins on this drive, a list can be from one of its folders, so all of them stay.
+func (a *App) dropOldLists(drive string) {
+	base := filepath.Join(drive, ".mpccloudsync")
+	marks, _ := filepath.Glob(filepath.Join(base, "mpc-*"))
+	if len(marks) > 0 {
+		b, err := a.sealBox(false)
+		if err != nil {
+			return
+		}
+		for _, m := range marks {
+			if filepath.Base(m) != "mpc-"+b.ID() {
+				return
+			}
+		}
+	}
+	a.mu.Lock()
+	syncs := map[string]bool{}
+	for _, s := range a.cfg.Roots {
+		syncs[s.ID] = true
+	}
+	a.mu.Unlock()
+	stores, _ := os.ReadDir(filepath.Join(base, "roots"))
+	for _, st := range stores {
+		dir := filepath.Join(base, "roots", st.Name())
+		if in, err := os.ReadDir(dir); err != nil || syncs[st.Name()] || slices.ContainsFunc(in, func(f os.DirEntry) bool {
+			n := f.Name()
+			return n != "partial" && n != placeFile && n != "index.json" && !strings.HasPrefix(n, "index.json.")
+		}) {
+			continue
+		}
+		a.logf("deleting the list of a folder that stopped syncing: %s", dir)
+		os.RemoveAll(dir)
+	}
 }
 
 // browserPath is where a Cloud Sync Folder is in the Browser, and where it remains as a plain folder: the MPC folder
@@ -115,7 +165,7 @@ func (a *App) releaseCloudBacked(rt *rootRT) (string, error) {
 	dest := browserPath(s)
 	a.stopRoot(rt)
 	if dest == "" { // nowhere in the Browser: nothing on the MPC to keep
-		os.RemoveAll(s.StoreDir)
+		dropStore(rt)
 		return s.Label + ": no longer syncing.", nil
 	}
 	if s.MountPath != "" {
@@ -129,6 +179,7 @@ func (a *App) releaseCloudBacked(rt *rootRT) (string, error) {
 		}
 	}
 	os.MkdirAll(filepath.Dir(dest), 0o755)
+	rt.r.Close() // before its files leave, so that a download that ends now doesn't make their folder again
 	if err := os.Rename(rt.r.FilesDir(), dest); err != nil {
 		return "", fmt.Errorf("Couldn't restore the folder. Its files are in %s. Details: %w", rt.r.FilesDir(), err)
 	}
@@ -139,7 +190,7 @@ func (a *App) releaseCloudBacked(rt *rootRT) (string, error) {
 		}
 		line += fmt.Sprintf(" %s remain in %s only and are listed in \"%s\".", plural(len(cloud), "file", "files"), where, NoteName)
 	}
-	os.RemoveAll(s.StoreDir)
+	dropStore(rt)
 	return line, nil
 }
 

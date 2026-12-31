@@ -1,6 +1,6 @@
 {
   "version": "@VERSION@",
-  "message": "Clearer messages and help. Syncing works as before.",
+  "message": "Fixes conflicts that weren't real, and the MPC waits less for the SD card.",
   "notices": [],
   "downloads": {
     "armv7": {"url": "https://github.com/MPCCloudSync/MPCCloudSync/releases/download/v@VERSION@/MPCCloudSync-@VERSION@.zip", "sha256": "@SHA@"},

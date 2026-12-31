@@ -70,3 +70,11 @@ func TestStopText(t *testing.T) {
 		}
 	}
 }
+
+func TestCantSyncHint(t *testing.T) {
+	for n, want := range map[int]string{1: "stop syncing it or", 2: "stop syncing them or"} {
+		if s := cantSyncHint(n); !strings.Contains(s, want) {
+			t.Errorf("%d: %q", n, s)
+		}
+	}
+}
