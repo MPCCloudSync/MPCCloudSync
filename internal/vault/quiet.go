@@ -90,7 +90,7 @@ func (r *Root) sameLookLocked(e *Entry, fi os.FileInfo) bool {
 
 // uploadedLocked: the cloud has the file at p as it is on the MPC.
 func (r *Root) uploadedLocked(p string, e *Entry) {
-	e.Dirty = false
+	e.Dirty, e.Sent = false, nil
 	delete(r.looks, e)
 	delete(r.check, p)
 	delete(r.fails, e)

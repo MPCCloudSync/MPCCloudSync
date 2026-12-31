@@ -75,3 +75,28 @@ func TestOfflineShowsSoon(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 }
+
+// An upload that had begun doesn't say that it's uploading while nothing gets through.
+func TestUploadsWaitForTheNetwork(t *testing.T) {
+	for _, c := range []struct {
+		name            string
+		account, folder bool
+		want            [3]bool // which ones upload now
+	}{
+		{"online", false, false, [3]bool{true, true, false}},
+		{"no network", true, true, [3]bool{}},
+		{"trying again", false, true, [3]bool{true, false, false}},
+	} {
+		ws := []vault.WaitingChange{{Now: true, Done: 5, Why: "Uploading now."}, {Now: true, Why: "Uploading now."}, {Why: "Waiting to upload."}}
+		waitForNetwork(ws, c.account, c.folder)
+		for i, w := range ws {
+			why := map[bool]string{true: "Uploading now.", false: "Waiting for the network."}[c.want[i]]
+			if i == 2 {
+				why = "Waiting to upload."
+			}
+			if w.Now != c.want[i] || w.Why != why {
+				t.Errorf("%s, file %d: %v, %q", c.name, i, w.Now, w.Why)
+			}
+		}
+	}
+}

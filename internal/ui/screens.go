@@ -1222,7 +1222,7 @@ func (a *activityScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sna
 				t = pr.Label + ": " + t
 			}
 			c.TextIn(image.Rect(b.Min.X+92, b.Min.Y+8, b.Max.X-60, b.Min.Y+44), t, 22, true, cText)
-			c.TextIn(image.Rect(b.Min.X+92, b.Min.Y+42, b.Max.X-60, b.Max.Y-8), "Tap to see why, and to stop syncing them or try again.", 18, false, cDim)
+			c.TextIn(image.Rect(b.Min.X+92, b.Min.Y+42, b.Max.X-60, b.Max.Y-8), cantSyncHint(pr.Status.Problems), 18, false, cDim)
 			c.iconChevron(b.Max.X-28, b.Min.Y+40, 22, false, cDim)
 			id := pr.ID
 			u.onTap(b, func() { u.Push(&problemsScreen{id: id}) })

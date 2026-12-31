@@ -101,11 +101,10 @@ func TestHurryStartsHalfway(t *testing.T) {
 	}
 }
 
-// A background download goes to the drive piece by piece. Once MPC waits for it, it doesn't wait for the drive anymore, and
-// what the drive reports isn't lost.
+// A background download goes to the drive piece by piece, and until a piece is whole, it isn't in the file.
 func TestGentleFile(t *testing.T) {
-	was := flush
-	defer func() { flush = was }()
+	was := putPiece
+	defer func() { putPiece = was }()
 	f, err := os.Create(filepath.Join(t.TempDir(), "file"))
 	if err != nil {
 		t.Fatal(err)
@@ -113,40 +112,56 @@ func TestGentleFile(t *testing.T) {
 	defer f.Close()
 	next, calls := int64(0), 0
 	var fail error
-	flush = func(g *os.File, off, n int64) error {
-		if g != f || off != next || n <= 0 || (off+n)%lowio.WritePiece != 0 {
-			t.Errorf("flush %d bytes from %d; want whole pieces from %d", n, off, next)
+	putPiece = func(g *os.File, b []byte, off int64, hurry <-chan struct{}) error {
+		if n := int64(len(b)); g != f || off != next || n == 0 || n > lowio.WritePiece || (off+n)%lowio.WritePiece != 0 {
+			t.Errorf("%d bytes at %d; want whole pieces from %d", n, off, next)
+		}
+		if fi, _ := g.Stat(); fi.Size() != off {
+			t.Errorf("%d bytes are in the file before the piece at %d", fi.Size(), off)
 		}
 		calls++
-		next = off + n
-		if fail == nil {
-			return was(g, off, n)
+		if fail != nil {
+			return fail
 		}
-		return fail
+		next = off + int64(len(b))
+		return was(g, b, off, hurry)
 	}
-	h := cloud.NewHurry(false)
-	g := &gentleFile{f: f, hurry: h}
-	b := make([]byte, 24<<10)
-	for range 12 { // 288 KB: 64 KB four times, and 32 KB that wait
+	content := make([]byte, 300<<10)
+	for i := range content {
+		content[i] = byte(i >> 8 * 7)
+	}
+	// it carries on from the 10,000 bytes that were there
+	f.Write(content[:10000])
+	next = 10000
+	g := &gentleFile{f: f, off: next}
+	for at := 10000; at < len(content); at += 24 << 10 {
+		b := content[at:min(at+24<<10, len(content))]
 		if n, err := g.Write(b); n != len(b) || err != nil {
 			t.Fatal(n, err)
 		}
 	}
 	if calls != 4 || next != 256<<10 {
-		t.Fatalf("%d flushes, up to %d", calls, next)
+		t.Fatalf("%d pieces, up to %d", calls, next)
 	}
+	if err := g.finish(); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(f.Name()); err != nil || !bytes.Equal(b, content) {
+		t.Fatalf("the file has %d bytes (%v), and isn't what was written", len(b), err)
+	}
+
+	// what the drive reports isn't lost, and nothing goes in after it
 	fail = io.ErrShortWrite
-	g.Write(b)
-	if _, err := g.Write(b); err != fail {
+	next = int64(len(content))
+	g = &gentleFile{f: f, off: next}
+	if _, err := g.Write(content); err != fail {
 		t.Fatalf("the drive's error is lost: %v", err)
 	}
-	h.Start()
-	for range 12 {
-		if _, err := g.Write(b); err != nil {
-			t.Fatal(err)
-		}
+	calls = 0
+	if _, err := g.Write(content); err != fail || calls != 0 {
+		t.Fatalf("%d more pieces, %v", calls, err)
 	}
-	if calls != 5 {
-		t.Fatalf("%d flushes after MPC opened the file", calls-5)
+	if err := g.finish(); err != fail {
+		t.Fatalf("finished with %v", err)
 	}
 }

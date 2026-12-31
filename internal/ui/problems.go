@@ -162,3 +162,11 @@ func (p *problemsScreen) Draw(u *UI, c *Canvas, body image.Rectangle, s *app.Sna
 			"break projects that use it.", 18, false, cDim, 24)
 	}
 }
+
+// cantSyncHint is under "1 file can't sync" and "3 files can't sync".
+func cantSyncHint(n int) string {
+	if n == 1 {
+		return "Tap to see why, and to stop syncing it or try again."
+	}
+	return "Tap to see why, and to stop syncing them or try again."
+}

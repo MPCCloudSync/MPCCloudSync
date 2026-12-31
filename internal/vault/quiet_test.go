@@ -28,6 +28,7 @@ type quietRig struct {
 	onPart   func()            // runs each time a part of a file has arrived
 	spoil    bool              // the cloud receives something else than was sent
 	answer   func(*cloud.Item) // changes what the cloud says about a file
+	lost     bool              // the cloud has the file, but the MPC doesn't hear of it
 	asked    int               // how often the cloud was asked about a file
 }
 
@@ -53,6 +54,9 @@ func (h hookedProvider) Upload(ctx context.Context, parentID, name string, f io.
 	it, err := h.Provider.Upload(ctx, parentID, name, f, size, mtime, id, etag, part)
 	if err == nil && h.q.answer != nil {
 		h.q.answer(&it)
+	}
+	if err == nil && h.q.lost {
+		it, err = cloud.Item{}, cloud.ErrOffline
 	}
 	if h.q.onUpload != nil {
 		h.q.onUpload()

@@ -62,8 +62,8 @@ func TestReaderHasItsOwnFile(t *testing.T) {
 	}
 }
 
-// The thread that flushes has its old priority again afterward.
-func TestFlush(t *testing.T) {
+// The pieces add up to the file, and the thread that writes has its old priority again afterward.
+func TestWrite(t *testing.T) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	prio := func() int {
@@ -71,42 +71,65 @@ func TestFlush(t *testing.T) {
 		return int(p)
 	}
 	before := prio()
-	f := file(t, bytes.Repeat([]byte("x"), 200<<10))
+	content := bytes.Repeat([]byte("0123456789abcdefg"), 12000)
+	f := file(t, nil)
 	defer f.Close()
-	for off := int64(0); off < 200<<10; off += WritePiece {
-		if err := Flush(f, off, WritePiece); err != nil {
+	off := 0
+	for ; len(content)-off > WritePiece; off += WritePiece {
+		if err := Write(f, content[off:off+WritePiece], int64(off), nil); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := Sync(f, nil); err != nil {
+	if err := Finish(f, content[off:], nil); err != nil {
 		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(f.Name()); err != nil || !bytes.Equal(b, content) {
+		t.Errorf("%d bytes, %v; want %d", len(b), err, len(content))
 	}
 	if p := prio(); p != before || p>>13 == 3 {
 		t.Errorf("priority is %x, and was %x", p, before)
 	}
 }
 
-// Files are finished one after the other, but one that MPC waits for doesn't wait for its turn.
-func TestSyncInTurn(t *testing.T) {
-	f := file(t, []byte("x"))
-	defer f.Close()
-	turn <- struct{}{} // another one is at it
-	hurry, done := make(chan struct{}), make(chan error, 1)
-	go func() { done <- Sync(f, hurry) }()
-	select {
-	case <-done:
-		t.Fatal("it didn't wait")
-	case <-time.After(50 * time.Millisecond):
-	}
-	close(hurry)
-	if err := <-done; err != nil {
-		t.Fatal(err)
-	}
-	if err := Sync(f, hurry); err != nil { // from the start
-		t.Fatal(err)
-	}
-	<-turn
-	if err := Sync(f, nil); err != nil || len(turn) != 0 {
-		t.Fatal(err, len(turn))
+// Writes take turns, and what waits isn't in the file yet, where Linux would write it at another priority. A file that MPC
+// waits for doesn't wait for its turn.
+func TestWritesTakeTurns(t *testing.T) {
+	for name, write := range map[string]func(f *os.File, hurry <-chan struct{}) error{
+		"Write":  func(f *os.File, hurry <-chan struct{}) error { return Write(f, []byte("ab"), 0, hurry) },
+		"Finish": func(f *os.File, hurry <-chan struct{}) error { return Finish(f, []byte("ab"), hurry) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := file(t, nil)
+			defer f.Close()
+			want := func(when string, n int64) {
+				t.Helper()
+				if fi, err := f.Stat(); err != nil || fi.Size() != n {
+					t.Fatalf("%s: %d bytes (%v), want %d", when, fi.Size(), err, n)
+				}
+			}
+			turn <- struct{}{} // another one is at it
+			hurry, done := make(chan struct{}), make(chan error, 1)
+			go func() { done <- write(f, hurry) }()
+			select {
+			case <-done:
+				t.Fatal("it didn't wait")
+			case <-time.After(50 * time.Millisecond):
+			}
+			want("while it waits", 0)
+			close(hurry)
+			if err := <-done; err != nil {
+				t.Fatal(err)
+			}
+			want("MPC waits for it", 2)
+			if err := write(f, hurry); err != nil { // from the start
+				t.Fatal(err)
+			}
+			want("MPC waited from the start", 4)
+			<-turn
+			if err := write(f, nil); err != nil || len(turn) != 0 {
+				t.Fatal(err, len(turn))
+			}
+			want("in its turn", 6)
+		})
 	}
 }

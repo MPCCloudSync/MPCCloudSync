@@ -43,7 +43,10 @@ type Entry struct {
 	From string `json:"from,omitempty"`
 	// Was, while Moved: the name that it still has there.
 	Was string `json:"was,omitempty"`
-	ino uint64
+	// Sent, while Dirty: the checksums of the versions that Cloud Sync began to upload since the last one that it knows
+	// arrived. If the cloud has one of them, it's from this MPC, and not a change by someone else (oursLocked).
+	Sent []string `json:"sent,omitempty"`
+	ino  uint64
 }
 
 // Tombstone is a cloud item to delete.
@@ -377,22 +380,15 @@ func writeSynced(file string, b []byte, mode os.FileMode, gently bool) error {
 		return err
 	}
 	for off := 0; gently && len(b) > lowio.WritePiece; off += lowio.WritePiece {
-		if _, err = f.Write(b[:lowio.WritePiece]); err == nil {
-			err = lowio.Flush(f, int64(off), lowio.WritePiece)
-		}
-		if err != nil {
+		if err := lowio.Write(f, b[:lowio.WritePiece], int64(off), nil); err != nil {
 			f.Close()
 			return err
 		}
 		b = b[lowio.WritePiece:]
 	}
-	if _, err := f.Write(b); err != nil {
-		f.Close()
-		return err
-	}
 	if gently {
-		err = lowio.Sync(f, nil)
-	} else {
+		err = lowio.Finish(f, b, nil)
+	} else if _, err = f.Write(b); err == nil {
 		err = f.Sync()
 	}
 	if err != nil {

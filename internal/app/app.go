@@ -999,6 +999,7 @@ func (a *App) Snapshot() Snapshot {
 		}
 		if v.Status.Pending > 0 {
 			v.Waiting, _ = rt.r.WaitingChanges(300)
+			waitForNetwork(v.Waiting, offline[sp.Account], v.Status.State == "offline")
 		}
 		rt.mnt.Lock()
 		v.Problem, v.ProblemTech = rt.mountErr, rt.mountTech

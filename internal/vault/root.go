@@ -20,6 +20,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -147,6 +148,7 @@ type Root struct {
 	ready                 bool
 	wake                  chan struct{}
 	saveTimer             *time.Timer
+	closed                bool // the folder no longer syncs: nothing goes to StoreDir anymore (Close)
 	conflictN             int
 	unclaimed             []string              // files on the MPC to look at again (claim): they couldn't be renamed just now
 	matched               int                   // files found already in the cloud with the same content since the last summary
@@ -243,7 +245,7 @@ func (r *Root) save(gently bool) error {
 	defer r.saveMu.Unlock()
 	r.mu.Lock()
 	r.saveTimer = nil
-	if !r.dirtyIx {
+	if !r.dirtyIx || r.closed {
 		r.mu.Unlock()
 		return nil
 	}
@@ -257,6 +259,32 @@ func (r *Root) save(gently bool) error {
 		r.mu.Lock()
 		r.dirtyIx = true // try again next time
 		r.mu.Unlock()
+	}
+	return err
+}
+
+var errClosed = errors.New("The folder no longer syncs.")
+
+// Close saves the index for the last time. After it, nothing is written to StoreDir, so the caller can delete that. An upload
+// or a download can still be ending then, and it would make the folder again, with a list in it that nothing removes.
+func (r *Root) Close() error {
+	err := r.Save()
+	r.saveMu.Lock() // not while a save is under way
+	r.mu.Lock()
+	r.closed = true
+	var ending []*fetchOp
+	for _, op := range r.fetching {
+		ending = append(ending, op)
+	}
+	r.mu.Unlock()
+	r.saveMu.Unlock()
+	late := time.After(10 * time.Second)
+	for _, op := range ending {
+		select {
+		case <-op.done:
+		case <-late:
+			return err
+		}
 	}
 	return err
 }
@@ -813,8 +841,12 @@ func (r *Root) takeLocked(it cloud.Item, e *Entry) {
 		return
 	}
 	if e.Dirty {
-		// changed on both sides: keep the MPC's version under a conflict name, take the cloud's at the path
 		p := r.ix.pathOfRIDMust(it.ID)
+		if r.oursLocked(p, e, it) {
+			e.ETag, e.Hash, e.MTime = it.ETag, it.Hash, it.ModTime // upload finds out if there's more to send
+			return
+		}
+		// changed on both sides: keep the MPC's version under a conflict name, take the cloud's at the path
 		r.splitConflictLocked(p, e)
 		e = r.ix.get(p)
 	}
@@ -845,6 +877,28 @@ func sameContent(e *Entry, it cloud.Item) bool {
 	return e.ETag == it.ETag || (e.Size == it.Size && e.MTime.Equal(it.ModTime))
 }
 
+// oursLocked: the version of e in the cloud, it, isn't someone else's change to a file that has one on the MPC, too. It's
+// either one that this MPC uploaded, or the same as the file on the MPC. When the connection drops at the end of an upload,
+// the cloud has the file, but its answer is lost, so Cloud Sync hears of it like of any other change.
+func (r *Root) oursLocked(p string, e *Entry, it cloud.Item) bool {
+	if it.Hash == "" || it.Deleted || it.Folder || e.Dir {
+		return false
+	}
+	if slices.Contains(e.Sent, it.Hash) {
+		return true
+	}
+	fi, err := os.Stat(r.local(p))
+	if err != nil || fi.Size() != it.Size {
+		return false
+	}
+	if m, ok := r.hashed[r.local(p)]; !ok || m.size != fi.Size() || !m.mtime.Equal(fi.ModTime()) {
+		if fi.Size() >= lowSize {
+			return false // r.mu is held, and it would take too long
+		}
+	}
+	return r.localHash(p) == it.Hash
+}
+
 func (r *Root) entryFor(it cloud.Item) *Entry {
 	return &Entry{Dir: it.Folder, RID: it.ID, ETag: it.ETag, Hash: it.Hash, Size: it.Size, MTime: it.ModTime}
 }
@@ -853,6 +907,11 @@ func (r *Root) entryFor(it cloud.Item) *Entry {
 func (r *Root) meetLocked(p string, e *Entry, it cloud.Item) {
 	if e.RID != "" {
 		// the index has another cloud item here: the cloud replaced it (its delete may come later)
+		if e.Dirty && r.oursLocked(p, e, it) {
+			r.ix.setRID(p, it.ID)
+			e.ETag, e.Hash, e.MTime = it.ETag, it.Hash, it.ModTime
+			return
+		}
 		if e.Dirty && !e.Dir {
 			r.splitConflictLocked(p, e)
 			r.ix.put(p, r.entryFor(it))
@@ -885,6 +944,11 @@ func (r *Root) meetLocked(p string, e *Entry, it cloud.Item) {
 		e.ETag, e.Hash, e.Size, e.MTime, e.Dirty = it.ETag, it.Hash, it.Size, it.ModTime, false
 		r.noteLocalStat(p, e)
 		r.matched, r.matchedBytes = r.matched+1, r.matchedBytes+e.Size
+		return
+	}
+	if e.Dirty && slices.Contains(e.Sent, it.Hash) { // the version before the one on the MPC
+		r.ix.setRID(p, it.ID)
+		e.ETag, e.Hash, e.MTime = it.ETag, it.Hash, it.ModTime
 		return
 	}
 	// different things with the same name: the MPC's goes to a conflict name, the cloud's takes the path
@@ -996,6 +1060,10 @@ func (r *Root) applyBackupLocked(it cloud.Item, known bool, oldPath, newPath str
 		return
 	}
 	if !it.Folder && !sameContent(e, it) {
+		if e.Dirty && r.oursLocked(oldPath, e, it) {
+			e.ETag, e.Hash = it.ETag, it.Hash
+			return
+		}
 		if e.Dirty {
 			e.Err = ""
 		}
@@ -1067,7 +1135,7 @@ func (r *Root) splitConflictLocked(p string, e *Entry) {
 	}
 	r.ix.move(p, q)
 	r.ix.setRID(q, "")
-	e.ETag, e.Hash, e.Moved, e.Stale = "", "", false, false
+	e.ETag, e.Hash, e.Sent, e.Moved, e.Stale = "", "", nil, false, false
 	if e.Local {
 		e.Dirty = true
 	}
@@ -1127,8 +1195,8 @@ type hashMemo struct {
 }
 
 // prehash hashes, without holding r.mu, the files on the MPC that applying items will compare with the cloud's
-// copies (files the index has no cloud identity for yet, as after a rebuild). Hashing under r.mu held up everything
-// else (the browser, the Cloud Sync screen) for as long as a folder's files took to read.
+// copies: files the index has no cloud identity for yet, as after a rebuild, and those that changed on both sides. Hashing
+// under r.mu held up everything else (the browser, the Cloud Sync screen) for as long as a folder's files took to read.
 func (r *Root) prehash(ctx context.Context, items []cloud.Item) {
 	r.mu.Lock()
 	var files []string
@@ -1136,7 +1204,12 @@ func (r *Root) prehash(ctx context.Context, items []cloud.Item) {
 		if it.Folder || it.Deleted || it.Hash == "" {
 			continue
 		}
-		if _, known := r.ix.pathOfRID(it.ID); known {
+		if p, known := r.ix.pathOfRID(it.ID); known {
+			if e := r.ix.get(p); e.Dirty && !e.Dir && !sameContent(e, it) && !slices.Contains(e.Sent, it.Hash) {
+				if fi, err := os.Stat(r.local(p)); err == nil && fi.Size() == it.Size {
+					files = append(files, r.local(p))
+				}
+			}
 			continue
 		}
 		parent, ok := r.ix.pathOfRID(it.ParentID)
@@ -1809,14 +1882,19 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 			stop(cloud.ErrUnwanted)
 		}
 	}
+	r.mu.Lock()
+	sent := e.Sent // the versions before this one
+	e.Sent = append(slices.Clone(sent[max(0, len(sent)-3):]), hash)
+	r.markDirty()
+	r.mu.Unlock()
 	it, err := p.Upload(sending, parentRID, name, f, fi.Size(), fi.ModTime(), rid, etag, prog)
 	var theirs *cloud.Item // the cloud's file, when it isn't the one we knew
 	if errors.Is(err, cloud.ErrPrecondition) && rid != "" {
 		if now, ierr := p.Item(ctx, rid); ierr == nil {
 			theirs = &now
 			// a cloud can give a file a new version without a new content, for example when it's shared or renamed there:
-			// that isn't a change by someone else
-			if remoteHash != "" && now.Hash == remoteHash && now.ETag != etag {
+			// that isn't a change by someone else, and neither is a version that this MPC sent
+			if now.Hash != hash && now.ETag != etag && (remoteHash != "" && now.Hash == remoteHash || slices.Contains(sent, now.Hash)) {
 				it, err = p.Upload(sending, parentRID, name, f, fi.Size(), fi.ModTime(), rid, now.ETag, prog)
 			}
 		}
@@ -1843,6 +1921,15 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 			return nil
 		}
 		return err
+	case errors.Is(err, cloud.ErrPrecondition) && theirs != nil && theirs.Hash == hash && !theirs.Deleted:
+		// it has this version already, for example because the answer to an earlier upload was lost
+		r.mu.Lock()
+		if r.ix.get(rel) == e && e.RID == rid {
+			r.thereLocked(rel, e, *theirs, fi, change)
+		}
+		r.mu.Unlock()
+		r.Wake()
+		return nil
 	case errors.Is(err, cloud.ErrPrecondition) || (errors.Is(err, cloud.ErrNotFound) && rid != ""):
 		// the cloud copy changed (or vanished) since we last saw it: upload ours under a conflict name
 		r.mu.Lock()
@@ -1889,15 +1976,8 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 		if r.ix.get(rel) == e {
 			if r.knownElsewhereLocked(rel, e, existing, parentRID, existing.Hash == hash) {
 				// the cloud's file took its new name here first; ours is tried again
-			} else if existing.Hash == hash {
-				r.ix.setRID(rel, existing.ID)
-				e.ETag, e.Hash = existing.ETag, existing.Hash
-				if r.looks[e].n == change && sameStat(r.local(rel), fi) {
-					r.uploadedLocked(rel, e)
-					e.MTime, e.Size = existing.ModTime, existing.Size
-					r.noteLocalStat(rel, e)
-					r.matched, r.matchedBytes = r.matched+1, r.matchedBytes+e.Size
-				}
+			} else if existing.Hash == hash || slices.Contains(sent, existing.Hash) {
+				r.thereLocked(rel, e, existing, fi, change)
 			} else if r.Spec.Kind == KindBackup {
 				r.mu.Unlock()
 				return r.beside(sending, p, rel, e, parentRID, f, fi, hash, change, prog)
@@ -1948,6 +2028,21 @@ func (r *Root) upload(ctx context.Context, p cloud.Provider, rel string, e *Entr
 	}
 	r.emit("upload", rel, "Uploaded", fi.Size())
 	return nil
+}
+
+// thereLocked: the cloud has a version of the file at p, there, that came from this MPC. If it's the one that upload just
+// looked at (fi, change), the file is done. Otherwise, it's uploaded as the next version of it.
+func (r *Root) thereLocked(p string, e *Entry, there cloud.Item, fi os.FileInfo, change uint64) {
+	r.ix.setRID(p, there.ID)
+	e.ETag, e.Hash = there.ETag, there.Hash
+	r.markDirty()
+	if n := len(e.Sent); n == 0 || there.Hash != e.Sent[n-1] || r.looks[e].n != change || !sameStat(r.local(p), fi) {
+		return
+	}
+	r.uploadedLocked(p, e)
+	e.MTime, e.Size = there.ModTime, there.Size
+	r.noteLocalStat(p, e)
+	r.matched, r.matchedBytes = r.matched+1, r.matchedBytes+e.Size
 }
 
 // pathLocked is where e, which was at p, is now.
